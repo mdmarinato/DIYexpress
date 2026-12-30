@@ -1,0 +1,37 @@
+DIYEXPRESS  •  GUIA DE CARRINHOS DE ÁUDIO
+
+O teto de R$ 200 inclui a entrega e os tributos. Compare o valor final exibido na sua conta. As listas abaixo são metas técnicas, sem preços atribuídos. Conte o que já possui e compre só as faltas. Cada linha especifica uma combinação completa, sem somar as listas anteriores. Confira a matriz atual no Painel.html e as ligações em Circuitos.txt.
+
+Como ler as listas
+BB = protoboard de 830 pontos com jumpers. P = B100K linear com fios. J = P10 mono fêmea com fios. BAT = suporte com chave, fios e três pilhas AAA. OSC = CD40106BE DIP14. SEQ = CD4017BE DIP16. R10 e R100 são resistores de 10 e 100 kΩ. C10 e C100 são capacitores de 10 e 100 nF. C1 é 1 µF não polarizado. E10 é 10 µF radial. D é 1N4148 axial. Cabos externos, amplificação e ferramentas devem entrar no custo se fizerem falta.
+
+A  •  Três experiências passivas
+BB=1 P=1 J=3 R10=1 R100=2 C10=1 C1=1 D=2
+Remonte como filtro de agudos, clipper ou mixer passivo de duas entradas. Para quem já tem uma fonte de áudio e entrada de linha de alta impedância. Com dois jacks dá para dispensar o mixer. Não ligue duas saídas entre si.
+
+B  •  Três geradores com uma única saída
+BB=1 P=3 J=1 BAT=1 OSC=1 R10=2 R100=2 C10=2 C100=1 C1=1 E10=1
+Remonte como synth de onda quadrada, drone de duas vozes ou sirene de dois tons. Na versão drone, desafine pouco os osciladores para ouvir batimentos. Se o foco for ritmo, compare com C.
+
+C  •  Cinco projetos com foco rítmico
+BB=1 P=3 J=1 BAT=1 OSC=1 SEQ=1 R10=2 R100=2 C10=2 C100=2 C1=1 E10=1 D=3
+Inclui B, mais sequência de oito passos e tom pulsado. Mude a posição dos diodos para variar o ritmo. A sequência gera cliques e o gate libera um tom. Para bumbo com envelope ou caixa com ruído, procure um circuito adicional.
+
+D  •  Nove projetos para remontar
+BB=1 P=3 J=3 BAT=1 OSC=1 SEQ=1 R10=2 R100=2 C10=2 C100=2 C1=2 E10=1 D=3
+Além de C, monte filtro, clipper, mixer ou tremolo quadrado. Se já tiver C, dois jacks e mais um capacitor de 1 µF não polarizado completam esta meta. Sem o terceiro jack restam oito propostas. Todas reutilizam a mesma placa.
+
+E  •  Dois instrumentos e um mixer em placas independentes
+BB=3 P=7 J=5 BAT=2 OSC=2 SEQ=1 R10=4 R100=6 C10=3 C100=3 C1=2 E10=1 D=3
+Drone + Drum gate + Mixer passivo simultâneos. Também permite as nove remontagens de D. Preveja dois cabos TS até o mixer e um para a entrada de linha. O mixer passivo atenua o sinal. Se já possui uma mesa, retire o mixer e seus componentes da lista (BB=1 P=1 J=3 R100=2).
+
+COMO EXPANDIR PARA OUTROS EQUIPAMENTOS
+
+• Monitor de bancada. Se já tem caixa ativa com entrada de linha, priorize o cabo certo. Para uma caixa própria, procure PAM8403 com volume, alimentação regulada de 5 V com corrente suficiente e um alto-falante compatível por canal. Verifique os limites na placa. As saídas em ponte têm pares independentes. Não una terminais negativos, terra ou fones às saídas de potência.
+• Fones. Procure amplificador dedicado com entrada de linha e impedância de carga correspondente aos seus fones. Não dirija fones diretamente pelos CIs CMOS.
+• Captação. Cápsula de eletreto com pré-amplificador apropriado pode alimentar efeitos de linha. Para guitarra passiva, prefira entrada de alta impedância e buffer. Confira ganho, polarização e nível de saída antes de conectar.
+• Delay. Compare placa PT2399 completa com controles, alimentação e conectores contra o preço do CI e dos componentes externos. Confira a tensão pedida pela placa. Não aplique 9 V diretamente ao CI.
+• Kits de synth, bateria e pedal. Confira se a opção inclui componentes, placa, controles, conectores e documentação. Uma placa nua ou painel não equivale ao conjunto. Verifique a alimentação antes de escolher módulos que usam trilhos simétricos.
+• Oficina. Dê prioridade a conexões prontas para protoboard se ainda não há estação de solda. Para montagem definitiva, inclua ferro adequado à tensão local, suporte, solda, ventilação, proteção ocular, alicate de corte e multímetro. Use fonte isolada pronta de baixa tensão.
+
+Estas expansões exigem peças próprias. A quantidade de projetos da matriz considera somente os circuitos descritos nela. A cobertura de componentes não comprova o desempenho elétrico ou a disponibilidade dos anúncios.

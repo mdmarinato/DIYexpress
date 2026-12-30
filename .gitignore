@@ -1,0 +1,8 @@
+node_modules/
+progresso.json
+estado-local.json
+Resultado-*
+Revisao-*.json
+plano*.json
+.env*
+*.tmp

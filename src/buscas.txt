@@ -1,0 +1,48 @@
+Oscilador|CD40106BE DIP14 inversor|CD40106BE DIP14 schmitt
+Ritmo|CD4017BE DIP16 contador|CD4017BE DIP16 counter
+Montagem|protoboard 830 pontos jumpers kit|830 breadboard jumper kit
+Controles|5 potenciometros B100K linear WH148|WH148 B100K linear 5pcs
+Kit misto|kit componentes resistores capacitores diodos|electronic components assortment kit through hole
+Resistores|kit resistores 1-4w 10k 100k|metal film resistor assortment 0.25w
+Capacitores|kit capacitores filme 10nf 100nf 1uf|film capacitor assortment 103 104 105
+Tempo|kit eletroliticos 10uf radial|radial electrolytic 10uf 25v
+Diodos|1n4148 axial diodo|1n4148 do35
+Áudio|jack P10 mono femea borne|6.35mm TS female screw terminal
+Energia|suporte 3 pilhas AAA chave fios|3 AAA battery holder switch
+Pilhas|pilhas AAA alcalinas 4|AAA alkaline batteries 4pcs
+Conexão|adaptador borne protoboard 2.54mm|breadboard terminal block adapter
+Soldagem|kit ferro solda bivolt suporte solda|adjustable soldering iron kit stand solder wire
+Corte|alicate corte rente|flush cutter electronics
+Medição|multimetro digital continuidade|digital multimeter continuity
+Portas|CD4093BE DIP14|CD4093BE NAND DIP14
+Chave|CD4066BE DIP14|CD4066BE DIP analog switch
+APC|NE556N DIP14|NE556N dual timer DIP
+Filtro|LM358P DIP8|LM358P dual DIP8
+Amp|LM386N DIP8|LM386N audio dip8
+Delay|PT2399 modulo delay 5v|PT2399 echo module 5v
+Transistores|kit BC547 BC557 TO92|2N3904 2N3906 assortment TO92
+Passos|chaves alavanca mini SPDT 10|mini toggle SPDT 10pcs
+Solda|fio solda fluxo 0.8mm|rosin core solder wire 0.8mm
+Placa|placa universal ilhada 2.54mm|perfboard 2.54mm
+Kit synth|kit sintetizador analogico CD40106 placa componentes|CD40106 drone synth complete DIY kit
+Kit ritmo|kit sequenciador 8 passos sintetizador|8 step synth sequencer DIY kit
+Kit percussao|kit bateria analogica bumbo sintetizador|analog kick drum synth DIY kit
+Kit efeitos|kit pedal fuzz guitarra componentes placa|guitar fuzz pedal full DIY kit
+Mixer|modulo misturador audio 4 canais linha|4 channel line mixer audio module
+Preamp|placa pre amplificador microfone eletreto ganho ajustavel|electret microphone preamp adjustable gain module
+Fones|modulo amplificador fones estereo 5v|5v stereo headphone amplifier module
+Caixa ativa|modulo amplificador PAM8403 volume 5v|PAM8403 5v volume stereo amplifier board
+Alto falante|alto falante 4 ohms 5w par|4 ohm 5W speaker pair
+Fonte USB|cabo USB 5v borne parafuso|USB A male screw terminal 5V cable
+Linha P2|jack P2 estereo femea borne|3.5mm stereo female screw terminal
+Cabo P10|cabo guitarra P10 mono blindado|6.35mm TS shielded patch cable
+Filtros CMOS|CD4069UBE DIP14 inversor sem buffer|CD4069UBE unbuffered DIP14
+Modulacao|LM13700N DIP16 transcondutancia|LM13700N DIP16 OTA
+Operacional|TL072CP DIP8 audio|TL072CP dual op amp DIP8
+Soquetes|kit soquetes DIP 8 14 16 pinos|DIP socket assortment 8 14 16
+Desacoplamento|capacitor ceramico 100nf 104 radial|100nf 104 ceramic through hole
+Fios|kit fios rigidos protoboard 22awg|breadboard solid core wire 22awg kit
+Suporte|suporte metal ferro solda esponja|soldering iron metal stand sponge
+Dessolda|malha dessoldadora fluxo cobre|copper desoldering wick flux
+Teste|kit ponta prova garra jacare isolada|insulated mini grabber test leads
+Caixa|caixa plastica projeto eletronico ABS|ABS electronics project enclosure

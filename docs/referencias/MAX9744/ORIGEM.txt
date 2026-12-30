@@ -1,0 +1,3 @@
+https://github.com/adafruit/Adafruit_CircuitPython_MAX9744
+LICENSE   Git blob 36bc237b7510834d101cca7615b97f1095e451f6
+adafruit_max9744.py   Git blob 12f4a28b65fce7a7b6d6d613ef6f5f09395f1252

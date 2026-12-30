@@ -1,0 +1,24 @@
+Áudio digital opcional • duas extensões independentes
+
+Os drivers originais de Tony DiCola para Adafruit Industries estão nas subpastas, com licença MIT e identificadores Git em ORIGEM.txt. Nenhum é carregado pelo coletor. Use apenas com microcontrolador compatível com CircuitPython, I²C disponível e níveis elétricos conferidos. Escolha a extensão só se tiver os outros equipamentos ou se o conjunto inteiro couber no orçamento. Não inclua os dois por padrão.
+
+MCP4725 • controle de modulação
+Busque "MCP4725 DAC 12 bit I2C breakout". Confira o endereço do módulo, pois o driver assume 0x62 e alguns usam 0x60. Requer também adafruit_bus_device do pacote CircuitPython. Use o arquivo adafruit_mcp4725.py na pasta lib da placa. Exemplo de rampa triangular lenta para uma entrada de controle de alta impedância que aceite de 0 a 3,3 V, com DAC a 3,3 V e terras comuns. Teste primeiro com multímetro.
+
+import board, time, adafruit_mcp4725
+dac = adafruit_mcp4725.MCP4725(board.I2C(), address=0x62)
+while True:
+    for i in range(200):
+        dac.raw_value = abs(100-i)*40
+        time.sleep(0.01)
+
+Não ligue a saída à outra saída, a um fone ou à alimentação de 4,5 V do circuito CMOS. O protótipo básico não tem entrada CV dedicada. O tempo depende da placa.
+
+MAX9744 • volume de amplificador estéreo
+Busque "MAX9744 stereo amplifier I2C". Confira a presença do modo digital, a tensão dos pull-ups e o endereço I²C, por padrão 0x4B. O driver não serve para PAM8403. Verifique fonte DC, corrente, dissipação e impedância dos alto-falantes conforme a placa comprada. Cada alto-falante usa o par de saídas do próprio canal, sem unir os terminais negativos ao terra. Não use essas saídas como linha ou fone. Copie adafruit_max9744.py para lib. Comece com sinal de entrada no mínimo.
+
+import board, adafruit_max9744
+amp = adafruit_max9744.MAX9744(board.I2C(), address=0x4B)
+amp.volume = 0
+
+Aumente gradualmente o valor de volume conforme a necessidade. Os exemplos são referências para desenvolvimento e não passaram por ensaio físico. Documentação da placa Adafruit em https://learn.adafruit.com/adafruit-20w-stereo-audio-amplifier-class-d-max9744

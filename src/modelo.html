@@ -1,0 +1,175 @@
+<!doctype html><html lang=pt-BR><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>DIYexpress • 1.0.0</title>
+<style>
+body{background:#10151c;color:#e7eef6;font:16px/1.5 system-ui;max-width:1120px;margin:4vw auto;padding:0 18px}h1{font-size:clamp(30px,5vw,54px);line-height:1.1;margin:12px 0}b,a,small{color:#7ce9ca}h2{margin-top:36px}section{background:#192330;padding:20px;border-radius:14px;overflow:auto}input,button,select,textarea{font:inherit;color:inherit;background:#10151c;border:1px solid #456077;border-radius:6px;padding:7px;max-width:96%}button{cursor:pointer;background:#85e3c6;color:#102024;font-weight:bold}td,th{border-bottom:1px solid #364655;padding:6px 12px;text-align:right}td:first-child,th:first-child{text-align:left}table{width:100%;white-space:nowrap}textarea{width:96%;font:15px/1.6 monospace}article{border-top:1px solid #456077;padding:12px 0}small{letter-spacing:2px}label{display:inline-block;margin-right:12px}input{accent-color:#74e5c4}#out{white-space:pre-line;color:#ffd59a}#list{max-height:590px;overflow:auto}
+
+body{background:#111313;color:#edece3;font-family:system-ui;max-width:1180px}section{background:#1c2020;border:1px solid #343c39}button{background:#d1ff64;margin:4px 4px 4px 0}button:hover{background:white}a,b,small{color:#d1ff64}input,textarea,select{border-color:#454c47;background:#121515}td,th,article{border-color:#363e39}h1{font-size:clamp(40px,8vw,86px);letter-spacing:-.07em;margin:24px 0}h1 span{color:#d1ff64}small{font:bold 13px monospace}header{border-bottom:1px solid #525951;padding:24px 0;background:linear-gradient(110deg,transparent 60%,#233122)}#scope{float:right;width:30%;margin-top:18px}#out{white-space:pre-wrap}#presets button,article button{background:transparent;color:#d1ff64;border-color:#747f61}#presets button:hover,article button:hover{background:#333e28}#matrix{overflow:auto}th:first-child,td:first-child{position:sticky;left:0;background:#1c2020}#exports{margin-top:15px}
+</style>
+<header><small>MDMARINATO　/　AUDIO DIY　 •　 1.0.0</small>
+<svg id=scope viewBox="0 0 300 85" aria-hidden="true"><path stroke="#d1ff64" fill="none" stroke-width="5" d="M0 45h36V20h22v50h24V10h23v65h25V25h24v20h28l7-30 12 58 13-64 12 63 11-49 9 22h54"/><circle cx="281" cy="45" r="9" fill="#ffad69"/></svg>
+<h1>DIY<span>express</span></h1>Do circuito ao carrinho　 /　 AliExpress Brasil　 /　 Até R$ 200</header>
+<p><a href="docs/Projetos.txt">Guia de projetos</a> · <a href="#filter">Catálogo</a> · <a href="#lots">Montar proposta</a></p><h2>01　Escolha o som</h2><div id=presets></div><p id=goal></p>
+<p>Selecione os protótipos. A coluna <b>Comprar</b> mostra a meta antes de descontar seu estoque. As demais mostram cada circuito completo, mesmo desmarcado. Consulte <a href="docs/Circuitos.txt">Circuitos.txt</a> antes de montar.</p>
+<section><div id=checks></div><p><select id=mode><option>Remontar um por vez</option><option>Montagens independentes simultâneas</option></select></p><div id=matrix></div></section>
+<h2>02　Comparar kits e avulsos</h2>
+<p>Uma linha por pacote ou lote, até 18 linhas. Digite <b>nome da variante | preço em reais | código=quantidade</b>. Use 0 somente para estoque próprio. Repita a linha para permitir duas compras. Inclua apenas valores conferidos. O cálculo prioriza projetos completos e depois menor custo. Para exportar, comece o nome de cada lote pago pelo ID do anúncio. Use EXTRA no lugar dos códigos para equipamentos livres no carrinho manual.</p>
+<section><textarea id=lots rows=5 placeholder="Meu estoque | 0 | R10=3 R100=4&#10;Nome do kit | preço | C10=2 C100=2"></textarea>
+<p><label>Teto de compra (R$) <input id=cap type=number min=0 max=200 step=0.01 value=200></label> <label>Reserva para frete e taxas (R$) <input id=reserve type=number min=0 max=200 step=0.01 value=0></label></p>
+<p>Veja o menor subtotal para cada ganho de projetos marcados. Cada proposta é independente. O total final informado vale só para a última. Para conferir outra, ajuste o teto ao subtotal dela mais a reserva.</p>
+<p><button id=calc>Comparar combinações</button> <label>Total final conferido no AliExpress <input id=total size=8 placeholder="R$"></label></p>
+<button id=manual>Exportar todos os lotes pagos</button><div id=exports></div><div id=out></div></section>
+<h2>03　Caçar peças</h2>
+<p><a href="#lots">Voltar aos lotes ↑</a> · Links históricos e coletas locais. Preços de vitrine podem ser de outra variante. Confira pacote, vendedor, frete, impostos e cupons para 36707-223. Nenhum anúncio foi aprovado automaticamente.</p>
+<input id=filter placeholder="Buscar modelo, kit ou loja"> <select id=groups><option value="">Todas as categorias</option></select> <b id=count></b><div id=list></div>
+<script>
+const rows=/*DADOS*/, $=s=>document.getElementById(s)
+const labels={BB:'Protoboard 830 + jumpers',P:'B100K linear com fios',J:'P10 TS fêmea com fios',BAT:'3 AAA + suporte com chave e fios',OSC:'CD40106BE DIP14',SEQ:'CD4017BE DIP16',R10:'10 kΩ',R100:'100 kΩ',C10:'10 nF',C100:'100 nF',C1:'1 µF não polar',E10:'10 µF radial',D:'1N4148 axial'}
+const base={BB:1,P:1,J:1},osc={...base,BAT:1,OSC:1,C100:1},beat={...osc,SEQ:1,C100:2,P:2,E10:1,R10:1,R100:1,D:2,C10:1}
+const projects={Synth:{...osc,P:2,R10:1,C10:1,C1:1,R100:1},Drone:{...osc,P:3,R10:2,R100:2,C10:2,C1:1},'8 passos':beat,'Drum gate':{...beat,P:3,R10:2,R100:2,D:3,C1:1},Clipper:{...base,J:2,D:2,C1:1,R10:1},Filtro:{...base,J:2,C10:1,R10:1},'Mixer passivo':{...base,J:3,R100:2},'Tremolo quadrado':{...osc,J:2,P:2,R10:1,R100:2,E10:1,C1:2,D:1},'Sirene de 2 tons':{...osc,P:3,R10:2,R100:2,E10:1,C10:1,C1:1}}
+const keys=Object.keys(labels)
+let need
+const presets={'A · FX passivos':[4,5,6],'B · Drone':[0,1,8],'C · Ritmo':[0,1,2,3,8],'D · Tudo em uma placa':[0,1,2,3,4,5,6,7,8],'E · Trio ao vivo':[1,3,6]}
+for(const [n,ids] of Object.entries(presets)){
+ const b=document.createElement('button');b.textContent=n;b.onclick=()=>{
+ document.querySelectorAll('#checks input').forEach((x,i)=>x.checked=ids.includes(i))
+ $('mode').selectedIndex=n.startsWith('E')?1:0;update()
+ };$('presets').append(b)
+}
+function resetPlans(){$('exports').replaceChildren();$('out').textContent=''}
+function download(lots,cap){
+ const items=lots.filter(l=>l.c).map(l=>{
+ const m=l.name.match(/^(\d{7,20})\s+(.+)$/)
+ if(!m)throw Error('Use ID e variante no nome do lote pago, por exemplo 1005012594816706 CD4017BE DIP16.')
+ return {id:m[1],name:m[2],c:l.c}
+ })
+ if(!items.length)throw Error('Sem lotes pagos.')
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({items,cap},null,2)],{type:'application/json'}));a.download='plano.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+for(const k in projects)$('checks').insertAdjacentHTML('beforeend','<label><input checked type=checkbox>'+k+'</label>')
+function update(){
+ need={};resetPlans();$('total').value=''
+ const boxes=[...document.querySelectorAll('input[type=checkbox]')]
+ $('matrix').innerHTML='<table><tr><th>Peça</th>'+Object.keys(projects).map(x=>'<th>'+x+'</th>').join('')+'<th>Comprar</th></tr>'+keys.map(k=>{
+ const a=Object.values(projects).map(p=>p[k]||0),b=a.filter((v,i)=>boxes[i].checked)
+ need[k]=$('mode').selectedIndex?b.reduce((s,v)=>s+v,0):Math.max(0,...b)
+ return '<tr><td><b>'+k+'</b>　'+labels[k]+'</td>'+a.map(v=>'<td>'+(v||'·')+'</td>').join('')+'<td><b>'+need[k]+'</b></td></tr>'
+ }).join('')+'</table>'
+ $('goal').textContent='Meta • '+keys.filter(k=>need[k]).map(k=>k+'='+need[k]).join('　')
+}
+$('checks').onchange=$('mode').onchange=update;update()
+const cash=n=>'R$ '+(n/100).toFixed(2).replace('.',',')
+function price(s){if(!/^\d{1,6}([.,]\d\d?)?$/.test(s))throw Error('Confira o preço em reais.');return Math.round(Number(s.replace(',','.'))*100)}
+function solve(manual=false){
+ resetPlans()
+ const lots=$('lots').value.trim().split(/\n/).filter(x=>x.trim()).map((x,i)=>{
+ const [name,s,v,more]=x.split('|').map(s=>s.trim())
+ if(!name||!v||more!==undefined)throw Error('Confira a linha '+(i+1))
+ const q=keys.map(()=>0)
+ if(v!=="EXTRA")for(const entry of v.split(/\s+/)){
+ const [k,n]=entry.toUpperCase().split('='),j=keys.indexOf(k)
+ if(j<0||!/^\w+=[1-9]\d{0,5}$/.test(entry)||q[j])throw Error('Confira '+entry)
+ q[j]=+n
+ }
+ return {name,c:price(s),q}
+ })
+ if(!lots.length||lots.length>18)throw Error('Informe de 1 a 18 lotes.')
+ const cap=price($('cap').value),reserve=price($('reserve').value)
+ if(cap>20000||reserve>20000)throw Error('Use valores de 0 a 200.')
+ if(manual){
+ if(lots.reduce((s,l)=>s+l.c,0)+reserve>cap)throw Error('Lotes e reserva ultrapassam o teto.')
+ download(lots,cap);return 'Plano de todos os lotes pagos exportado. Arraste o JSON sobre INICIAR.cmd.'
+ }
+ const names=Object.keys(projects),boxes=[...document.querySelectorAll('input[type=checkbox]')]
+ const selected=boxes.reduce((a,x,i)=>a+(x.checked?1<<i:0),0)
+ if(!selected)throw Error('Marque pelo menos um projeto.')
+ const masks=Array.from({length:1<<names.length},(_,m)=>names.filter((_,i)=>m>>i&1))
+ const sums=masks.map(ns=>keys.map(k=>ns.reduce((s,n)=>s+(projects[n][k]||0),0)))
+ const order=masks.map((_,i)=>i).sort((a,b)=>masks[b].length-masks[a].length)
+ const stock=lots.filter(l=>!l.c),paid=lots.filter(l=>l.c),a=keys.map((k,j)=>stock.reduce((v,l)=>v+l.q[j],0))
+ const both=$('mode').selectedIndex,front=[]
+ function fits(m){for(let j=0;j<a.length;j++)if(a[j]<sums[m][j])return false;return true}
+ const subsets=new Map();function parallel(m){if(!subsets.has(m))subsets.set(m,order.filter(x=>(m&x)===x));return subsets.get(m).find(fits)}
+ function visit(i,c,b){
+ if(c&&c+reserve>cap)return
+ if(i<paid.length){
+ visit(i+1,c,b)
+ const l=paid[i]
+ if(c+l.c+reserve<=cap){
+ for(let j=0;j<a.length;j++)a[j]+=l.q[j]
+ visit(i+1,c+l.c,b|(1<<i))
+ for(let j=0;j<a.length;j++)a[j]-=l.q[j]
+ }
+ return
+ }
+ let all=0
+ for(let j=0;j<names.length;j++)if(fits(1<<j))all|=1<<j
+ const m=both?parallel(all&selected):all&selected,n=masks[m].length
+ if(!n)return
+ const prev=front[n]
+ if(!prev||c<prev.c||c===prev.c&&masks[all].length>masks[prev.all].length)front[n]={c,m,all,b,q:a.slice()}
+ }
+ visit(0,0,0)
+ const plans=front.filter((x,i)=>!front.slice(i+1).some(y=>y.c<=x.c))
+ const lines=[]
+ let prior=0
+ for(const [i,x] of plans.entries()){
+ const chosen=stock.concat(paid.filter((_,j)=>x.b>>j&1))
+ if(x.c){
+ const btn=document.createElement('button');btn.textContent='Exportar proposta '+(i+1)
+ btn.onclick=()=>{try{download(chosen,cap)}catch(e){alert(e.message)}}
+ $('exports').append(btn)
+ }
+ const left=keys.map((k,j)=>both?sums[x.m][j]:Math.max(...masks[x.m].map(n=>projects[n][k]||0)))
+ const sim=both?x.m:order.find(m=>(m&x.m)===m&&sums[m].every((v,j)=>v<=x.q[j]))
+ lines.push('PROPOSTA '+(i+1)+'  •  '+(x.c?cash(x.c)+' em itens':'Só estoque')+(i?'  •  diferença de '+cash(x.c-prior):''),
+ 'Remontando ('+masks[x.all].length+') • '+masks[x.all].join(', '),
+ 'Juntos entre os marcados ('+masks[sim].length+') • '+masks[sim].join(' + '))
+ prior=x.c
+ for(const l of chosen){
+ const used=l.q.reduce((s,n,j)=>{let u=Math.min(n,Math.max(0,left[j]));left[j]-=n;return s+u},0)
+ if(l.c||used)lines.push('• '+l.name+' / '+(l.c?cash(l.c):'estoque')+' / '+used+' úteis'+(used&&l.c?' / média '+cash(l.c/used)+'/útil':''))
+ }
+ lines.push('Sobra na seleção • '+(keys.map((k,j)=>left[j]<0?k+' × '+(-left[j]):'').filter(Boolean).join(', ')||'nenhuma'))
+ for(const n of masks[selected&~x.all])lines.push('Para '+n+' falta '+keys.map((k,j)=>(projects[n][k]||0)>x.q[j]?k+' × '+(projects[n][k]-x.q[j]):'').filter(Boolean).join(', '))
+ if(x.c)lines.push('Margem após reserva • '+cash(cap-x.c-reserve))
+ lines.push('')
+ }
+ if(!plans.length){
+ lines.push('Nenhum projeto marcado completo dentro do teto. Faltas a partir do estoque:')
+ for(const n of masks[selected])lines.push(n+' • '+keys.map((k,j)=>projects[n][k]>a[j]?k+' × '+(projects[n][k]-a[j]):'').filter(Boolean).join(', '))
+ }
+ const t=$('total').value.trim()
+ if(t&&plans.at(-1)?.c){
+ if(!price(t))throw Error('Informe um total positivo.')
+ const diff=cap-price(t)
+ lines.push('Última proposta • total informado '+cash(price(t))+' • '+(diff<0?'excede em ':'margem de ')+cash(Math.abs(diff)))
+ }
+ return lines.join('\n')
+}
+$('manual').onclick=()=>{try{$('out').textContent=solve(true)}catch(e){$('out').textContent=e.message}}
+$('calc').onclick=()=>{try{$('out').textContent=solve()}catch(e){$('out').textContent=e.message}}
+$('lots').oninput=()=>{$('total').value='';resetPlans();try{localStorage.diy6=$('lots').value}catch{}}
+$('cap').oninput=$('reserve').oninput=()=>{$('total').value='';resetPlans()}
+$('total').oninput=resetPlans
+try{$('lots').value=localStorage.diy6||''}catch{}
+for(const g of new Set(rows.map(x=>x.group)))$('groups').add(new Option(g,g))
+function show(){
+ const a=rows.filter(x=>(!$('groups').value||x.group===$('groups').value)&&JSON.stringify(x).toLowerCase().includes($('filter').value.toLowerCase()))
+ $('count').textContent=a.length+' anúncios';$('list').replaceChildren()
+ for(const x of a){
+ const d=document.createElement('article'),link=document.createElement('a')
+ link.href='https://pt.aliexpress.com/item/'+x.id+'.html';link.target='_blank';link.rel='noopener';link.textContent=x.group+' • '+x.id
+ d.append(link,document.createElement('br'),[x.name||x.title,x.shop,x.price,x.options?.join(' / '),x.date].filter(Boolean).join(' · '));const btn=document.createElement('button');btn.textContent='+ Lote'
+ btn.onclick=()=>{
+ const variant=prompt('Qual variante e quantidade você conferiu?',x.group)
+ if(!variant)return
+ const cost=prompt('Preço do lote em reais, sem frete')
+ if(!cost)return
+ const codes=prompt('Peças úteis do pacote, como R10=5 R100=5. Use EXTRA para equipamento livre.','EXTRA')
+ if(!codes)return
+ try{if(!price(cost)||/[|\r\n]/.test(variant+codes))throw Error('Confira os campos.');$('lots').value=($('lots').value.trim()+'\n'+x.id+' '+variant+' | '+cost+' | '+codes).trim();$('lots').oninput();btn.textContent='Incluído ✓'}catch(e){alert(e.message)}
+ }
+ d.prepend(btn);$('list').append(d)
+ }
+}
+$('groups').onchange=$('filter').oninput=show;show()
+</script></html>
