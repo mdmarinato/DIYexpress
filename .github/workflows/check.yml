@@ -113,7 +113,11 @@ jobs:
           node crawler.cjs --offline
       - name: Start, pair and stop the packaged unified runtime
         shell: bash
-        run: node src/runtime-smoke.cjs "Bancada com espaços e acentuação"
+        run: |
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            chmod +x "Bancada com espaços e acentuação/mobile-gateway/bin/diyexpress-mobile"
+          fi
+          node src/runtime-smoke.cjs "Bancada com espaços e acentuação"
       - name: Verify Windows launcher in extracted package
         if: runner.os == 'Windows'
         shell: pwsh
