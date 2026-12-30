@@ -1,18 +1,17 @@
 # DIYexpress 3.7.0
 
-## Reliable recovery, visible optional-tool verification and dependency updates
+## What's new
 
-The real Windows 3.6.0 audio Drone quote established its managed browser connection and completed all 13 discovery terms. During product detail inspection, AliExpress displayed an unusual-traffic warning while the page still showed product content. The prior collector continued counting failed tasks. This release explicitly recognizes the notice, including visible store-owned frames and HTTP 429, stops immediately, and saves completed evidence and the remaining checkpoint. It never attempts to circumvent a store block. Resume is a deliberate operator action only after the store permits access again; confirmed completed tasks are not repeated.
-
-- Dashboard and CMD distinguish successful and failed tasks. A classified stop reason, current progress, safe country/currency/postal-status evidence and fresh collector state are included in the local diagnostics export; no raw postal code, credentials, private path or verification QR.
-- Visible marketplace Chrome retains Chromium's sandbox, with the managed private pipe and eligible isolated CDP fallback preserved.
-- Persistent **Install optional tools.cmd** menu: verified **[OK]**, missing, incomplete, version mismatch or unsupported Node; choose 4 to install remaining optional tools, D to verify and export `DIYexpress-optional-diagnostics.json`, Q to exit. Installation failures return to the menu.
-- Updated OCR (Tesseract.js/core 7.0.0) and local vision (Transformers.js 4.4.0, Sharp 0.35.6, ONNX Runtime 1.31.1), pinned local model revision and asset hashes. The existing official MCP SDK adapter remains optional. Local vision requires Node 22+; ZXing remains on 0.21.3 to retain Node 20/22 compatibility. Three optional production dependency audits returned zero known vulnerabilities during preparation, not a guarantee of absolute security.
-- Existing BOMs, compatible offers, alternative selection, budget adjustment, KiCad/InvenTree interoperability, offline use and EN/PT-BR/ES interfaces are retained. In-place upgrade instructions preserve local state and verified assets; the ZIP includes the project MIT license and consolidated third-party credits.
+- **Safe search recovery:** stop on unusual-traffic warnings or HTTP 429, keep completed results, and resume the pending checkpoint only after store access has returned. Browser sandboxing retained.
+- **Optional tools:** persistent installer, automatic status checks and D diagnostic export. Updated OCR and local vision dependencies; existing verified models are reused.
+- **Clear diagnostics:** successful and failed tasks, live stop reason and fresh export; no stored postal codes or credentials.
+- **Repository:** MIT license, third-party credits, documented in-place upgrades, updated Windows CI and verified ZIP.
 
 ## Verification
 
-270 integrated software tests passed locally on Linux, zero failures, one Windows-installed-Google-Chrome test intentionally skipped there. The suite includes real controlled Chromium product/iframe/HTTP 429 traffic-stop regressions, retained checkpoint and operator-confirmed resume, diagnostics export, full optional OCR/QR and CLIP inference, and all 12 presets in both assembly modes. Four additional MCP SDK subprocess tests and 15 ideal-model checks passed. All three optional engines were actually installed from a fresh extracted package, including the verified 157,313,059-byte model download, then checked again after reopening the menu. No actual purchase, physical circuit validation or complete live delivered quote was established. CI runs the Windows menu, installed Chrome and extracted launcher separately. Refer to the [build](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml) and [test checklist](test-checklist.md).
+270 integrated software tests passed on Linux, zero failures and one intentional Windows-only skip; four additional MCP SDK tests and 15 ideal-model checks passed. A clean optional installation and a simulated 3.6-to-3.7 in-place upgrade both passed, including checksum-preserved local state and model reuse. All three optional production audits reported no known vulnerabilities at preparation time. The real 3.6 Windows test completed all 13 audio Drone discovery queries before AliExpress blocked product inspection; a complete delivered quote is not yet established.
+
+[Install and upgrade](install.md) · [Test checklist](test-checklist.md) · [Changelog](../CHANGELOG.md) · [Build and tests](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml)
 
 ---
 
