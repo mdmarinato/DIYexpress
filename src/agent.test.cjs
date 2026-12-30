@@ -67,7 +67,7 @@ test('MCP subprocess has JSON-only stdio, lifecycle and tool errors',async()=>{
 
 test('CSV export returns sheet-safe data with primary and reserve links, no filesystem writes',()=>{
  const stamp='2026-12-30T00:00:00Z'
- const mk=(id,seller,packs,price,seen=stamp,variant='Jack P10 TS fêmea 2pcs')=>({id,title:'Jack P10 TS fêmea conector de áudio 6.35mm 2pcs',name:'Jack P10 TS fêmea conector de áudio 6.35mm 2pcs',country:'BR',date:stamp,status:'read',offers:[{variant,quantity:2,source:'vitrine AliExpress',variantEvidence:'selected',priceCents:price,currency:'BRL',country:'BR',date:stamp,seller,stockEvidence:{source:'AliExpress visible product',scope:'variant',variant,availablePacks:packs,observedAt:seen}}]})
+ const mk=(id,seller,packs,price,seen=stamp,variant='Jack P10 TS fêmea 2pcs')=>({id,title:'Jack P10 TS fêmea conector de áudio 6.35mm 2pcs',name:'Jack P10 TS fêmea conector de áudio 6.35mm 2pcs',country:'BR',date:stamp,status:'read',offers:[{variant,quantity:2,source:'vitrine AliExpress',variantEvidence:'selected',quantitySource:'selected-label',priceEvidence:'variant',packPriceCents:price,priceCents:price,currency:'BRL',country:'BR',date:stamp,seller,stockEvidence:{source:'AliExpress visible product',scope:'variant',variant,availablePacks:packs,observedAt:seen}}]})
  const a=createAgent({cacheLoader:()=>[mk('123456789','=HYPERLINK("danger")',2,1000),mk('123456790','Other seller',5,1100),mk('123456791','stale',100,1200,'2026-12-29T00:00:00Z')]})
  const quote=a.call('quote_equipment',{equipment:eq})
  const line=quote.lines.find(x=>x.code==='J')
@@ -93,11 +93,27 @@ test('visual and BOM study tools remain bounded and never expose arbitrary paths
 })
 
 test('agent visual lookup consumes only a minted exact observed photo reference and sanitizes decoded text',async()=>{
- const id='123456789',variant='Jack P10 TS fêmea 2pcs',stamp='2026-12-30T00:00:00Z',key='["jack p10 ts fêmea 2pcs",2]',row={id,title:'Jack P10 TS fêmea conector de áudio 6.35mm 2pcs',status:'read',country:'BR',date:stamp,offers:[{variant,variantKey:key,source:'vitrine AliExpress',variantEvidence:'selected',quantity:2,priceCents:1000,currency:'BRL',country:'BR',date:stamp,selectedVariantImage:'https://ae-pic-a1.aliexpress-media.com/kf/fixture.jpg'}]}
+ const id='123456789',variant='Jack P10 TS fêmea 2pcs',stamp='2026-12-30T00:00:00Z',key='["jack p10 ts fêmea 2pcs",2]',row={id,title:'Jack P10 TS fêmea conector de áudio 6.35mm 2pcs',status:'read',country:'BR',date:stamp,offers:[{variant,variantKey:key,source:'vitrine AliExpress',variantEvidence:'selected',quantity:2,priceEvidence:'variant',packPriceCents:1000,quantitySource:'selected-label',priceCents:1000,currency:'BRL',country:'BR',date:stamp,selectedVariantImage:'https://ae-pic-a1.aliexpress-media.com/kf/fixture.jpg'}]}
  let observed
  const a=createAgent({allowVisual:true,cacheLoader:()=>[row],visualFactory:({lookupListing})=>({isBusy:()=>false,status:()=>({}),analyse:async x=>{observed=x;assert.equal(lookupListing(id).offers[0].variantKey,key);return {source:'observed-selected-variant',ocr:{status:'observed',extractedMarkings:[{text:'100nF',confidence:98}],barcodes:[{format:'QR',value:'https://example.com/unsafe 12345-678'}]},physicalValidation:false}}})})
  const q=a.call('quote_equipment',{equipment:eq}),primary=q.lines.find(x=>x.code==='J').primary
  assert.match(primary.photoRef,/^[a-f0-9]{64}$/)
  const r=await a.call('inspect_listing_photo',{listingId:id,photoRef:primary.photoRef})
  assert.equal(observed.variantKey,key);assert.equal(observed.observedDate,stamp);assert.equal(r.ocr.extractedMarkings[0].text,'100nF');assert.doesNotMatch(JSON.stringify(r),/example.com|12345-678/)
+})
+test('public cache cannot promote a display, unit or unidentified pack price into an MCP quote',()=>{
+ const date='2026-01-01T00:00:00Z',variant='Jack P10 TS fêmea 2pcs'
+ const offer={date,variant,quantity:2,source:'vitrine AliExpress',currency:'BRL',variantEvidence:'selected',
+  priceCents:500,priceEvidence:'variant',quantitySource:'selected-label',packPriceCents:500}
+ const row={id:'900000000',title:variant,status:'read',date,country:'BR',image:'https://ae-pic-a1.aliexpress-media.com/kf/generic.jpg'}
+ const quote=patch=>createAgent({cacheLoader:()=>[{...row,offers:[{...offer,...patch}]}]}).call('quote_equipment',{equipment:eq})
+ for(const patch of [{priceEvidence:'display'},{priceEvidence:undefined},{priceBasis:'unit'},{packPriceCents:null},{quantitySource:null}]){
+  const q=quote(patch)
+  assert.equal(q.pricedTypes,0)
+  assert.equal(q.quotedMerchandiseCents,null)
+  assert.equal(q.completeMerchandiseCents,null)
+ }
+ const selected=quote({}).lines.find(x=>x.code==='J').primary
+ assert.equal(selected.observedPriceCents,500)
+ assert.equal(selected.photo,null)
 })
