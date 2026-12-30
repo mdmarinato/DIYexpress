@@ -16,7 +16,7 @@ async function start({managed=false,executable,headless=false}={}){
  if(!managed&&await online(legacy))return {endpoint:legacy,close:async()=>{}}
  const exe=findChrome(executable)
  const profile=managed?fs.mkdtempSync(path.join(os.tmpdir(),'diyexpress-chrome-')):path.join(process.env.LOCALAPPDATA||os.tmpdir(),'DIYexpress','Chrome')
- const args=['--user-data-dir='+profile,'--remote-debugging-address=127.0.0.1','--remote-debugging-port='+(managed?'0':'9333'),'--no-first-run','--no-default-browser-check',...(headless?['--headless=new',...(process.platform==='linux'?['--no-sandbox']:[])]:[]),'about:blank']
+ const args=['--user-data-dir='+profile,'--remote-debugging-address=127.0.0.1','--remote-debugging-port='+(managed?'0':'9333'),'--no-first-run','--no-default-browser-check','--lang=pt-BR',...(headless?['--headless=new',...(process.platform==='linux'?['--no-sandbox']:[])]:[]),'about:blank']
  const child=cp.spawn(exe,args,{detached:!managed,stdio:'ignore',windowsHide:false})
  let spawnError,exited=false
  child.once('error',e=>{spawnError=e;exited=true})

@@ -4,13 +4,13 @@ const O=require('./optimizer.js')
 const pick=n=>Object.keys(O.presets)[n]
 const solve=(selected,other={})=>O.solve({selected,mode:'serial',budgetCents:20000,reserveCents:0,...other})
 const lot=(name,parts,priceCents,others={})=>({id:'10000000'+name.length,name,variant:name,parts,priceCents,...others})
-test('locale cents parse exact, reject fractional cents',()=>{
+test('centavos brasileiros exatos; rejeita frações de centavo',()=>{
  assert.equal(O.parseBRL('R$ 200,01'),20001)
  assert.equal(O.parseBRL('14.50'),1450)
  assert.equal(O.parseBRL('0'),0)
  assert.throws(()=>O.parseBRL('1,001'))
 })
-test('all five presets contain valid names; nine remounts for D and independent trio for E',()=>{
+test('cinco presets válidos; nove remontagens em D e trio independente em E',()=>{
  assert.equal(Object.keys(O.presets).length,5)
  for(const names of Object.values(O.presets))for(const n of names)assert.ok(O.projects[n])
  const d=O.presets[pick(3)],e=O.presets[pick(4)]
@@ -21,14 +21,14 @@ test('all five presets contain valid names; nine remounts for D and independent 
  res=solve(e,{mode:'simultaneous',budgetCents:0,stock:O.needFor(e,'simultaneous')})
  assert.deepEqual(res.best.simultaneousProjects,e)
 })
-test('legacy bundle counts split and a separate breadboard/jumpers suffice',()=>{
+test('migração de kits: protoboard e jumpers separados',()=>{
  assert.deepEqual(O.normaliseParts({BB:2,BAT:1}),{BOARD:2,JUMP:2,HOLDER:1,CELL:3})
  const n='Clipper',stock={...O.needFor([n],'serial')};delete stock.BOARD;delete stock.JUMP
  const a=solve([n],{stock,lots:[lot('placa',{BOARD:1},100),lot('fios',{JUMP:1},200)]})
  assert.equal(a.best.costCents,300)
  assert.equal(a.best.items.length,2)
 })
-test('R$200 and R$200,01, reserve and verified price components',()=>{
+test('orçamento de R$200; diferença de um centavo, reserva e entrega confirmada',()=>{
  const n='Clipper',parts=O.needFor([n],'serial')
  let a=solve([n],{lots:[lot('kit',parts,20000)]})
  assert.equal(a.best.costCents,20000);assert.equal(a.best.deliveryPending,true)
@@ -36,15 +36,15 @@ test('R$200 and R$200,01, reserve and verified price components',()=>{
  assert.equal(solve([n],{reserveCents:1,lots:[lot('kit',parts,20000)]}).best,null)
  a=solve([n],{reserveCents:3000,lots:[lot('kit',parts,18900,{shippingCents:1200,taxCents:100,discountCents:200,discountApplied:true,deliveredCents:20000})]})
  assert.equal(a.best.costCents,20000);assert.equal(a.best.deliveryPending,false);assert.equal(a.best.subtotalCents,18700)
- assert.equal(solve([n],{lots:[lot('kit',parts,20000,{discountCents:100})],reserveCents:100}).best,null,'discount is not counted unless explicitly applied')
+ assert.equal(solve([n],{lots:[lot('kit',parts,20000,{discountCents:100})],reserveCents:100}).best,null,'desconto não aplicado sem confirmação')
 })
-test('unknown price never becomes zero; required external equipment must be included',()=>{
+test('preço desconhecido não vira zero; equipamento obrigatório consome orçamento',()=>{
  const n='Clipper',stock=O.needFor([n],'serial')
  assert.equal(solve([n],{lots:[{name:'unknown',parts:stock}]}).best,null)
  assert.equal(solve([n],{stock,requiredExtras:{AMP:1}}).best,null)
  assert.equal(solve([n],{stock,requiredExtras:{AMP:1},lots:[lot('amp',{AMP:1},3500)]}).best.costCents,3500)
 })
-test('repeated packs and alternate variants; select useful kit and leftovers accurately',()=>{
+test('pacotes repetidos e variantes; kit útil e sobras exatas',()=>{
  const n='Clipper',stock=O.needFor([n],'serial');delete stock.D
  const a=solve([n],{stock,lots:[lot('avulso',{D:1},300,{maxPacks:2}),lot('kit',{D:5},499),lot('outro',{D:2},700)]})
  assert.equal(a.best.costCents,499)
@@ -55,7 +55,7 @@ test('repeated packs and alternate variants; select useful kit and leftovers acc
  assert.equal(b.best.items[0].packs,2)
  assert.equal(b.best.costCents,400)
 })
-test('use only verified discounts, report concrete missing parts and useful expansion',()=>{
+test('somente descontos confirmados; peças faltantes e expansão',()=>{
  const names=['Filtro','Clipper'], stock=O.needFor(['Filtro'],'serial')
  const a=solve(names,{stock,lots:[lot('expansão',{D:2,C1:1},1000,{discountCents:100,discountApplied:true})]})
  assert.equal(a.cheapest.costCents,0);assert.equal(a.best.costCents,900)
@@ -63,21 +63,21 @@ test('use only verified discounts, report concrete missing parts and useful expa
  assert.deepEqual(a.cheapest.missingByProject.Clipper,{C1:1,D:2})
  assert.deepEqual(a.cheapest.nextProjects,['Clipper'])
 })
-test('extra discount exceeding cost is rejected, reserve does not hide known delivery',()=>{
+test('desconto acima do custo rejeitado; reserva não duplica entrega conhecida',()=>{
  const parts=O.needFor(['Filtro'],'serial')
  assert.throws(()=>solve(['Filtro'],{lots:[lot('invalid',parts,100,{discountCents:101,discountApplied:true})]}))
  const a=solve(['Filtro'],{lots:[lot('known',parts,18000,{shippingCents:1000,taxCents:1000})],reserveCents:1000})
  assert.equal(a.best.costCents,20000)
  assert.equal(a.best.deliveryPending,false)
 })
-test('technical matrix audit: two-tone isolation and tremolo input resistor',()=>{
+test('auditoria técnica: isolamento da sirene e resistor do tremolo',()=>{
  assert.equal(O.projects['Tremolo quadrado'].R10,2)
  assert.equal(O.projects['Sirene de 2 tons'].R100,3)
  assert.equal(O.projects['Sirene de 2 tons'].C10,2)
  assert.equal(O.projects['Sirene de 2 tons'].D,2)
  assert.equal(O.needFor(O.presets[pick(3)],'serial').R100,3)
 })
-test('over-budget confirmed total suggests least-lost-project cuts and asks for re-quote',()=>{
+test('total acima do orçamento recomenda cortes com menor perda e nova cotação',()=>{
  const names=['Filtro','Clipper'],stock={}
  const a=solve(names,{stock,lots:[lot('base',O.needFor(['Filtro'],'serial'),5000),lot('expansão',{D:2,C1:1},1000)]})
  const cut=O.proposeCuts(a.best,{selected:names,mode:'serial',budgetCents:6000,verifiedTotalCents:7000})
@@ -86,7 +86,7 @@ test('over-budget confirmed total suggests least-lost-project cuts and asks for 
  assert.equal(cut.removed[0].name,'expansão')
  assert.equal(cut.requiresRequote,true)
 })
-test('deterministic brute-force comparison of 30 small baskets and exact optimum',()=>{
+test('comparação exaustiva determinística de 30 carrinhos pequenos',()=>{
  let seed=1971;const rand=n=>(seed=(seed*1664525+1013904223)>>>0)%n
  const selected=['Clipper','Filtro','Mixer passivo'],keys=Object.keys(O.needFor(selected,'simultaneous'))
  for(let run=0;run<30;run++){
@@ -108,4 +108,43 @@ test('deterministic brute-force comparison of 30 small baskets and exact optimum
   assert.equal(a.best?.selectedProjects.length??0,bestCount)
   assert.equal(a.best?.costCents??Infinity,bestCost)
  }
+})
+test('orçamento sem teto comercial fixo e expansão acima de R$200',()=>{
+ const n=['Filtro','Clipper'], stock=O.needFor(['Filtro'],'serial')
+ const res=solve(n,{stock,budgetCents:50000,lots:[lot('expansão',{D:2,C1:1},75000)]})
+ assert.equal(res.cheapest.additionalCents,75000)
+ assert.equal(res.cheapest.expansionWithinBudget,false)
+ assert.equal(solve(n,{stock,budgetCents:75000,lots:[lot('expansão',{D:2,C1:1},75000)]}).best.costCents,75000)
+ assert.equal(O.parseBRL('10000000000,00'),O.MAX_CENTS)
+ assert.throws(()=>O.parseBRL('10000000000,01'))
+})
+test('BOM personalizado: estoque, nomes e códigos arbitrários, coexistência com A–E',()=>{
+ const customProjects={'Sintetizador de teste':{NEW_CHIP:2,foo_47:1},'Compressor BOM':{NEW_CHIP:1}}
+ const selected=Object.keys(customProjects)
+ assert.deepEqual(O.needFor(selected,'simultaneous',{},customProjects),{NEW_CHIP:3,FOO_47:1})
+ const res=solve(selected,{mode:'simultaneous',budgetCents:100000,customProjects,stock:{FOO_47:1},lots:[lot('chip',{NEW_CHIP:1},30000,{maxPacks:3})]})
+ assert.deepEqual(res.best.selectedProjects,selected)
+ assert.equal(res.best.costCents,90000)
+ assert.equal(res.best.items[0].packs,3)
+ assert.ok(O.projectBook(customProjects).Drone)
+ assert.throws(()=>O.projectBook({Drone:{NEW_CHIP:1}}),/já existe/)
+})
+test('comparação de vendedores e cotação entregue confirmada por itens',()=>{
+ const customProjects={Custom:{A1:1,B1:1}}
+ const a=solve(['Custom'],{customProjects,budgetCents:100000,lots:[lot('lote A',{A1:1},6000,{seller:'Loja A'}),lot('lote B',{B1:1},7000,{seller:'Loja B'})]}).best
+ assert.equal(a.sellers.length,2)
+ const quotes=a.sellers.map((s,i)=>({seller:s.seller,items:s.items.map(x=>({id:x.id,variant:x.variant,packs:x.packs})),totalCents:10000+i*1000,confirmed:true}))
+ const v=O.verifyBasket(a,quotes)
+ assert.equal(v.finalTotalVerified,true)
+ assert.equal(v.verifiedTotalCents,21000)
+ assert.equal(O.verifyBasket(a,quotes.slice(0,1)).finalTotalVerified,false)
+ assert.throws(()=>O.verifyBasket(a,[{...quotes[0],items:[]}]),/itens/)
+})
+test('descontos de frete apenas confirmados e reserva independente opcional',()=>{
+ const parts=O.needFor(['Filtro'],'serial')
+ const a=solve(['Filtro'],{budgetCents:100000,reserveCents:500, reserveMode:'extra',lots:[lot('frete',{...parts},10000,{shippingCents:2000,taxCents:0,shippingDiscountCents:1000,shippingDiscountApplied:true})]}).best
+ assert.equal(a.costCents,11000)
+ assert.equal(a.reserveHeldCents,500)
+ const b=solve(['Filtro'],{budgetCents:100000,lots:[lot('frete',parts,10000,{shippingCents:2000,taxCents:0,shippingDiscountCents:1000})]}).best
+ assert.equal(b.costCents,12000)
 })

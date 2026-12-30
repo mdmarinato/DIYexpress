@@ -75,6 +75,27 @@
     // Native adaptation of AliSearcher's unitPriceRaw: count only useful confirmed quantities.
     return n?price/n:null
   }
+  function priceTrend(row={},opts={}){
+    const observations=(Array.isArray(row)?row:Array.isArray(row.history)?row.history:[]).filter(x=>x&&Number.isFinite(Date.parse(x.date))&&(Number.isSafeInteger(x.priceCents)&&x.priceCents>0||Number.isSafeInteger(x.totalCents)&&x.totalCents>=0))
+      .sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))
+    const selectedKey=opts.variantKey??row.variantKey
+    const selectedVariant=opts.variant??row.variant
+    const wantedQty=opts.quantity??row.quantity??row.packSize
+    const matching=observations.filter(x=>(selectedKey!=null?x.variantKey===selectedKey:selectedVariant!=null?String(x.variant??'')===String(selectedVariant):true)&&(wantedQty==null||x.quantity===wantedQty))
+    const latest=matching.at(-1)
+    if(!latest)return {direction:'insuficiente',observations:0,metric:null}
+    // Compare only one variant and pack quantity. Never compare a display price with landed price.
+    const equal=matching.filter(x=>(latest.variantKey!=null?x.variantKey===latest.variantKey:String(x.variant??'')===String(latest.variant??''))&&(x.quantity??null)===(latest.quantity??null))
+    const uniq=xs=>[...new Map(xs.map(x=>[x.date,x])).values()]
+    const landed=uniq(equal.filter(x=>Number.isSafeInteger(x.totalCents)&&x.totalCents>=0))
+    const display=uniq(equal.filter(x=>Number.isSafeInteger(x.priceCents)&&x.priceCents>0))
+    const metric=landed.length>=2?'totalCents':'priceCents',series=metric==='totalCents'?landed:display
+    if(series.length<2)return {direction:'insuficiente',observations:series.length,metric,variant:latest.variant??null,quantity:latest.quantity??null}
+    const first=series[0],last=series.at(-1),values=series.map(x=>x[metric]),delta=last[metric]-first[metric]
+    return {direction:delta<0?'queda':delta>0?'alta':'estável',metric,basis:metric==='totalCents'?'total entregue informado':'preço de vitrine/pacote',observations:series.length,
+      variant:latest.variant??null,variantKey:latest.variantKey??null,quantity:latest.quantity??null,firstCents:first[metric],lastCents:last[metric],
+      minCents:Math.min(...values),maxCents:Math.max(...values),deltaCents:delta,changePercent:first[metric]>0?100*delta/first[metric]:null,firstDate:first.date,lastDate:last.date}
+  }
   function rankOffers(rows,query='',opts={}){
     if(!Array.isArray(rows))throw Error('Lista inválida.')
     const target=new Set(tokens(query)),exclude=tokens(opts.exclude||'')
@@ -95,10 +116,10 @@
       const checklist=['Confirme variante, fabricante e encapsulamento.', 'Confirme o conteúdo do pacote e quantidade de cada valor.', 'Confira preço entregue; frete, tributos e desconto podem variar.']
       if(r.pack?.ambiguous)checklist.unshift('Título exibe mais de uma quantidade; escolha a variante real.')
       if(r.hints.length)checklist.unshift('Correspondência nominal é uma hipótese de busca, não compatibilidade verificada.')
-      return {row,index,available,sourcing:{...r,score,priceKnown:price!=null,priceCents:price,unitUsefulCents,checklist}}
+      return {row,index,available,sourcing:{...r,score,priceKnown:price!=null,priceCents:price,unitUsefulCents,trend:priceTrend(row,opts.trend??{}),checklist}}
     }).filter(x=>!exclude.some(t=>x.available.has(t))&&!(Number.isInteger(opts.maxPriceCents)&&x.sourcing.priceKnown&&x.sourcing.priceCents>opts.maxPriceCents))
       .sort((a,b)=>b.sourcing.score-a.sourcing.score||(a.sourcing.unitUsefulCents??Infinity)-(b.sourcing.unitUsefulCents??Infinity)||a.index-b.index)
       .map(x=>({...x.row,sourcing:x.sourcing}))
   }
-  return Object.freeze({recognise,rankOffers,normalizePartNumber,packHint})
+  return Object.freeze({recognise,rankOffers,normalizePartNumber,packHint,priceTrend})
 })

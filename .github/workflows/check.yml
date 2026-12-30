@@ -1,4 +1,4 @@
-name: Build and tests
+name: Compilação e testes
 on:
   push:
     branches: [main]
@@ -27,7 +27,7 @@ jobs:
       - run: bash scripts/check-local.sh
       - working-directory: src
         run: npm ci --ignore-scripts
-      - name: Chrome path and product tests
+      - name: Caminho do Chrome e testes do produto
         shell: bash
         working-directory: src
         run: |
@@ -36,10 +36,17 @@ jobs:
           export CHROME_PATH
           npm run build
           npm test
-      - name: Pack extract and test
+      - name: Empacotar, extrair e testar
         shell: bash
         run: |
           python scripts/package.py dist
-          python -m zipfile -e dist/DIYexpress-2.0.0.zip "Bancada com espaços e acentuação"
+          python -m zipfile -e dist/DIYexpress-3.0.0.zip "Bancada com espaços e acentuação"
           cd "Bancada com espaços e acentuação/src"
           node ali.cjs --offline
+      - name: Verificar inicializador Windows no pacote extraído
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-Location "Bancada com espaços e acentuação"
+          & .\INICIAR.cmd --verificar
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

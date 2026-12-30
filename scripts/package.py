@@ -1,6 +1,6 @@
-"""Create a versioned Windows ZIP with only runtime source + pinned dependencies."""
+"""Gera ZIP Windows versionado, somente código de execução e dependências fixadas."""
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import hashlib, json, sys
 root=Path(__file__).resolve().parents[1]
 dest=Path(sys.argv[1] if len(sys.argv)>1 else root/'dist').resolve()
@@ -9,16 +9,21 @@ version=json.loads((root/'src/package.json').read_text())['version']
 name=f'DIYexpress-{version}.zip'
 files=[root/'INICIAR.cmd',root/'README.md',root/'Painel.html',root/'CHANGELOG.md',root/'AGENTS.md']
 files += [p for p in (root/'docs').rglob('*') if p.is_file() and p.suffix!='.cjs']
-files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('abrir.cjs','ali.cjs','carrinho.cjs','livre.cjs','registro.cjs','server.cjs','modelo.html','optimizer.js','bom.js','sourcing.js','providers.js','buscas.txt','links.json','historico.txt','package.json','package-lock.json')]
+files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('abrir.cjs','ali.cjs','carrinho.cjs','livre.cjs','registro.cjs','server.cjs','modelo.html','optimizer.js','bom.js','sourcing.js','providers.js','circuit.js','kit.js','offer-data.cjs','market-locale.cjs','buscas.txt','links.json','historico.txt','package.json','package-lock.json')]
 for dep in ('playwright-core','yazl','buffer-crc32'):
  folder=root/'src/node_modules'/dep
- if not (folder/'package.json').is_file():raise SystemExit(f'Missing dependency: {dep}')
+ if not (folder/'package.json').is_file():raise SystemExit(f'Dependência ausente: {dep}')
  files += [p for p in folder.rglob('*') if p.is_file()]
 out=dest/name
 with ZipFile(out,'w',ZIP_DEFLATED,compresslevel=8) as z:
  for p in sorted(set(files)):
   if p.is_symlink(): continue
-  z.write(p,p.relative_to(root).as_posix())
+  member=ZipInfo(p.relative_to(root).as_posix(),date_time=(2020,1,1,0,0,0))
+  member.compress_type=ZIP_DEFLATED
+  member.external_attr=0o100644<<16
+  data=p.read_bytes()
+  if p.suffix.lower()=='.cmd':data=data.replace(b'\r\n',b'\n').replace(b'\n',b'\r\n')
+  z.writestr(member,data,compress_type=ZIP_DEFLATED,compresslevel=8)
 with ZipFile(out) as z:
  assert z.testzip() is None
  assert 'INICIAR.cmd' in z.namelist()

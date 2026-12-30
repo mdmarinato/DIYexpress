@@ -1,0 +1,53 @@
+'use strict'
+const test=require('node:test'),assert=require('node:assert/strict')
+const {parsePrice,parseQuantity,parseShipping,normalizeOffer,safeImage,appendHistory,normalizeCep}=require('./offer-data.cjs')
+test('interpreta apenas quantidade explícita da variante sem confundir modelo, voltagem ou dimensões',()=>{
+ assert.equal(parseQuantity('Kit com 5 peças'),5)
+ assert.equal(parseQuantity('10pcs CD40106'),10)
+ assert.equal(parseQuantity('1 unidade'),1)
+ assert.equal(parseQuantity('CD40106 DIP14 12V 100x20 mm'),null)
+ assert.equal(parseQuantity('5 ou 10 peças'),null)
+})
+test('frete desconhecido permanece nulo; grátis condicional não vira zero',()=>{
+ assert.equal(parseShipping('Frete grátis'),0)
+ assert.equal(parseShipping('Frete: R$ 0,00'),0)
+ assert.equal(parseShipping('Frete: R$ 3,98'),398)
+ assert.equal(parseShipping('Frete grátis acima de R$ 99,00'),null)
+ assert.equal(parseShipping('Frete a calcular no caixa'),null)
+ assert.equal(parseShipping('Frete: R$ 3,00 - R$ 5,00'),null)
+})
+test('pedido completo só se torna conhecido quando há total entregue explícito',()=>{
+ const o=normalizeOffer({price:'R$ 10,00',variant:'10 peças',shippingText:'Frete: R$ 2,50',totalText:'Total R$ 12,50'},{date:'2026-12-30T10:00:00Z'})
+ assert.equal(o.priceCents,1000);assert.equal(o.quantity,10);assert.equal(o.shippingCents,250)
+ assert.equal(o.subtotalCents,1250);assert.equal(o.totalCents,null)
+ const delivered=normalizeOffer({price:'R$ 10,00',variant:'10 peças',shippingText:'Frete: R$ 2,50',totalText:'Total com frete e impostos: R$ 13,50'})
+ assert.equal(delivered.totalCents,1350)
+ assert.equal(delivered.totalSource,'total com frete e impostos informado na página')
+})
+test('fotos reais de domínios CDN permitidos, sem query, credenciais, tokens ou endpoint arbitrário',()=>{
+ assert.equal(safeImage('https://ae-pic-a1.aliexpress-media.com/kf/S123.jpg_640x640.jpg?color=1'),'https://ae-pic-a1.aliexpress-media.com/kf/S123.jpg_640x640.jpg')
+ assert.equal(safeImage('https://evil.aliexpress-media.com.bad/kf/S123.jpg'),null)
+ assert.equal(safeImage('https://ae01.alicdn.com/path/picture.jpg'),null)
+})
+test('histórico por anúncio/variante limitado e datas explícitas, sem duplicatas no mesmo instante',()=>{
+ const history={}
+ for(let i=0;i<40;i++)appendHistory(history,'12345678',{variant:'10 peças',quantity:10,priceCents:100+i,date:new Date(1e12+i*1e3).toISOString()})
+ appendHistory(history,'12345678',{variant:'5 peças',quantity:5,priceCents:50,date:new Date(1e12).toISOString()})
+ const latest=history['12345678'].at(-1)
+ appendHistory(history,'12345678',{...latest})
+ assert.equal(history['12345678'].filter(x=>x.quantity===10).length,30)
+ assert.equal(history['12345678'].filter(x=>x.quantity===5).length,1)
+ assert(history['12345678'].every(x=>typeof x.date==='string'&&!Object.hasOwn(x,'cep')))
+})
+test('CEP opt-in é somente 8 números e rejeita qualquer outra string',()=>{
+ assert.equal(normalizeCep('12345-678'),'12345678')
+ assert.equal(normalizeCep('12345678'),'12345678')
+ assert.equal(normalizeCep(undefined),null)
+ assert.throws(()=>normalizeCep('1234abc'),/CEP inválido/)
+})
+test('teto monetário técnico alinhado ao otimizador, sem arredondar ou estourar soma',()=>{
+ assert.equal(parsePrice('R$ 10.000.000.000,00'),1e12)
+ assert.equal(parsePrice('R$ 10.000.000.000,01'),null)
+ const offer=normalizeOffer({name:'Kit',quantity:1,cents:1e12,shippingCents:100,seller:'Loja pública'},{manual:true})
+ assert.equal(offer.priceCents,1e12);assert.equal(offer.subtotalCents,null);assert.equal(offer.seller,'Loja pública')
+})

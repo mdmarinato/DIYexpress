@@ -1,0 +1,76 @@
+'use strict'
+const clean=(v,max=300)=>typeof v==='string'?v.replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/g,' ').trim().slice(0,max):''
+const MAX_CENTS=1e12
+const validInt=(n,min=0)=>Number.isSafeInteger(n)&&n>=min&&n<=MAX_CENTS
+const iso=(v)=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v))?v:new Date().toISOString()
+function parsePrice(value){
+ if(typeof value!=='string')return null
+ const m=/^\s*R\$\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?\s*$/i.exec(value)
+ if(!m)return null
+ const cents=Number(m[1].replaceAll('.',''))*100+Number(m[2]||0)
+ return validInt(cents,1)?cents:null
+}
+function parseQuantity(value){
+ const v=clean(value,200)
+ if(!v||/\d+\s*(?:ou|or|a|até|to|[-–/])\s*\d+/i.test(v))return null
+ const numbers=[...v.matchAll(/\b(\d{1,5})\s*(?:pcs?\b|pieces?\b|peças?\b|unidades?\b|un\.?\b|unid\.?\b)/gi)].map(m=>Number(m[1]))
+ return numbers.length===1&&numbers[0]>0?numbers[0]:null
+}
+function parseShipping(value){
+ const v=clean(value,160)
+ if(/^(?:frete|envio|entrega)\s*(?:grátis|gratuito|gratuita)$/i.test(v))return 0
+ const m=/^(?:frete|envio|entrega)\s*:?\s*(R\$\s*[\d.,]+)$/i.exec(v)
+ return m?(/^R\$\s*0(?:,00)?$/i.test(m[1])?0:parsePrice(m[1])):null
+}
+function parseDelivered(value){
+ const v=clean(value,160)
+ const m=/^total\s+(?:com\s+(?:frete|envio|entrega)\s+e\s+impostos(?:\s+incluídos)?|entregue\s+com\s+impostos(?:\s+incluídos)?)\s*:?\s*(R\$\s*[\d.,]+)$/i.exec(v)
+ return m?parsePrice(m[1]):null
+}
+function safeImage(value){
+ try{
+  const u=new URL(value)
+  if(u.protocol!=='https:'||u.username||u.password||u.port||!/(^|\.)(?:alicdn\.com|aliexpress-media\.com)$/i.test(u.hostname)||!/^\/(?:kf|imgextra|tfs)\/[\w/.%+-]+$/i.test(u.pathname)||!/\.(?:jpe?g|png|webp|avif)(?:_[\w.-]+)?$/i.test(u.pathname))return null
+  return u.origin+u.pathname
+ }catch{return null}
+}
+function imagesFrom(value){
+ const list=[value?.image,...(Array.isArray(value?.images)?value.images:[])]
+ return [...new Set(list.map(safeImage).filter(Boolean))].slice(0,12)
+}
+function variantKey(variant,quantity){
+ return JSON.stringify([clean(variant,120).toLocaleLowerCase('pt-BR'),validInt(quantity,1)&&quantity<=100000?quantity:null])
+}
+function normalizeOffer(raw={},opts={}){
+ const manual=opts.manual===true
+ const variant=clean(raw.variant||raw.name,120)||null
+ const quantity=validInt(raw.quantity,1)&&raw.quantity<=100000?raw.quantity:parseQuantity(variant)
+ const priceCents=manual?(validInt(raw.cents,1)?raw.cents:null):(parsePrice(raw.price)??(raw.source==='vitrine AliExpress'&&validInt(raw.priceCents,1)?raw.priceCents:null))
+ const shippingCents=manual?(validInt(raw.shippingCents)?raw.shippingCents:null):(parseShipping(raw.shippingText)??(raw.source==='vitrine AliExpress'&&validInt(raw.shippingCents)?raw.shippingCents:null))
+ const totalCents=manual?(validInt(raw.totalCents,1)?raw.totalCents:null):(parseDelivered(raw.totalText)??(raw.source==='vitrine AliExpress'&&raw.totalSource==='total com frete e impostos informado na página'&&validInt(raw.totalCents,1)?raw.totalCents:null))
+ const priceSource=priceCents!==null?(manual?'conferência manual':'preço de vitrine da página'):null
+ const shippingSource=shippingCents!==null?(manual?'conferência manual':'frete informado na página'):null
+ const totalSource=totalCents!==null?(manual?'conferência manual do total entregue':'total com frete e impostos informado na página'):null
+ const subtotalCents=priceCents!==null&&shippingCents!==null&&validInt(priceCents+shippingCents)?priceCents+shippingCents:null
+ return {variant,quantity,variantKey:variantKey(variant,quantity),seller:clean(raw.seller,100)||null,priceCents,shippingCents,subtotalCents,totalCents,priceSource,shippingSource,totalSource,currency:'BRL',date:iso(opts.date||raw.date),source:manual?'conferência manual':'vitrine AliExpress'}
+}
+function appendHistory(history,id,offer){
+ if(!/^\d{7,20}$/.test(String(id))||!offer||!validInt(offer.priceCents,1))return
+ const row={variant:clean(offer.variant,120)||null,quantity:validInt(offer.quantity,1)&&offer.quantity<=100000?offer.quantity:null,seller:clean(offer.seller,100)||null,priceCents:offer.priceCents,shippingCents:validInt(offer.shippingCents)?offer.shippingCents:null,subtotalCents:validInt(offer.subtotalCents)?offer.subtotalCents:null,totalCents:validInt(offer.totalCents,1)?offer.totalCents:null,date:iso(offer.date),source:offer.source==='conferência manual'?'conferência manual':'vitrine AliExpress'}
+ row.variantKey=variantKey(row.variant,row.quantity)
+ const previous=Array.isArray(history[id])?history[id]:[]
+ const filtered=previous.filter(x=>!(x.variantKey===row.variantKey&&x.date===row.date&&x.priceCents===row.priceCents&&x.source===row.source&&x.totalCents===row.totalCents&&x.shippingCents===row.shippingCents))
+ const latest=filtered.concat(row)
+ const keys=[...new Set(latest.slice().reverse().map(x=>x.variantKey))].slice(0,50)
+ const bounded=[]
+ for(const key of keys)bounded.push(...latest.filter(x=>x.variantKey===key).slice(-30))
+ history[id]=bounded.sort((a,b)=>a.date.localeCompare(b.date)).slice(-300)
+ const ids=Object.keys(history)
+ if(ids.length>1000)for(const old of ids.filter(x=>x!==String(id)).sort((a,b)=>(history[a].at(-1)?.date||'').localeCompare(history[b].at(-1)?.date||'')).slice(0,ids.length-1000))delete history[old]
+}
+function normalizeCep(value){
+ if(value===undefined||value===null||value==='')return null
+ if(typeof value!=='string'||!/^\d{5}-?\d{3}$/.test(value.trim()))throw Error('CEP inválido. Informe 8 dígitos.')
+ return value.trim().replace('-','')
+}
+module.exports={MAX_CENTS,clean,parsePrice,parseQuantity,parseShipping,parseDelivered,normalizeOffer,safeImage,imagesFrom,appendHistory,normalizeCep}

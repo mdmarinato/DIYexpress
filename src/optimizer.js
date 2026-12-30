@@ -1,4 +1,4 @@
-/* DIYexpress 2 — integer-centavo, inventory-aware basket solver. No network or checkout. */
+/* DIYexpress 3 — otimizador em centavos com estoque, sem rede nem checkout. */
 (function (root, factory) {
   const api = factory()
   if (typeof module === 'object' && module.exports) module.exports = api
@@ -39,13 +39,15 @@
   Object.values(projects).forEach(Object.freeze)
   Object.values(presets).forEach(Object.freeze)
   const safeCode = /^[A-Z][A-Z0-9_-]{0,31}$/
-  function int(n, name, max=100000000) {
+  const MAX_CENTS=1_000_000_000_000 // R$ 10 bilhões: limite técnico, não teto comercial.
+  const MAX_SELECTED=12
+  function int(n, name, max=MAX_CENTS) {
     if (!Number.isSafeInteger(n) || n<0 || n>max) throw new Error(name+' inválido.')
     return n
   }
   function parseBRL(value) {
     const s = String(value).trim().replace(/^R\$\s*/i,'')
-    const m = /^(\d{1,7})(?:[.,](\d{1,2}))?$/.exec(s)
+    const m = /^(\d{1,11})(?:[.,](\d{1,2}))?$/.exec(s)
     if (!m) throw new Error('Digite um valor em reais, com no máximo dois centavos.')
     return int(Number(m[1])*100+Number((m[2]||'').padEnd(2,'0')),'Preço')
   }
@@ -64,18 +66,34 @@
     }
     return out
   }
-  function validNames(selected) {
-    if(!Array.isArray(selected)||selected.some(n=>!Object.hasOwn(projects,n))) throw new Error('Projeto inválido.')
+  function projectBook(customProjects={}) {
+    if(!customProjects||typeof customProjects!=='object'||Array.isArray(customProjects))throw Error('Lista de projetos inválida.')
+    if(Object.keys(customProjects).length>1000)throw Error('Até 1.000 projetos importados por sessão.')
+    const result={...projects}
+    for(const [name,parts] of Object.entries(customProjects)){
+      if(!name.trim()||name.length>100||/[\p{Cc}\p{Cf}]/u.test(name)||['__proto__','constructor','prototype'].includes(name))throw Error('Nome de projeto inválido.')
+      if(Object.hasOwn(result,name))throw Error('Projeto já existe: '+name)
+      const normalized=normaliseParts(parts)
+      if(!Object.keys(normalized).length)throw Error('BOM vazio: '+name)
+      result[name]=normalized
+    }
+    return result
+  }
+  function validNames(selected,book=projects) {
+    if(!Array.isArray(selected)||selected.some(n=>!Object.hasOwn(book,n))) throw new Error('Projeto inválido.')
     return [...new Set(selected)]
   }
-  function needFor(selected,mode='serial',requiredExtras={}) {
-    selected=validNames(selected)
+  function needFor(selected,mode='serial',requiredExtras={},customProjects={}) {
+    const book=projectBook(customProjects)
+    return needFromBook(validNames(selected,book),mode,normaliseParts(requiredExtras),book)
+  }
+  function needFromBook(selected,mode,requiredExtras,book) {
     if(!['serial','simultaneous'].includes(mode))throw new Error('Modo inválido.')
     const result={}
-    for(const name of selected) for(const [k,v] of Object.entries(projects[name]))
+    for(const name of selected) for(const [k,v] of Object.entries(book[name]))
       result[k]=mode==='serial'?Math.max(result[k]||0,v):(result[k]||0)+v
     // Global mandatory equipment consumes its quantity once in every basket.
-    if(selected.length) for(const [k,v] of Object.entries(normaliseParts(requiredExtras)))result[k]=(result[k]||0)+v
+    if(selected.length) for(const [k,v] of Object.entries(requiredExtras))result[k]=(result[k]||0)+v
     return result
   }
   function gap(needs,stock) {
@@ -90,45 +108,59 @@
     // Discounts may apply to merchandise; full delivered quotes can override the landed calculation.
     if(discount>price)throw new Error('Desconto maior que o preço.')
     const subtotal=price-discount
-    const ship=row.shippingCents==null?null:int(row.shippingCents,'Frete')
+    const shipping=row.shippingCents==null?null:int(row.shippingCents,'Frete')
+    const shippingDiscount=row.shippingDiscountApplied===true?int(row.shippingDiscountCents??0,'Desconto no frete'):0
+    if(shippingDiscount&&(shipping==null||shippingDiscount>shipping))throw Error('Desconto no frete exige valor confirmado e não pode excedê-lo.')
+    const ship=shipping==null?null:shipping-shippingDiscount
     const tax=row.taxCents==null?null:int(row.taxCents,'Tributos')
     const delivered=row.deliveredCents==null?null:int(row.deliveredCents,'Total entregue')
     if(delivered!=null && delivered<subtotal)throw new Error('Total entregue menor que subtotal; confira desconto e preço.')
-    const cost=delivered??(subtotal+(ship??0)+(tax??0))
+    const cost=int(delivered??(subtotal+(ship??0)+(tax??0)),'Custo total do pacote')
     const pending=delivered==null&&(ship==null||tax==null)
     const maxPacks=int(row.maxPacks??1,'Número de pacotes',1000)
     return {...row,index:i,parts:normaliseParts(row.parts??{}),unitSubtotalCents:subtotal,
       unitCostCents:cost,unitDeliveryCents:cost-subtotal,pending,maxPacks}
   }
-  const maxSum = 2 ** names.length
-  function solve(opts) {
-    const selected=validNames(opts.selected??presets['C · Ritmo'])
+  function solve(opts={}) {
+    const book=projectBook(opts.customProjects??{})
+    const allNames=Object.keys(book)
+    const selected=validNames(opts.selected??presets['C · Ritmo'],book)
+    const names=selected
+    if(selected.length>MAX_SELECTED)throw Error('Selecione até '+MAX_SELECTED+' projetos por cálculo simultâneo; os restantes permanecem no catálogo.')
+    const maxSum=2**names.length
     if(!selected.length)throw new Error('Selecione ao menos um projeto.')
     const mode=opts.mode??'serial'
-    const budget=int(opts.budgetCents??20000,'Teto',20000)
-    const reserve=int(opts.reserveCents??0,'Reserva',20000)
+    const budget=int(opts.budgetCents??20000,'Orçamento')
+    const reserve=int(opts.reserveCents??0,'Reserva')
+    const reserveMode=opts.reserveMode??'delivery'
+    if(!['delivery','extra'].includes(reserveMode))throw Error('Modo de reserva inválido.')
+    const expansionCeiling=int(opts.expansionCeilingCents??MAX_CENTS,'Limite de expansão')
+    if(expansionCeiling<budget)throw Error('Limite de expansão menor que o orçamento.')
     const stock=normaliseParts(opts.stock??{})
     const extras=normaliseParts(opts.requiredExtras??{})
-    const needs=needFor(selected,mode,extras)
+    const need=(ns,md=mode)=>needFromBook(ns,md,extras,book)
+    const needs=need(selected)
     const rawLots=opts.lots??[]
     if(!Array.isArray(rawLots)||rawLots.length>120)throw new Error('Use até 120 ofertas por comparação.')
     const lots=rawLots.map(prepareLot).filter(Boolean)
     const ignoredLots=rawLots.length-lots.length
-    const allKeys=[...new Set([...keys,...Object.keys(extras),...Object.keys(stock),...lots.flatMap(l=>Object.keys(l.parts))])]
+    const allKeys=[...new Set([...keys,...Object.keys(extras),...Object.keys(stock),...Object.values(book).flatMap(Object.keys),...lots.flatMap(l=>Object.keys(l.parts))])]
     const toVector=obj=>allKeys.map(k=>obj[k]||0)
     const toObject=a=>Object.fromEntries(allKeys.map((k,i)=>[k,a[i]]).filter(([,v])=>v>0))
-    const fullNeeds=needFor(names,'simultaneous',extras)
+    const fullNeeds=need(names,'simultaneous')
+    for(const [k,n] of Object.entries(need(allNames,'serial')))fullNeeds[k]=Math.max(fullNeeds[k]||0,n)
     const cap=toVector(fullNeeds)
     const initial=toVector(stock)
     // The search caps inventory only for state identity. Reported stock and leftovers are exact.
     const rowVectors=lots.map(l=>toVector(l.parts))
     const bitmask=selected.reduce((a,n)=>a|(1<<names.indexOf(n)),0)
     const nsByMask=Array.from({length:maxSum},(_,m)=>names.filter((_,i)=>m&(1<<i)))
-    const sumByMask=nsByMask.map(ns=>toVector(needFor(ns,'simultaneous',extras)))
+    const sumByMask=nsByMask.map(ns=>toVector(need(ns,'simultaneous')))
     const keyOf=s=>s.q.map((n,j)=>Math.min(cap[j],n)).join(',')+'|'+Number(s.pending)+'|'+Math.min(reserve,s.delivery)
     const fits=(q,need)=>q.every((n,j)=>n>=need[j])
     const order=nsByMask.map((ns,m)=>m).sort((a,b)=>nsByMask[b].length-nsByMask[a].length||a-b)
     const singletonMasks=names.map((_,i)=>1<<i)
+    const individualNeeds=allNames.map(n=>toVector(need([n],'serial')))
     const coverageCache=new Map()
     function coverage(q) {
       const k=q.map((n,j)=>Math.min(cap[j],n)).join(',')
@@ -136,16 +168,18 @@
       let all=0
       for(const m of singletonMasks)if(fits(q,sumByMask[m]))all|=m
       const serial=all&bitmask
-      let simultaneous=0
-      for(const m of order){if((m&serial)===m&&fits(q,sumByMask[m])){simultaneous=m;break}}
+      let simultaneous=mode==='simultaneous'?bestTogether(q,serial):null
       result={all,serial,simultaneous,chosen:mode==='simultaneous'?simultaneous:serial}
+      if(coverageCache.size>maxStates*4)coverageCache.clear()
       coverageCache.set(k,result);return result
     }
+    function bestTogether(q,serial){for(const m of order)if((m&serial)===m&&fits(q,sumByMask[m]))return m;return 0}
+    const serialAll=q=>allNames.filter((_,i)=>fits(q,individualNeeds[i]))
     const count=m=>nsByMask[m].length
     // Known delivery offsets the global contingency reserve. It is not added twice.
-    const held=s=>s.pending?Math.max(0,reserve-s.delivery):0
+    const held=s=>reserveMode==='extra'?reserve:s.pending?Math.max(0,reserve-s.delivery):0
     const effective=s=>s.cost+held(s)
-    const maxStates=int(opts.maxStates??25000,'Limite de busca',100000)
+    const maxStates=int(opts.maxStates??(selected.length>9?4000:25000),'Limite de busca',100000)
     if(maxStates<1)throw new Error('Limite de busca inválido.')
     let exact=true,visited=0
     // Iterate combinations with one canonical representative for identical capped inventory and
@@ -168,7 +202,23 @@
         for(const s of states.values()) {
           const useful=Math.max(0,...v.map((n,j)=>n?Math.ceil((cap[j]-s.q[j])/n):0))
           const limit=Math.min(useful,l.maxPacks-(forbid[i]||0),l.unitCostCents?Math.floor((ceiling-s.cost)/l.unitCostCents):l.maxPacks)
-          for(let n=1;n<=limit;n++) {
+          // For industrial-size BOMs, bound each layer's transition fanout. When sampling
+          // is necessary, keep threshold pack counts and disclose that optimality is not proven.
+          const allowance=Math.max(4,Math.floor(100000/states.size))
+          let quantities
+          if(limit>allowance){
+            exact=false
+            const thresholds=new Set([1,limit])
+            for(const target of [cap,...singletonMasks.map(m=>sumByMask[m])])for(let j=0;j<v.length;j++)if(v[j]){
+              const q=Math.ceil((target[j]-s.q[j])/v[j])
+              if(q>0&&q<=limit)thresholds.add(q)
+            }
+            const samples=Math.max(0,allowance-thresholds.size)
+            for(let j=1;j<=samples;j++)thresholds.add(Math.ceil(j*limit/(samples+1)))
+            quantities=[...thresholds].sort((a,b)=>a-b)
+            if(quantities.length>allowance)quantities=[...quantities.slice(0,allowance-1),limit]
+          }else quantities=Array.from({length:Math.max(0,limit)},(_,j)=>j+1)
+          for(const n of quantities) {
             const t=addState(s,i,n)
             visited++
             const k=keyOf(t),prior=next.get(k)
@@ -193,14 +243,15 @@
       const cv=coverage(s.q),n=count(cv.chosen)
       if(!n)continue
       const previous=byCount.get(n)
-      if(!previous||better(s,previous)||effective(s)===effective(previous)&&s.cost===previous.cost&&count(cv.all)>count(coverage(previous.q).all))byCount.set(n,s)
+      if(!previous||better(s,previous)||effective(s)===effective(previous)&&s.cost===previous.cost&&serialAll(s.q).length>serialAll(previous.q).length)byCount.set(n,s)
     }
     const ranked=[...byCount.entries()].sort((a,b)=>a[0]-b[0]).filter(([n,s])=>![...byCount].some(([m,t])=>m>n&&effective(t)<=effective(s)))
     function makePlan(s) {
       const cv=coverage(s.q), chosen=selected.filter(n=>cv.chosen&(1<<names.indexOf(n)))
-      const serialProjects=names.filter(n=>cv.all&(1<<names.indexOf(n)))
-      const simultaneousProjects=selected.filter(n=>cv.simultaneous&(1<<names.indexOf(n)))
-      const used=toVector(needFor(chosen,mode,extras))
+      const serialProjects=serialAll(s.q)
+      const simultaneousMask=cv.simultaneous??bestTogether(s.q,cv.serial)
+      const simultaneousProjects=selected.filter(n=>simultaneousMask&(1<<names.indexOf(n)))
+      const used=toVector(need(chosen))
       const remaining=toObject(s.q.map((n,j)=>Math.max(0,n-used[j])))
       const usefulNeed=used.map((n,j)=>Math.max(0,n-initial[j]))
       const items=s.chosen.map(([i,packs])=>{
@@ -215,31 +266,31 @@
           unitUsefulCents:usefulParts?costCents/usefulParts:null}
       })
       const inventory=toObject(s.q)
-      const missingByProject={}
+      const missingByProject=Object.create(null)
       for(const n of selected.filter(n=>!chosen.includes(n))){
-        const requirement=mode==='simultaneous'?needFor([...chosen,n],mode,extras):needFor([n],mode,extras)
+        const requirement=mode==='simultaneous'?need([...chosen,n]):need([n])
         missingByProject[n]=gap(requirement,inventory)
       }
       return {costCents:s.cost,subtotalCents:s.subtotal,knownDeliveryCents:s.delivery,
         deliveryPending:s.pending,finalTotalVerified:false,reserveHeldCents:held(s),
-        remainingBudgetCents:budget-effective(s),selectedProjects:chosen,serialProjects,simultaneousProjects,items,
+        remainingBudgetCents:budget-effective(s),selectedProjects:chosen,serialProjects,simultaneousProjects,items,sellers:groupSellers(items),
         stock:{...stock},inventory,remaining,missing:gap(needs,inventory),missingByProject,
         additionalCents:null,nextProjects:[],nextRequiresReplacement:false,additionalItems:[]}
     }
     const plans=ranked.map(([,s])=>makePlan(s))
     // Find the least-cost *additional* known lots that keep current projects and unlock another.
-    // The search ceiling is the legal R$200 overall limit, not the current lower selected budget.
+    // Limite técnico configurável de expansão, separado do orçamento atual.
     // Relative costs are never inferred from two unrelated baskets.
     for(let j=0;j<plans.length;j++){
       const current=ranked[j][1],plan=plans[j],cv=coverage(current.q)
-      if(plan.selectedProjects.length===selected.length||current.cost>20000)continue
+      if(plan.selectedProjects.length===selected.length||current.cost>expansionCeiling)continue
       const currentPacks=Object.fromEntries(current.chosen)
       let candidate=null,addedMask=0
       const extensionStart={...current,chosen:[],n:0}
-      const extension=enumerate(extensionStart,20000,currentPacks)
+      const extension=enumerate(extensionStart,expansionCeiling,currentPacks)
       for(const t of extension){
         if(t.cost===current.cost&&t.chosen.length===0)continue
-        if(effective(t)>20000)continue
+        if(effective(t)>expansionCeiling)continue
         const individual=coverage(t.q).serial
         // In simultaneous mode find a feasible superset, not merely another arbitrary max-size set.
         let mask=individual
@@ -261,13 +312,13 @@
   // shipping/tax/coupon recalculation means the resulting total can only be estimated.
   function proposeCuts(plan,opts) {
     if(!plan||!Array.isArray(plan.items))throw new Error('Escolha um carrinho.')
-    const budget=int(opts.budgetCents,'Teto',20000)
+    const budget=int(opts.budgetCents,'Orçamento')
     const verified=int(opts.verifiedTotalCents,'Total entregue')
     if(verified<=budget)return {removed:[],lostProjects:[],estimatedFinalCents:verified,requiresRequote:false,withinEstimate:true,exact:true}
     const overshoot=verified-budget
     const trim=plan.items.map((l,i)=>({...l,maxPacks:l.packs,cutKey:i}))
     const comparison=solve({selected:opts.selected??plan.selectedProjects,mode:opts.mode??'serial',
-      stock:plan.stock,requiredExtras:opts.requiredExtras??{},budgetCents:Math.max(0,plan.costCents-overshoot),
+      stock:plan.stock,customProjects:opts.customProjects??{},requiredExtras:opts.requiredExtras??{},budgetCents:Math.max(0,plan.costCents-overshoot),
       reserveCents:0,lots:trim,maxStates:opts.maxStates??4000})
     const chosen=comparison.best, kept=Object.fromEntries((chosen?.items??[]).map(l=>[l.cutKey,l.packs]))
     const removed=trim.filter(l=>l.packs>(kept[l.cutKey]||0)).map(l=>{
@@ -278,5 +329,36 @@
     const lostProjects=plan.selectedProjects.filter(n=>!chosen?.selectedProjects.includes(n))
     return {removed,lostProjects,estimatedFinalCents,requiresRequote:true,withinEstimate:estimatedFinalCents<=budget,exact:comparison.exact}
   }
-  return Object.freeze({labels,keys,projects,presets,normaliseParts,needFor,solve,proposeCuts,parseBRL,formatBRL})
+  function sellerName(lot){return String(lot.seller??lot.sellerName??lot.shop??lot.store??'').trim()||null}
+  function groupSellers(items){
+    const groups=new Map()
+    for(const [i,item] of items.entries()){
+      const seller=sellerName(item),key=seller??'sem-vendedor:'+i
+      const g=groups.get(key)??{key,seller,items:[],subtotalCents:0,costCents:0,deliveryPending:false}
+      g.items.push(item);g.subtotalCents+=item.subtotalCents;g.costCents+=item.costCents
+      g.deliveryPending ||= item.pending||item.packs>1&&item.repeatDeliveryVerified!==true&&item.unitDeliveryCents>0
+      groups.set(key,g)
+    }
+    return [...groups.values()]
+  }
+  function itemSignature(items){
+    if(!Array.isArray(items))throw Error('Lista de itens da cotação inválida.')
+    return JSON.stringify(items.map(x=>[String(x.id??''),String(x.variant??x.name??''),int(x.packs??1,'Pacotes',1000)]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))))
+  }
+  function verifyBasket(plan,quotes=[]){
+    if(!plan||!Array.isArray(plan.items)||!Array.isArray(quotes))throw Error('Carrinho ou cotações inválidos.')
+    const sellers=groupSellers(plan.items),matched=new Set(),verified=[]
+    let total=0
+    for(const q of quotes){
+      if(!q||q.confirmed!==true)continue
+      const g=sellers.find(x=>x.seller&&x.seller===q.seller&&!matched.has(x.key))
+      if(!g||itemSignature(g.items)!==itemSignature(q.items))throw Error('Vendedor ou itens da cotação não correspondem ao carrinho.')
+      const cents=int(q.totalCents,'Total entregue')
+      total=int(total+cents,'Total entregue das lojas')
+      matched.add(g.key);verified.push({...g,verifiedTotalCents:cents,verifiedAt:q.date??null})
+    }
+    const finalTotalVerified=matched.size===sellers.length
+    return {finalTotalVerified,verifiedTotalCents:finalTotalVerified?total:null,partialVerifiedCents:total,verified,unverifiedSellers:sellers.filter(x=>!matched.has(x.key))}
+  }
+  return Object.freeze({MAX_CENTS,MAX_SELECTED,labels,keys,projects,presets,normaliseParts,projectBook,needFor,solve,proposeCuts,parseBRL,formatBRL,groupSellers,verifyBasket})
 })

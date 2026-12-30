@@ -5,38 +5,29 @@ const categories=fs.readFileSync(path.join(__dirname,'buscas.txt'),'utf8').trim(
  const [group,pt,en]=s.split('|');return {group,pt,en}
 })
 const idRE=/^\d{7,20}$/
-const clean=(v,max=300)=>typeof v==='string'?v.replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/g,' ').trim().slice(0,max):''
+const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep}=require('./offer-data.cjs')
+const {applyCep,observeMarket}=require('./market-locale.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
-function parsePrice(value){
- if(typeof value!=='string')return null
- const m=/^\s*R\$\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?\s*$/i.exec(value)
- if(!m)return null
- const cents=Number(m[1].replaceAll('.',''))*100+Number(m[2]||0)
- return Number.isSafeInteger(cents)&&cents>0?cents:null
-}
-function safeImage(value){
- try{
-  const u=new URL(value)
-  if(u.protocol!=='https:'||u.username||u.password||u.port||!/(^|\.)alicdn\.com$/i.test(u.hostname)||!/^\/(?:kf|imgextra|tfs)\/[\w/.%+-]+$/i.test(u.pathname)||!/\.(?:jpe?g|png|webp|avif)(?:_[\w.-]+)?$/i.test(u.pathname))return null
-  return u.origin+u.pathname
- }catch{return null}
-}
 function atomic(file,data){
  fs.mkdirSync(path.dirname(file),{recursive:true})
  fs.writeFileSync(file+'.tmp',data,{mode:0o600})
  fs.renameSync(file+'.tmp',file)
 }
 function initial(file){
- try{const x=JSON.parse(fs.readFileSync(file,'utf8'));return {search:x.search||{},details:x.details||{},failures:x.failures||{},variants:x.variants||{},last:x.last||null}}
- catch(e){if(e.code!=='ENOENT')throw Error('Estado local ilegível. Preserve o arquivo progresso.json e restaure uma cópia antes de retomar.');return {search:{},details:{},failures:{},variants:{},last:null}}
+ const table=v=>Object.assign(Object.create(null),v&&typeof v==='object'&&!Array.isArray(v)?v:{})
+ try{const x=JSON.parse(fs.readFileSync(file,'utf8'));return {search:table(x.search),details:table(x.details),failures:table(x.failures),variants:table(x.variants),history:table(x.history),metrics:x.metrics||null,last:x.last||null}}
+ catch(e){if(e.code!=='ENOENT')throw Error('Estado local ilegível. Preserve o arquivo progresso.json e restaure uma cópia antes de retomar.');return {search:table(),details:table(),failures:table(),variants:table(),history:table(),metrics:null,last:null}}
 }
 function tidyProduct(x,group){
- return {id:String(x.id),title:clean(x.title||x.name,460),group:clean(group||x.group,100),image:safeImage(x.image),date:clean(x.date,32)||new Date().toISOString()}
+ const images=imagesFrom(x),date=clean(x.date,32)||new Date().toISOString(),price=clean(x.price,100)
+ return {id:String(x.id),title:clean(x.title||x.name,460),group:clean(group||x.group,100),image:images[0]||null,images,price,priceCents:parsePrice(price),date}
 }
 function tidyDetails(x){
  const date=clean(x.date,32)||new Date().toISOString()
- const price=clean(x.price,100)
- return {name:clean(x.name,460),price,priceCents:parsePrice(price),shop:clean(x.shop,100),options:Array.isArray(x.options)?x.options.slice(0,35).map(v=>clean(v,120)).filter(Boolean):[],image:safeImage(x.image),date}
+ const price=clean(x.price,100),images=imagesFrom(x)
+ const current=normalizeOffer({variant:clean(x.selectedVariant,120)||null,seller:clean(x.shop,100)||null,price,shippingText:x.shippingText,totalText:x.totalText},{date})
+ const offers=Array.isArray(x.offers)?x.offers.slice(0,20).map(v=>normalizeOffer(v,{date:v.date||date})): [current]
+ return {name:clean(x.name,460),price,priceCents:parsePrice(price),shop:clean(x.shop,100),options:Array.isArray(x.options)?x.options.slice(0,35).map(v=>clean(v,120)).filter(Boolean):[],image:images[0]||null,images,date,offers}
 }
 function catalogFrom(db){
  const rows={}
@@ -46,45 +37,74 @@ function catalogFrom(db){
   if(id&&idRE.test(id))rows[id]={group:'Histórico • '+clean(group,100),title:clean(title,460),status:'historical'}
  }
  for(const a of Object.values(db.search))if(Array.isArray(a))for(const x of a)if(idRE.test(x.id))rows[x.id]={...tidyProduct(x),status:'listed'}
+ for(const [id,d] of Object.entries(db.details))if(idRE.test(id)&&!rows[id])rows[id]={title:clean(d.name,460),group:'Pesquisa por anúncio',status:'listed'}
+ for(const [id,v] of Object.entries(db.variants))if(idRE.test(id)&&!rows[id]&&Array.isArray(v)&&v.length)rows[id]={title:clean(v.at(-1)?.name,460),group:'Conferência manual',status:'historical'}
  return Object.entries(rows).map(([id,x])=>{
   const d=db.details[id]?tidyDetails(db.details[id]):null
   const variants=Array.isArray(db.variants[id])?db.variants[id]:[]
-  return {...x,...d,image:d?.image||x.image||null,id,status:d?'read':x.status,variantStatus:variants.length?'verified':'unverified',priceSource:d?.price?'vitrine AliExpress':null,variants}
+  const images=imagesFrom({images:[...(d?.images||[]),...(x.images||[])],image:d?.image||x.image})
+  const current=d?.offers||((x.priceCents||null)!==null?[normalizeOffer({price:x.price},{date:x.date})]:[])
+  const offers=[...current,...variants.map(v=>normalizeOffer(v,{manual:true,date:v.date}))].filter(o=>o.priceCents!==null||o.shippingCents!==null||o.totalCents!==null)
+  const history=Array.isArray(db.history[id])?db.history[id]:[]
+  const offer=current.find(x=>x.priceCents!==null)||null
+  return {...x,...d,image:images[0]||null,images,id,status:d?'read':x.status,variantStatus:variants.length?'verified':'unverified',priceSource:(d?.price||x.price)?'vitrine AliExpress':null,variants,offers,history,shippingCents:offer?.shippingCents??null,subtotalCents:offer?.subtotalCents??null,totalCents:offer?.totalCents??null}
  })
 }
 function safeDestination(value){
  const u=new URL(value)
  return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&/(^|\.)aliexpress\.com$/i.test(u.hostname)
 }
-async function read(p,t){
+async function blocked(p, response){
+ const status=response?.status?.()
+ if([401,403,429,451].includes(status))throw Error('BLOQUEADO')
+ const u=new URL(p.url())
+ if(!safeDestination(u.href))throw Error('Destino externo')
+ const heading=/^(Access Denied|Forbidden|Request blocked|Site Unavailable|Unable to access this site|Too Many Requests|Acesso negado|Acesso bloqueado|Site indisponível)$/i
+ if(await p.getByText(heading,{exact:true}).first().isVisible())throw Error('BLOQUEADO')
+ const captcha=/captcha|punish/i.test(u.hostname+u.pathname)||await p.locator('iframe[src*="captcha" i]:visible,#nocaptcha:visible,[class*="captcha"]:visible').count()||await p.getByText(/slide to verify|deslize para verificar|verify you are human/i).first().isVisible()
+ const login=/login\.|signin|\/login/i.test(u.hostname+u.pathname)
+ if(captcha||login)throw Error('VERIFICAR')
+ return u
+}
+async function read(p,t,{cep=null,onLocale,onMarket,localeAttempted=false}={}){
  if(t.id&&!idRE.test(String(t.id)))throw Error('Anúncio inválido')
  const url=t.id?item(t.id):root+'/w/wholesale-'+encodeURIComponent(t.q.replaceAll(' ','-'))+'.html'
- await p.goto(url,{waitUntil:'domcontentloaded',timeout:25000})
+ const response=await p.goto(url,{waitUntil:'domcontentloaded',timeout:25000})
+ await blocked(p,response)
+ if(onMarket)onMarket(await observeMarket(p))
+ if(cep&&!localeAttempted){
+  const outcome=await applyCep(p,cep)
+  onLocale?.(outcome)
+  await blocked(p)
+  if(onMarket)onMarket(await observeMarket(p))
+ }
  for(let i=0;i<26;i++){
   await sleep(450)
-  const u=new URL(p.url())
-  if(!safeDestination(u.href))throw Error('Destino externo')
-  // An optional sign-in banner is not a block when product data remains visible.
-  const captcha=/captcha|punish/i.test(u.hostname+u.pathname)||await p.locator('iframe[src*="captcha" i]:visible,#nocaptcha:visible,[class*="captcha"]:visible').count()||await p.getByText(/slide to verify|deslize para verificar|verify you are human/i).first().isVisible()
-  const login=/login\.|signin|\/login/i.test(u.hostname+u.pathname)
-  if(captcha||login)throw Error('VERIFICAR')
+  const u=await blocked(p)
   if(t.id){
    if(u.pathname!='/item/'+t.id+'.html')continue
    const info=await p.evaluate(()=>{
-    const pick=s=>Array.from(document.querySelectorAll(s),a=>a.getAttribute('title')||a.alt||a.innerText).filter(Boolean).slice(0,35).map(s=>s.trim().slice(0,120))
-    return {name:pick('h1')[0],price:pick('[class*="price--current"],[class*="price-default--current"]')[0],options:pick('[class*="sku-item"] [title],[class*="sku-item"] img,[class*="sku-item--text"]'),shop:pick('[class*="store--name"]')[0],image:document.querySelector('meta[property="og:image"]')?.content||document.querySelector('[class*="gallery"] img,[class*="slider"] img')?.src}
+    const visible=a=>!!a.getClientRects().length
+    const pick=s=>Array.from(document.querySelectorAll(s)).filter(visible).map(a=>a.getAttribute('title')||a.alt||a.innerText).filter(Boolean).slice(0,35).map(s=>s.trim().slice(0,120))
+    const picture=a=>a.currentSrc||a.src||a.getAttribute('data-src')||a.getAttribute('data-lazy-src')
+    const gallery=Array.from(document.querySelectorAll('[class*="gallery"] img,[class*="slider"] img,[class*="sku-item"] img')).filter(visible).map(picture).filter(Boolean)
+    const image=document.querySelector('meta[property="og:image"]')?.content||gallery[0]
+    const selectedVariant=pick('[class*="sku-item"][aria-selected="true"],[class*="sku-item"][aria-checked="true"],[class*="sku-item--selected"],[class*="sku-item--active"]').join(' / ')
+    const shippingText=pick('[class*="shipping"] [class*="price"],[class*="delivery"] [class*="price"],[class*="shipping--info"],[class*="delivery--price"]').find(x=>/^(?:frete|envio|entrega)\s*:?/i.test(x))
+    const totalText=pick('[class*="total"] [class*="price"],[class*="total--price"],[class*="order-total"]').find(x=>/^total\s+/i.test(x))
+    return {name:pick('h1')[0],price:pick('[class*="price--current"],[class*="price-default--current"]')[0],options:pick('[class*="sku-item"] [title],[class*="sku-item"] img,[class*="sku-item--text"]'),shop:pick('[class*="store--name"]')[0],image,images:gallery,selectedVariant,shippingText,totalText}
    })
    if(info.name&&(info.price||i>=8))return tidyDetails(info)
   }else{
    const a=await p.evaluate(()=>Array.from(document.links,a=>{
     const u=new URL(a.href)
     if(u.protocol!=='https:'||!/(^|\.)aliexpress\.com$/.test(u.hostname))return null
-    const img=a.querySelector('img')
-    return {id:u.pathname.match(/^\/item\/(\d+)\.html$/)?.[1],title:(a.innerText||img?.alt||a.title||'').replace(/\s+/g,' ').slice(0,460),image:img?.currentSrc||img?.src}
+    const img=a.querySelector('img'),price=a.querySelector('[class*="price--current"],[class*="price-default--current"]')?.innerText
+    return {id:u.pathname.match(/^\/item\/(\d+)\.html$/)?.[1],title:(img?.alt||a.title||a.innerText||'').replace(/\s+/g,' ').slice(0,460),image:img?.currentSrc||img?.src||img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src'),price}
    }).filter(x=>x&&x.id&&x.title.length>8))
    if(a.length&&(i>=2||a.length>=10))return [...new Map(a.filter(x=>idRE.test(x.id)).map(x=>[x.id,tidyProduct(x,t.group)])).values()]
   }
-  // Wait for content first; only an inaccessible result counts as login intervention.
+  // Uma oferta legível tem prioridade sobre convite opcional para login.
   if(i>=6&&await p.locator('input[type=password]:visible,iframe[src*="login" i]:visible').count())throw Error('VERIFICAR')
  }
  throw Error('Sem dados legíveis')
@@ -101,10 +121,14 @@ function productTasks(db,queries){
 }
 function createCrawler({file=path.join(__dirname,'progresso.json'),render=true,reader,delay=900,onStatus}={}){
  const db=initial(file)
- const state={state:'idle',phase:'idle',total:0,done:0,failed:0,current:null,error:null,skipped:0}
+ const emptyMetrics=()=>({requests:0,successes:0,failures:0,retries:0,verification:0,blocked:0,photos:0,offers:0,startedAt:null,endedAt:null})
+ const state={state:'idle',phase:'idle',total:0,done:0,failed:0,current:null,error:null,skipped:0,locale:{country:'BR',currency:'BRL',countryVerified:false,currencyObserved:false,cep:'not_provided'},metrics:db.metrics||emptyMetrics()}
  let active=false,paused=false,cancelled=false,browser,session,page,waiter=null
  function notify(){onStatus?.(status())}
- function status(){return {...state}}
+ function status(){return {...state,locale:{...state.locale},metrics:{...state.metrics}}}
+ function metric(k,n=1){state.metrics[k]+=n;db.metrics={...state.metrics}}
+ function localeResult(outcome){if(['pending','applied','not_applied','not_provided'].includes(outcome)){state.locale.cep=outcome;notify()}}
+
  function set(v){Object.assign(state,v);notify()}
  function save(){
   atomic(file,JSON.stringify(db))
@@ -115,6 +139,8 @@ function createCrawler({file=path.join(__dirname,'progresso.json'),render=true,r
    if(html.includes('/*BOM*/')){const source=fs.readFileSync(path.join(__dirname,'bom.js'),'utf8');html=html.replace('/*BOM*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    if(html.includes('/*SOURCING*/')){const source=fs.readFileSync(path.join(__dirname,'sourcing.js'),'utf8');html=html.replace('/*SOURCING*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    if(html.includes('/*PROVIDERS*/')){const source=fs.readFileSync(path.join(__dirname,'providers.js'),'utf8');html=html.replace('/*PROVIDERS*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
+   if(html.includes('/*CIRCUIT*/')){const source=fs.readFileSync(path.join(__dirname,'circuit.js'),'utf8');html=html.replace('/*CIRCUIT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
+   if(html.includes('/*KIT*/')){const source=fs.readFileSync(path.join(__dirname,'kit.js'),'utf8');html=html.replace('/*KIT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    atomic(path.join(__dirname,'../Painel.html'),html)
   }
  }
@@ -136,21 +162,24 @@ function createCrawler({file=path.join(__dirname,'progresso.json'),render=true,r
   while(paused&&!cancelled)await new Promise(r=>{waiter=r})
   return !cancelled
  }
- function queryTasks({groups,term}={}){
+ function queryTasks({groups,term,terms}={}){
   if(term!==undefined&&term!==null&&term!==''){
    const q=clean(term,100)
    if(!q)throw Error('Digite uma busca')
    return [{group:'Livre',q}]
   }
   if(groups!==undefined&&(!Array.isArray(groups)||groups.some(g=>!categories.some(c=>c.group===g))))throw Error('Categoria inválida')
-  const selected=groups===undefined?categories:categories.filter(c=>groups.includes(c.group))
-  return [...new Map(selected.flatMap(c=>[{group:c.group,q:c.pt},{group:c.group,q:c.en}]).map(t=>[t.q,t])).values()]
+  if(terms!==undefined&&(!Array.isArray(terms)||terms.length>40||terms.some(x=>typeof x!=='string'||x.length>100||!clean(x,100))))throw Error('Informe até 40 buscas válidas de componentes.')
+  const selected=groups===undefined?(terms===undefined?categories:[]):categories.filter(c=>groups.includes(c.group))
+  const custom=(terms||[]).map(q=>({group:'Circuito',q:clean(q,100)}))
+  return [...new Map([...selected.flatMap(c=>[{group:c.group,q:c.pt},{group:c.group,q:c.en}]),...custom].map(t=>[t.q,t])).values()]
  }
  function taskKey(t){return t.id?'product:'+t.id:'query:'+t.q}
  function pending(t){return !Object.hasOwn(t.id?db.details:db.search,t.id||t.q)}
  function fail(t,e){
-  const reason=e?.message==='Sem dados legíveis'?'Sem dados legíveis':e?.message==='Destino externo'?'Destino externo':'Falha de rede ou leitura'
-  db.failures[taskKey(t)]={task:t,reason,date:new Date().toISOString()}
+  const reason=e?.message==='Sem dados legíveis'?'Sem dados legíveis':e?.message==='Destino externo'?'Destino externo':e?.message==='BLOQUEADO'?'Acesso bloqueado pela loja':'Falha de rede ou leitura'
+  const previous=db.failures[taskKey(t)]
+  db.failures[taskKey(t)]={task:t,reason,date:new Date().toISOString(),attempts:(previous?.attempts||0)+1}
   save()
  }
  async function getReader(){
@@ -159,76 +188,125 @@ function createCrawler({file=path.join(__dirname,'progresso.json'),render=true,r
   browser=await require('playwright-core').chromium.connectOverCDP(session.endpoint,{timeout:12000})
   const ctx=browser.contexts()[0]
   page=await ctx.newPage()
-  return async t=>{if(!browser.isConnected())throw Error('Chrome desconectado');if(page.isClosed())page=await ctx.newPage();return read(page,t)}
+  return async (t,context)=>{if(!browser.isConnected())throw Error('Chrome desconectado');if(page.isClosed())page=await ctx.newPage();return read(page,t,context)}
  }
  async function start(options={}){
   if(active)throw Error('Uma pesquisa já está em andamento.')
-  if(options.resume){if(!db.last)throw Error('Nenhuma pesquisa anterior para retomar.');options={...(db.last.groups?{groups:db.last.groups}:{}),...(db.last.term?{term:db.last.term}:{})}}
-  let queries,details=[]
+  const cep=normalizeCep(options.cep)
+  let localeAttempted=false
+  const resuming=options.resume===true
+  if(resuming){
+   if(!db.last)throw Error('Nenhuma pesquisa anterior para retomar.')
+   options={...(db.last.groups?{groups:db.last.groups}:{}),...(db.last.term?{term:db.last.term}:{}),...(db.last.ids?{ids:db.last.ids}:{}),...(db.last.terms?{terms:db.last.terms}:{}),refresh:db.last.refresh===true}
+  }
+  let queries=[],details=[]
+  const refresh=options.refresh===true
   if(options.retry){
    const tasks=Object.values(db.failures).map(x=>x.task)
-   queries=tasks.filter(x=>!x.id).filter(pending)
-   details=tasks.filter(x=>x.id).filter(pending)
+   queries=tasks.filter(x=>!x.id)
+   details=tasks.filter(x=>x.id)
+  }else if(options.ids!==undefined){
+   if(!Array.isArray(options.ids)||!options.ids.length||options.ids.length>100||options.ids.some(x=>!idRE.test(String(x))))throw Error('Informe de 1 a 100 anúncios válidos.')
+   details=[...new Set(options.ids.map(String))].map(id=>({id,group:'Pesquisa por anúncio'}))
   }else queries=queryTasks(options)
+  const finished=new Set(resuming&&refresh?(db.last?.done||[]):[])
+  const needs=t=>options.retry===true||(refresh?!finished.has(taskKey(t)):pending(t))
   active=true;paused=false;cancelled=false
-  db.last=options.retry?db.last:{groups:options.groups||null,term:clean(options.term,100)||null}
-  const queriesToRead=queries.filter(pending)
-  set({state:'running',phase:'search',total:queriesToRead.length+details.length,done:0,failed:0,skipped:queries.length-queriesToRead.length,current:null,error:null})
+  let stopped=false
+  if(!options.retry&&!resuming)db.last={groups:options.groups||null,term:clean(options.term,100)||null,ids:options.ids?.map(String)||null,terms:options.terms?.map(x=>clean(x,100))||null,refresh,done:[]}
+  const queriesToRead=queries.filter(needs)
+  details=details.filter(needs)
+  const startedAt=new Date().toISOString()
+  set({state:'running',phase:'search',total:queriesToRead.length+details.length,done:0,failed:0,skipped:queries.length-queriesToRead.length,current:null,error:null,locale:{country:'BR',currency:'BRL',countryVerified:false,currencyObserved:false,cep:cep?'pending':'not_provided'},metrics:{...emptyMetrics(),startedAt}})
+  db.metrics={...state.metrics}
+  const observedImages=new Set()
+  const evidenceRun=()=>{
+   const onLocale=value=>{localeAttempted=true;localeResult(value)}
+   const onMarket=value=>{if(value?.countryVerified)state.locale.countryVerified=true;if(value?.currencyObserved)state.locale.currencyObserved=true}
+   return {cep,localeAttempted,onLocale,onMarket}
+  }
+  const countObservation=(images,offers)=>{
+   const fresh=(images||[]).filter(x=>!observedImages.has(x));for(const x of fresh)observedImages.add(x);metric('photos',fresh.length)
+   const counted=(offers||[]).filter(v=>v.priceCents!==null)
+   metric('offers',counted.length)
+   if(counted.length){state.locale.currencyObserved=true}
+  }
+  const remember=(id,offer)=>appendHistory(db.history,id,offer)
   try{
-   const run=queriesToRead.length||details.length||(!options.retry&&productTasks(db,queries).some(pending))?await getReader():null
+   const run=queriesToRead.length||details.length||(!options.retry&&productTasks(db,queries).some(needs))?await getReader():null
    async function batch(tasks,phase){
     set({phase})
     for(const t of tasks){
-     if(!await gate())break
+     if(stopped||!await gate())break
      set({current:{group:t.group,query:t.q||null,id:t.id||null}})
      let attempts=0
-     while(await gate()){
+     while(!stopped&&await gate()){
       try{
-       const value=await run(t)
+       metric('requests')
+       const value=await run(t,evidenceRun())
        if(t.id){
         if(!value?.name)throw Error('Sem dados legíveis')
-        db.details[t.id]=tidyDetails(value)
+        const detail=tidyDetails(value)
+        db.details[t.id]=detail
+        countObservation(detail.images,detail.offers)
+        for(const offer of detail.offers)remember(t.id,offer)
        }else{
         if(!Array.isArray(value)||!value.length)throw Error('Sem dados legíveis')
-        db.search[t.q]=value.filter(x=>idRE.test(String(x.id))).map(x=>tidyProduct(x,t.group))
-        if(!db.search[t.q].length){delete db.search[t.q];throw Error('Sem dados legíveis')}
+        const listing=value.filter(x=>idRE.test(String(x.id))).map(x=>tidyProduct(x,t.group))
+        if(!listing.length)throw Error('Sem dados legíveis')
+        db.search[t.q]=listing
+        for(const x of listing){
+         const offers=x.priceCents===null?[]:[normalizeOffer({price:x.price},{date:x.date})]
+         countObservation(x.images,offers)
+         for(const offer of offers)remember(x.id,offer)
+        }
        }
-       delete db.failures[taskKey(t)];save();set({done:state.done+1});break
+       if(!options.retry&&db.last){finished.add(taskKey(t));db.last.done=[...finished].slice(-500)}
+       delete db.failures[taskKey(t)];metric('successes');save();set({done:state.done+1});break
       }catch(e){
+       if(e.message==='BLOQUEADO'||e.message==='Destino externo'){
+        metric('blocked');metric('failures');fail(t,e);stopped=true
+        set({state:'blocked',failed:state.failed+1,error:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.'});break
+       }
        if(e.message==='VERIFICAR'&&!cancelled){
-        paused=true;set({state:'verification',error:'Resolva a verificação na janela do Chrome e pressione Retomar.'})
+        metric('verification');paused=true;set({state:'verification',error:'Resolva a verificação na janela do Chrome e pressione Retomar.'})
         await page?.bringToFront().catch(()=>{})
         continue
        }
        if(cancelled)break
-       if(++attempts>=2){fail(t,e);set({failed:state.failed+1});break}
+       if(++attempts>=2){metric('failures');fail(t,e);set({failed:state.failed+1});break}
+       metric('retries')
        if(delay)await sleep(delay)
       }
      }
-     if(!cancelled&&delay)await sleep(delay)
+     if(!cancelled&&!stopped&&delay)await sleep(delay)
     }
    }
    await batch(queriesToRead,'search')
-   if(!cancelled){
-    const candidates=productTasks(db,queries).filter(pending)
+   if(!cancelled&&!stopped){
+    const candidates=productTasks(db,queries).filter(options.retry?pending:needs)
     const more=[...new Map([...details,...candidates].map(t=>[t.id,t])).values()]
     set({total:state.total-details.length+more.length})
     await batch(more,'products')
    }
-   set({state:cancelled?'cancelled':'complete',phase:'idle',current:null})
-  }catch(e){set({state:'error',phase:'idle',current:null,error:clean(e.message,180)||'Falha ao iniciar a pesquisa'});throw e}
+   if(cep&&state.locale.cep==='pending')localeResult('not_applied')
+   set({state:stopped?'blocked':cancelled?'cancelled':'complete',phase:'idle',current:null})
+  }catch(e){if(cep&&state.locale.cep==='pending')localeResult('not_applied');set({state:'error',phase:'idle',current:null,error:'Falha ao iniciar a pesquisa. Confira se o Chrome está disponível.'});throw e}
   finally{
-   active=false;await browser?.close().catch(()=>{});await session?.close?.().catch(()=>{});browser=session=page=null;save()
+   active=false;await browser?.close().catch(()=>{});await session?.close?.().catch(()=>{});browser=session=page=null
+   state.metrics.endedAt=new Date().toISOString();db.metrics={...state.metrics};save();notify()
   }
   return status()
  }
  function recordVariant(id,record){
-  if(!idRE.test(String(id))||!record||!clean(record.name,120)||!Number.isSafeInteger(record.cents)||record.cents<=0||!Number.isSafeInteger(record.quantity)||record.quantity<1||record.quantity>100000)throw Error('Confira anúncio, variante, quantidade e preço.')
-  const variant={name:clean(record.name,120),cents:record.cents,quantity:record.quantity,date:new Date().toISOString(),source:'conferência manual'}
+  if(!idRE.test(String(id))||!record||!clean(record.name,120)||!Number.isSafeInteger(record.cents)||record.cents<=0||record.cents>MAX_CENTS||!Number.isSafeInteger(record.quantity)||record.quantity<1||record.quantity>100000)throw Error('Confira anúncio, variante, quantidade e preço.')
+  for(const key of ['shippingCents','totalCents'])if(record[key]!==null&&record[key]!==undefined&&(!Number.isSafeInteger(record[key])||record[key]<(key==='totalCents'?1:0)||record[key]>MAX_CENTS))throw Error('Confira o frete e o total entregue.')
+  const variant={name:clean(record.name,120),cents:record.cents,quantity:record.quantity,seller:clean(record.seller,100)||null,shippingCents:record.shippingCents??null,totalCents:record.totalCents??null,date:new Date().toISOString(),source:'conferência manual'}
   const list=db.variants[id]||[]
-  db.variants[id]=[...list.filter(x=>x.name!==variant.name||x.quantity!==variant.quantity),variant];save();return variant
+  db.variants[id]=[...list.filter(x=>x.name!==variant.name||x.quantity!==variant.quantity),variant].slice(-50)
+  appendHistory(db.history,id,normalizeOffer(variant,{manual:true,date:variant.date}));save();return variant
  }
- return {db,start,status,pause,resume,cancel,catalog,save,recordVariant,getFailures:()=>Object.values(db.failures).map(x=>({...x}))}
+ return {db,start,status,pause,resume,cancel,catalog,save,recordVariant,getFailures:()=>Object.values(db.failures).map(x=>({...x})),getMetrics:()=>({...state.metrics})}
 }
 const singleton=createCrawler()
 const {db,catalog,save}=singleton

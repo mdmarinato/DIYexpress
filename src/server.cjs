@@ -24,34 +24,38 @@ function makeServer({crawler=createCrawler(),root=path.resolve(__dirname,'..'),l
     if(url.pathname==='/api/status')return send(res,200,crawler.status())
     if(url.pathname==='/api/catalog')return send(res,200,crawler.catalog())
     if(url.pathname==='/api/state'){let data=null;try{data=JSON.parse(fs.readFileSync(localState,'utf8'))}catch{}return send(res,200,{data})}
-    const files={'/':'Painel.html','/Painel.html':'Painel.html','/docs/Projetos.txt':'docs/Projetos.txt','/docs/Circuitos.txt':'docs/Circuitos.txt','/README.md':'README.md','/docs/pesquisa-sourcing.md':'docs/pesquisa-sourcing.md'}
+    const files={'/':'Painel.html','/Painel.html':'Painel.html','/docs/Projetos.txt':'docs/Projetos.txt','/docs/Circuitos.txt':'docs/Circuitos.txt','/README.md':'README.md','/docs/pesquisa-sourcing.md':'docs/pesquisa-sourcing.md','/docs/integracao-circuit2dsp.md':'docs/integracao-circuit2dsp.md'}
     if(!files[url.pathname])return send(res,404,{error:'Não encontrado.'})
     return send(res,200,fs.readFileSync(path.join(root,files[url.pathname])),url.pathname.endsWith('.txt')||url.pathname.endsWith('.md')?'text/plain; charset=utf-8':'text/html; charset=utf-8')
    }
    if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-diyexpress-session']!==token||req.headers['content-type']!=='application/json')return send(res,403,{error:'Sessão inválida.'})
-   let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>(url.pathname==='/api/state'?150000:8192))return send(res,413,{error:'Solicitação grande demais.'})}
+   let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>(url.pathname==='/api/state'?500000:16000))return send(res,413,{error:'Solicitação grande demais.'})}
    let data;try{data=JSON.parse(raw)}catch{return send(res,400,{error:'JSON inválido.'})}
    if(!data||typeof data!=='object'||Array.isArray(data))return send(res,400,{error:'Dados inválidos.'})
    if(url.pathname==='/api/state'){
-    const state={lots:data.lots,importedRows:Array.isArray(data.importedRows)?data.importedRows.slice(0,500):[],stock:data.stock,cap:data.cap,reserve:data.reserve,extra:data.extra,externalOk:data.externalOk,chosen:data.chosen,mode:data.mode,selected:data.selected}
+    const state={lots:data.lots,importedRows:Array.isArray(data.importedRows)?data.importedRows.slice(0,500):[],customProjects:data.customProjects||{},customLabels:data.customLabels||{},customInfo:data.customInfo||{},customPartRows:data.customPartRows||{},priceLedger:data.priceLedger||{},stock:data.stock,cap:data.cap,reserve:data.reserve,extra:data.extra,externalOk:data.externalOk,chosen:data.chosen,mode:data.mode,selected:data.selected}
+    if(Object.keys(state.customProjects).length>50||Object.keys(state.customLabels).length>300||Object.keys(state.customInfo).length>50||Object.keys(state.customPartRows).length>300||Object.keys(state.priceLedger).length>200)return send(res,400,{error:'Estado local excede o limite técnico.'})
     if(!Array.isArray(state.lots)||state.lots.length>120||!state.stock||typeof state.stock!=='object'||!Array.isArray(state.selected))return send(res,400,{error:'Estado inválido.'})
     fs.writeFileSync(localState+'.tmp',JSON.stringify(state));fs.renameSync(localState+'.tmp',localState);return send(res,200,{ok:true})
    }
    if(url.pathname==='/api/variant'){
     if(data.confirmed!==true)return send(res,400,{error:'Confirme a oferta.'})
-    crawler.recordVariant(String(data.id),{name:data.name,cents:data.cents,quantity:data.quantity});return send(res,200,{ok:true})
+    crawler.recordVariant(String(data.id),{name:data.name,cents:data.cents,quantity:data.quantity,shippingCents:data.shippingCents,totalCents:data.deliveredCents??data.totalCents,seller:data.seller});return send(res,200,{ok:true})
    }
    if(url.pathname!=='/api/command')return send(res,404,{error:'Comando não encontrado.'})
+   const cep=data.cep==null?undefined:String(data.cep);if(cep!==undefined&&!/^\d{8}$/.test(cep))return send(res,400,{error:'CEP deve conter oito dígitos.'});const sessionOpt=cep?{cep}:{}
    switch(data.action){
     case 'start':{
-     const opt={}
+     const opt={...sessionOpt}
      if(typeof data.term==='string'&&data.term.trim()&&data.term.length<=100)opt.term=data.term
-     else if(Array.isArray(data.groups)&&data.groups.length&&data.groups.every(x=>categories.some(c=>c.group===x)))opt.groups=data.groups
-     else return send(res,400,{error:'Informe uma busca ou categorias válidas.'})
+     if(Array.isArray(data.groups)&&data.groups.length<=48&&data.groups.every(x=>categories.some(c=>c.group===x)))opt.groups=data.groups
+     if(Array.isArray(data.terms)&&data.terms.length<=40&&data.terms.every(x=>typeof x==='string'&&x.trim()&&x.length<=100))opt.terms=data.terms
+     if(!opt.term&&!opt.groups?.length&&!opt.terms?.length)return send(res,400,{error:'Informe uma busca ou categorias válidas.'})
      run(opt);break}
     case 'pause':crawler.pause();break
-    case 'resume':if(!crawler.resume())run({resume:true});break
-    case 'retry':run({retry:true});break
+    case 'resume':if(!crawler.resume())run({resume:true,...sessionOpt});break
+    case 'retry':run({retry:true,...sessionOpt});break
+    case 'refresh':if(!Array.isArray(data.ids)||!data.ids.length||data.ids.length>50||data.ids.some(x=>typeof x!=='string'||!/^\d{7,20}$/.test(x)))return send(res,400,{error:'Anúncios inválidos para atualização.'});run({ids:data.ids,refresh:true,...sessionOpt});break
     case 'cancel':crawler.cancel();break
     case 'exit':send(res,200,{ok:true});setImmediate(close);return
     default:return send(res,400,{error:'Comando não permitido.'})

@@ -133,3 +133,56 @@ test('pause between active requests prevents a subsequent request until the user
  assert.equal(c.status().state,'paused');assert.equal(calls,1)
  c.resume();await p;assert.equal(calls,3)
 })
+test('refresh direto mantém fotos, variantes selecionadas, frete e histórico datado',async()=>{
+ let cents=1200
+ const id='12345678'
+ const [c,dir]=make({reader:async()=>({name:'Kit',price:'R$ '+(cents/100).toFixed(2).replace('.',','),selectedVariant:'Kit 5 peças',shippingText:'Frete: R$ 2,00',images:['https://ae01.alicdn.com/kf/a.jpg','https://ae-pic-a1.aliexpress-media.com/kf/b.jpg'],date:new Date(1e12+cents*1000).toISOString()})})
+ await c.start({ids:[id],refresh:true})
+ cents=1500;await c.start({ids:[id],refresh:true})
+ const row=c.catalog().find(x=>x.id===id)
+ assert.equal(row.images.length,2);assert.equal(row.offers[0].quantity,5);assert.equal(row.offers[0].shippingCents,200)
+ assert.equal(row.offers[0].totalCents,null);assert.deepEqual(row.history.map(x=>x.priceCents),[1200,1500])
+ assert.equal(c.status().metrics.requests,1);assert.equal(c.status().metrics.offers,1)
+ assert(!fs.readFileSync(path.join(dir,'progress.json'),'utf8').includes('cep'))
+})
+test('bloqueio explícito encerra a fila sem tentar outro anúncio ou repetir requisição',async()=>{
+ let calls=0
+ const [c]=make({reader:async()=>{calls++;throw Error('BLOQUEADO')}})
+ await c.start({groups:['Oscilador']})
+ assert.equal(c.status().state,'blocked');assert.equal(c.status().metrics.blocked,1);assert.equal(calls,1)
+})
+test('CEP em sessão é omitido no estado, métricas, histórico e arquivos',async()=>{
+ const [c,dir]=make({reader:async(t,ctx)=>{assert.equal(ctx.cep,'87654321');ctx.onLocale('applied');return result(t)}})
+ await c.start({term:'chip',cep:'87654-321'})
+ assert.equal(c.status().locale.cep,'applied')
+ assert(!JSON.stringify(c.status()).includes('87654321'))
+ assert(!fs.readFileSync(path.join(dir,'progress.json'),'utf8').includes('87654321'))
+ const raw=JSON.parse(fs.readFileSync(path.join(dir,'progress.json'),'utf8'))
+ assert(!Object.hasOwn(raw.last,'cep'))
+ assert(!JSON.stringify(raw.metrics).includes('87654321'))
+})
+test('read reconhece HTTP 403 antes de aguardar dados',async()=>{
+ const p=fixture();const goto=p.goto
+ p.goto=async u=>{await goto(u);return {status:()=>403}}
+ await assert.rejects(require('./ali.cjs').read(p,{id:'12345678'}),/BLOQUEADO/)
+})
+test('termos personalizados se combinam com categorias sem executar todas as categorias implicitamente',async()=>{
+ const seen=[]
+ const [c]=make({reader:async t=>{seen.push(t.q||t.id);return result(t)}})
+ await c.start({groups:['Oscilador'],terms:['capacitor especial','capacitor especial']})
+ assert.deepEqual(seen,[categories[0].pt,categories[0].en,'capacitor especial','12345678'])
+ const [d]=make({reader:async t=>{seen.push(t.q||t.id);return result(t)}})
+ seen.length=0;await d.start({terms:['resistor personalizado']})
+ assert.deepEqual(seen,['resistor personalizado','12345678'])
+})
+test('retomada de refresh interrompido atualiza apenas consultas ainda não concluídas',async()=>{
+ const [base,dir]=make({reader:async t=>result(t)})
+ await base.start({groups:['Oscilador']})
+ let release
+ const interrupted=createCrawler({file:path.join(dir,'progress.json'),render:false,delay:0,reader:t=>new Promise(r=>release=()=>r(result(t)))})
+ const p=interrupted.start({groups:['Oscilador'],refresh:true})
+ await new Promise(r=>setTimeout(r,30));interrupted.cancel();release();await p
+ const calls=[],next=createCrawler({file:path.join(dir,'progress.json'),render:false,delay:0,reader:async t=>{calls.push(t.q||t.id);return result(t)}})
+ await next.start({resume:true})
+ assert.deepEqual(calls,[categories[0].en,'12345678'])
+})

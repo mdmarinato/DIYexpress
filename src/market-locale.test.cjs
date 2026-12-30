@@ -1,0 +1,37 @@
+'use strict'
+const test=require('node:test'),assert=require('node:assert/strict'),cp=require('node:child_process')
+const {applyCep}=require('./market-locale.cjs'),{read}=require('./ali.cjs')
+const chrome=process.env.CHROME_PATH||'/usr/bin/chromium'
+let chromium
+try{cp.execFileSync(chrome,['--version'],{stdio:'ignore'});({chromium}=require('playwright-core'))}catch{}
+async function fixture(html,fn){
+ const browser=await chromium.launch({executablePath:chrome,headless:true,args:process.platform==='linux'?['--no-sandbox']:[]})
+ try{
+  const page=await browser.newPage()
+  await page.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.abort())
+  await fn(page)
+ }finally{await browser.close()}
+}
+const form='<label for="cep">CEP</label><input id="cep" placeholder="CEP"><button id="confirm">Aplicar</button>'
+test('CEP só é declarado aplicado depois de confirmação no controle visível da loja',{skip:!chromium},async()=>{
+ await fixture('<div id="switcher-info">Brasil</div>'+form+'<script>document.querySelector("#confirm").onclick=()=>{document.querySelector("#switcher-info").textContent="Entrega: "+document.querySelector("#cep").value}</script>',async p=>{
+  await p.goto('https://pt.aliexpress.com/')
+  assert.equal(await applyCep(p,'87654-321'),'applied')
+ })
+})
+test('preenchimento e confirmação oculta não comprovam CEP aplicado',{skip:!chromium},async()=>{
+ await fixture('<div id="switcher-info" hidden>87654321</div>'+form,async p=>{
+  await p.goto('https://pt.aliexpress.com/')
+  assert.equal(await applyCep(p,'87654-321'),'not_applied')
+ })
+})
+test('DOM de anúncio controlado coleta apenas imagens CDN, variante, frete e total entregue explícito',{skip:!chromium},async()=>{
+ const html='<meta property="og:image" content="https://ae01.alicdn.com/kf/a.jpg?utm_source=fixture"><h1>Kit DIY</h1><div class="price--current">R$ 12,00</div><div class="sku-item--selected" title="5 peças">Kit</div><div class="gallery"><img src="https://ae-pic-a1.aliexpress-media.com/kf/b.jpg" width="60" height="60"><img src="https://example.com/private.png" width="60" height="60"></div><div class="shipping--info">Frete: R$ 2,00</div><div class="total--price">Total com frete e impostos: R$ 15,00</div>'
+ await fixture(html,async p=>{
+  const data=await read(p,{id:'12345678'})
+  assert.equal(data.name,'Kit DIY')
+  assert.deepEqual(data.images,['https://ae01.alicdn.com/kf/a.jpg','https://ae-pic-a1.aliexpress-media.com/kf/b.jpg'])
+  assert.equal(data.offers[0].quantity,5);assert.equal(data.offers[0].priceCents,1200)
+  assert.equal(data.offers[0].shippingCents,200);assert.equal(data.offers[0].totalCents,1500)
+ })
+})

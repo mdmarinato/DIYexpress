@@ -1,4 +1,4 @@
-# Pesquisa de sourcing (DIYexpress 2.0)
+# Pesquisa de fornecedores (DIYexpress 2.0 e 3.0)
 
 Revisão das fontes oficiais GitHub em 30/12/2026. Os links abaixo fixam a revisão consultada. Esta comparação usa documentação e metadados do repositório, **não** mede taxa de sucesso em scraping real. Apenas pequenos helpers MIT atribuídos foram portados; nenhuma API foi chamada, nenhum token foi solicitado e nenhuma extensão foi instalada.
 
@@ -52,3 +52,7 @@ Validação reproduzível: `node --test src/sourcing.test.cjs`.
 ```
 
 Mantém variantes distintas, descarta dados não utilizados e rejeita URLs externas, preços com moeda incerta e imagens não autorizadas. Não há chamada automática às APIs dos projetos estudados; os dados importados são candidatos não conferidos, nunca estoque ou lote comprado. O módulo permite trabalhar com resultados de exportações sem exigir uma nova conta ou acesso pago.
+
+## Evolução 3.0
+
+A bancada agora consolida quantidades de kit e histórico por variante, permite orçamento configurável e conferência por vendedor. As observações de preços de vitrine e totais entregues não são misturadas. A integração local de Circuit2DSP está em [Importar circuito e lista de materiais](integracao-circuit2dsp.md). Nenhuma nova API paga foi adicionada.

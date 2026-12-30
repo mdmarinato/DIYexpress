@@ -1,8 +1,9 @@
-# DIYexpress contributor instructions
+# Instruções para contribuir com o DIYexpress
 
-- Preserve the public repository, versioned tags and release assets. Do not publish Pages or alter other repositories.
-- Work in src/modelo.html, optimizer.js, bom.js and crawler/server modules; regenerate Painel.html with npm run build.
-- Never commit local session data, browser profiles, credentials, account screenshots or node_modules.
-- Separate listed offer, user-confirmed variant and checkout total. Do not solve or bypass CAPTCHA. Never purchase, pay, delete cart items or add any unconfirmed lot.
-- Keep all monetary arithmetic in integer centavos; unknown prices are never zero. Preserve five presets and nine prototypes; physical and modeled evidence must be distinguished.
-- Run npm ci --ignore-scripts, npm test, and package validation. Record tests and limitations in docs/release.md. Use tags vX.Y.Z and release titles matching the repository spelling.
+- Preserve o repositório público, tags versionadas e arquivos das versões já publicadas. Não habilite Pages nem altere outros repositórios.
+- Trabalhe em `src/modelo.html` e nos módulos de origem; regenere `Painel.html` com `npm run build`.
+- Não inclua estado local, perfis de navegador, credenciais, CEP, capturas de conta ou node_modules no Git.
+- Distinga anúncio, variante confirmada pelo usuário e total entregue. Não contorne CAPTCHA ou bloqueios. Nunca faça pedidos, pagamentos, exclusões do carrinho nem inclusões sem confirmação.
+- Use centavos inteiros, nunca trate preço desconhecido como zero. Preserve propostas A–E e nove experiências; separe evidência de software, modelo e bancada física.
+- Execute npm ci --ignore-scripts, npm test e verificação do pacote. Registre testes e limites em docs/release.md. Utilize tags vX.Y.Z e títulos conforme o nome do repositório.
+- A experiência, guias, instruções e mensagens próprias devem usar português brasileiro. Preserve identificadores técnicos, interfaces externas e licenças originais.

@@ -1,26 +1,27 @@
 'use strict'
 const fs = require('node:fs')
 const {createInterface} = require('node:readline/promises')
+const {MAX_CENTS,parseBRL}=require('./optimizer.js')
 const money = c => 'R$ ' + (c/100).toFixed(2).replace('.',',')
 const cart = 'https://www.aliexpress.com/p/shoppingcart/index.html'
 function validate({items,cap}) {
-  if (!Number.isInteger(cap) || cap<1 || cap>20000) throw Error('Teto inválido. Máximo de R$ 200,00.')
-  if (!Array.isArray(items) || !items.length || items.length>18) throw Error('Selecione entre 1 e 18 lotes pagos.')
+  if (!Number.isSafeInteger(cap) || cap<0 || cap>MAX_CENTS) throw Error('Teto inválido. Informe o orçamento em centavos dentro do limite técnico.')
+  if (!Array.isArray(items) || !items.length || items.length>120) throw Error('Selecione entre 1 e 120 lotes pagos.')
   let sum=0
   for(const x of items){
     if(!x || typeof x.id!=='string' || !/^\d{7,20}$/.test(x.id) || typeof x.name!=='string' ||
-        !x.name.trim() || /[\p{Cc}\p{Cf}]/u.test(x.name) || !Number.isInteger(x.c) || x.c<1)
+        !x.name.trim() || /[\p{Cc}\p{Cf}]/u.test(x.name) || !Number.isSafeInteger(x.c) || x.c<1 || x.c>MAX_CENTS)
       throw Error('Lote inválido. Confira ID, nome da variante e preço de cada pacote no painel.')
     const packs=x.packs??1
-    if(!Number.isSafeInteger(packs)||packs<1||packs>20)throw Error('Quantidade de pacotes inválida.')
+    if(!Number.isSafeInteger(packs)||packs<1||packs>1000)throw Error('Quantidade de pacotes inválida.')
+    if(x.c>Math.floor((cap-sum)/packs))throw Error('Subtotal acima do teto. Refaça a seleção no painel.')
     sum+=x.c*packs
   }
   if(sum>cap)throw Error('Subtotal acima do teto. Refaça a seleção no painel.')
   return {items,cap,sum}
 }
 function cents(v){
-  const m=/^(?:R\$\s*)?(\d{1,6})(?:[.,](\d{1,2}))?$/.exec(v.trim())
-  return m?Number(m[1])*100+Number((m[2]||'').padEnd(2,'0')):0
+  try{return parseBRL(v)}catch{return 0}
 }
 function matches(url,id){
   const u=new URL(url)
@@ -90,9 +91,9 @@ async function main(){
     console.log('Confira todos os lotes, variantes e quantidades. Selecione só os itens da proposta. Confira frete, tributos, cupons e seu CEP.')
     let total=null
     if(await ask('Digite COMPLETO se a seleção corresponde ao plano e o total entregue está visível. Enter se incerto.')==='COMPLETO'){
-      do {total=cents(await ask('Total final em reais (ex. 123,45) ou S para sair'))}while(!total)
+      do {try{total=parseBRL(await ask('Total final em reais (ex. 123,45) ou S para sair'))}catch(e){if(e.message.startsWith('Sessão encerrada'))throw e;total=null}}while(total===null)
     }
-    const status=!total?'Total pendente.':total>cap?'Acima do teto em '+money(total-cap)+'. Revise antes de comprar.':'Dentro do teto informado. Margem de '+money(cap-total)+'.'
+    const status=total===null?'Total pendente.':total>cap?'Acima do teto em '+money(total-cap)+'. Revise antes de comprar.':'Dentro do teto informado. Margem de '+money(cap-total)+'.'
     console.log(status+' Conferência manual. Nenhum pedido realizado.')
     const log='Revisao-'+Date.now()+'.json'
     fs.writeFileSync(log, JSON.stringify({itens:result,unidade:'centavos BRL',subtotal:sum,teto:cap,totalInformado:total,status},null,2))

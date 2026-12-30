@@ -1,12 +1,12 @@
 'use strict'
 const {test}=require('node:test'), assert=require('node:assert/strict'), S=require('./sourcing.js')
-test('preserves smallest declared pack as a hint while recording range or variants',()=>{
+test('menor pacote anunciado é sugestão; mantém faixa e variantes',()=>{
  assert.deepEqual(S.recognise('kit 5-20pcs diodos 1N4148').pack,{min:5,max:20,ambiguous:true})
  assert.deepEqual(S.recognise('20PCS/50PCS').pack,{min:20,max:50,ambiguous:true})
  assert.deepEqual(S.recognise('resistor 10k 100 unidades').pack,{min:100,max:100,ambiguous:false})
  assert.equal(S.recognise('CD40106BE DIP14').pack,null)
 })
-test('part recognition respects suffix and nominal values',()=>{
+test('reconhecimento respeita sufixo e valor nominal',()=>{
  const codes=t=>S.recognise(t).hints.map(x=>x.code)
  assert.deepEqual(codes('CD40106BE DIP14 5 pcs'),['OSC'])
  assert.deepEqual(codes('CD40106BM SOIC 5 pcs'),[])
@@ -15,7 +15,7 @@ test('part recognition respects suffix and nominal values',()=>{
  assert.deepEqual(codes('100nF 0.1uF capacitor'),['C100'])
  assert.equal(S.recognise('potenciômetro B100K').reviewRequired,true)
 })
-test('bilingual filtering prioritizes exact parts, does not conflate two variants',()=>{
+test('filtro bilíngue prioriza código exato e separa variantes',()=>{
  const rows=[{id:'10000000',title:'CD40106BM surface mount'},{id:'10000001',title:'CD40106BE DIP14',variant:'5pcs'},{id:'10000001',title:'CD40106BE DIP14',variant:'10pcs'}]
  const a=S.rankOffers(rows,'CD40106BE',{wantedParts:{OSC:1}})
  assert.equal(a[0].id,'10000001')
@@ -24,11 +24,33 @@ test('bilingual filtering prioritizes exact parts, does not conflate two variant
  const b=S.rankOffers([{title:'resistor 10k'},{title:'capacitor 10nF'}],'resistores')
  assert.equal(b[0].title,'resistor 10k')
 })
-test('confirmed useful unit cost is distinct from title quantity and unknown prices',()=>{
+test('custo útil confirmado não depende de quantidade de título ou preço ausente',()=>{
  const lot={title:'kit 500 pcs',parts:{R10:200,C100:300},priceCents:1000,deliveredCents:1400}
  const a=S.rankOffers([lot,{title:'kit R10 100 pcs'}],'kit',{wantedParts:{R10:5,C100:5}})
  assert.equal(a[0].sourcing.unitUsefulCents,140)
  assert.equal(a[1].sourcing.unitUsefulCents,null)
  assert.equal(a[0].sourcing.priceKnown,true)
  assert.equal(S.rankOffers([lot],'kit',{maxPriceCents:1300}).length,0)
+})
+test('histórico compara apenas mesma variante, quantidade e base de preço',()=>{
+ const row={variantKey:'a',quantity:5,history:[
+   {variantKey:'a',variant:'5pç',quantity:5,priceCents:1000,totalCents:1400,date:'2026-12-20T00:00:00Z',source:'leitura'},
+   {variantKey:'a',variant:'5pç',quantity:5,priceCents:850,totalCents:1200,date:'2026-12-30T00:00:00Z',source:'leitura'},
+   {variantKey:'a',variant:'5pç',quantity:10,priceCents:1600,totalCents:2000,date:'2026-12-29T00:00:00Z',source:'leitura'},
+   {variantKey:'b',variant:'10pç',quantity:10,priceCents:9000,date:'2026-12-30T00:00:00Z',source:'leitura'}
+ ]}
+ const t=S.priceTrend(row)
+ assert.equal(t.metric,'totalCents')
+ assert.equal(t.observations,2);assert.equal(t.deltaCents,-200)
+ assert.equal(t.direction,'queda')
+ assert.equal(S.priceTrend({...row,history:row.history.slice(0,1)}).direction,'insuficiente')
+ const ranked=S.rankOffers([{...row,title:'kit'}],'kit')
+ assert.equal(ranked[0].sourcing.trend.deltaCents,-200)
+})
+test('histórico nunca mistura preço de vitrine com total entregue',()=>{
+ const row={history:[{variantKey:'g',priceCents:500,date:'2026-12-20'},{variantKey:'g',priceCents:700,totalCents:1000,date:'2026-12-30'}]}
+ const t=S.priceTrend(row)
+ assert.equal(t.metric,'priceCents')
+ assert.equal(t.deltaCents,200)
+ assert.equal(t.direction,'alta')
 })
