@@ -1,44 +1,50 @@
 # DIYexpress
 
-**[Download 3.1.0](https://github.com/mdmarinato/DIYexpress/releases/tag/v3.1.0)** · [Windows ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v3.1.0/DIYexpress-3.1.0.zip) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v3.1.0/SHA256SUMS.txt)
+**[Download 3.2.0](https://github.com/mdmarinato/DIYexpress/releases/tag/v3.2.0)** · [Windows ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v3.2.0/DIYexpress-3.2.0.zip) · [Install and verify](docs/install.md) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v3.2.0/SHA256SUMS.txt)
 
 [![Build and tests](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml)
+[![Latest release](https://img.shields.io/github/v/release/mdmarinato/DIYexpress?label=version)](https://github.com/mdmarinato/DIYexpress/releases/latest)
 
-**[Open offline dashboard](Painel.html)** · [Install and verify](docs/install.md) · [Release notes](docs/release.md) · [Changelog](CHANGELOG.md)
+A local shopping workspace for electronic projects: choose one device, check the bill of materials, and compare parts and kit costs on AliExpress.
 
-Local shopping workspace for electronic projects. **Equipment mode (3.1):** one device, one bill of materials, and a per-part quote. Build kits, count components, compare sellers and connect optional Circuit2DSP design imports to AliExpress. Set your budget in Brazilian reais from R$ 0, with a technical limit of R$ 10 billion using integer cents.
+**[Offline dashboard](Painel.html)** · [Release notes](docs/release.md) · [Changelog](CHANGELOG.md)
 
-![Single-device assembly](docs/screens/equipamento.png)
-
-[Example quote with fictional test data](docs/screens/cotacao-exemplo.png).
+![Simple equipment quote](docs/screens/quick-home.png)
 
 ## Quick start
 
-1. Extract the entire ZIP. Run **INICIAR.cmd** on Windows (Node.js 20+ and Chrome are needed for searching). The offline dashboard still works without them.
-2. Choose Equipment, select a circuit, paste your BOM, or import your Circuit2DSP circuit/BOM. Equipment mode quotes exactly one build; Workbench mode preserves the A–E kits. Enter stock quantities and your budget, choose your destination country (Brazil by default) and enter an optional postal code (Brazilian CEP or international postal text). Prices are requested and displayed in BRL; non-BRL listings are not converted or treated as BRL. English is the default interface language; Portuguese and Spanish are also available.
-3. Search and quote the missing parts. The list shows stock, shortages, pack quantities, indicative cost, links and photos when available. If a price is unavailable, the item remains pending and can open a part-specific search. Kits, individual parts, variants, packs and delivery remain separate. Import BOM CSV or public JSON offers from other tools.
-4. Optimize reviewed kits to compare proposals and sellers, review listings and verify delivered totals on AliExpress. The application never places orders.
+1. Extract the entire ZIP and run **INICIAR.cmd** on Windows. Node.js 20+ and Chrome are required for marketplace searches; you can also open **Painel.html** directly for the offline workspace.
+2. Select one equipment type, choose the destination country (Brazil by default), and optionally enter a postal code.
+3. Choose **Find parts & quote** to see the parts, quantities and indicative costs for one build. Review the results, open listings and verify the delivered total. Missing prices remain pending rather than becoming zero.
+
+[Offline example quote with pending prices](docs/screens/quick-results.png).
+
+The full workbench remains available in Advanced mode for inventory, extended BOM import, A–E kits, seller comparison, pack optimization and optional Circuit2DSP imports. The app does not place orders or make payments. It requests BRL; currency mismatches are reported, not converted. English is the default interface language, with Brazilian Portuguese and Spanish options.
 
 ## Guides
 
-| Task | Guide |
+| Task | Documentation |
 | --- | --- |
-| Projects and parts lists | [A–E proposals](docs/Projetos.txt), [Circuits](docs/Circuitos.txt) |
-| Search, BOM and sources | [Supplier research](docs/pesquisa-sourcing.md), [Technical sources](docs/referencias/FONTES.md) |
-| Circuit2DSP integration | [Import circuits and bills of materials](docs/integracao-circuit2dsp.md) |
-| Installation, privacy and tests | [Installation](docs/install.md), [Release notes](docs/release.md) |
-| Development | [AGENTS.md](AGENTS.md), [Changelog](CHANGELOG.md) |
+| Install, run offline and verify | [Installation](docs/install.md) · [Release notes](docs/release.md) |
+| Build electronic projects | [A–E proposals](docs/Projetos.txt) · [Circuits](docs/Circuitos.txt) |
+| Search suppliers and compare parts | [Supplier research](docs/pesquisa-sourcing.md) · [Technical sources](docs/referencias/FONTES.md) |
+| Import a circuit or bill of materials | [Circuit2DSP integration and roadmap](docs/integracao-circuit2dsp.md) |
 
 ## Development
 
 ```sh
+sh scripts/check-local.sh
 cd src
 npm ci --ignore-scripts
 npm run build
 npm test
 ```
 
-Set `CHROME_PATH` to run browser tests. Without Chrome, those tests are not reported as passed. Historical listings do not guarantee availability or prices. Final quotes require manual verification.
+Set `CHROME_PATH` to the absolute path of a Chromium/Chrome executable to run browser tests. Skipped browser tests are not reported as passed. [Contributor instructions](AGENTS.md) · [Changelog](CHANGELOG.md).
+
+## Support and security
+
+[Report a bug](https://github.com/mdmarinato/DIYexpress/issues). Historical listings are not current offers, and final totals require manual verification. Keep local state, credentials and postal codes out of reports and public repositories. See [installation and privacy](docs/install.md).
 
 ## Credits
 

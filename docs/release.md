@@ -1,3 +1,21 @@
+# DIYexpress 3.2.0
+
+## Changes
+
+The default experience is a single-device quote: choose equipment, select the delivery country and optional postal code, then request a quote. Results show required parts and indicative costs without exposing advanced configuration first. Advanced mode retains the full workbench, inventory, custom BOMs, A–E projects, seller comparison and kit optimization.
+
+The standalone offline dashboard remains available. English is the default, with Brazilian Portuguese and Spanish options. The requested display currency remains BRL; other currencies are not silently converted. Destination application is verified through visible marketplace controls, and unresolved settings remain explicit.
+
+## Install and verify
+
+[Installation instructions](install.md). Extract the whole Windows ZIP and run INICIAR.cmd, or open Painel.html for offline use. Select an equipment preset, choose your destination, and request a quote. Review its parts and pending prices; check Advanced mode separately. Compare the ZIP against SHA256SUMS.txt from the same release.
+
+## Evidence and limits
+
+Local verification: 96 software tests passed, zero skipped or failed, plus 15 analytical audio checks. This includes desktop/mobile Chromium, a real loopback server and a controlled seller listing to verify the one-click path. The offline screenshot displays pending prices, not fabricated offers. Controlled listings and screenshots are examples, not live offers or measurements. No automatic checkout, payment, CAPTCHA bypass or fabricated prices. No physical validation. Postal codes are optional and are not persisted.
+
+---
+
 # DIYexpress 3.1.0
 
 Equipment mode for a single audio build. Choose a preset circuit or import the complete Circuit2DSP bill of materials. Enter actual stock, search and quote missing parts, and inspect listings before recording offers. Indicative quotes compare the outlay for complete packs per part type (not a global search over mixed kits). The existing cart optimizer considers reviewed offers and mixed sets. When prices are unavailable, the interface preserves the partial subtotal and never invents a cost. Listing images come from offers; other drawings are illustrations. Imported values require manual review.

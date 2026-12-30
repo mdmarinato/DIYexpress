@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.0
+
+- One-device quick quote is the default: select equipment, choose destination country and optional postal code, and use one Quote action to view results.
+- The full advanced workbench remains available for custom BOMs, stock, A–E kits, seller comparison and optimization.
+- Simplified first-run interface and documentation, preserving English, Brazilian Portuguese and Spanish, offline use, and honest partial pricing.
+
 ## 3.1.0
 
 - Equipment mode: choose exactly one circuit and calculate the shopping list for one unit.
