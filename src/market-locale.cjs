@@ -1,12 +1,13 @@
 'use strict'
 const {normalizeCep,normalizeCountry,normalizePostal}=require('./offer-data.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
-const localeSelector='#switcher-info:visible,[data-role="switcher-info"]:visible,[class*="ship-to"]:visible,[class*="delivery-address"]:visible'
+const localeSelector='#switcher-info:visible,[data-role="switcher-info"]:visible,[class*="ship-to--menuItem"]:visible,[class*="ship-to--area"]:visible,[class*="ship-to--summary"]:visible,[class*="delivery-address--summary"]:visible'
+async function summaryTexts(page){return page.locator(localeSelector).evaluateAll(es=>es.filter(e=>!e.closest('[role="dialog"],dialog,[role="listbox"],[role="option"]')&&!e.querySelector('select,[role="listbox"],[role="option"]')).map(e=>[e.innerText,e.getAttribute('aria-label'),...Array.from(e.querySelectorAll('img[alt]')).filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden').map(x=>x.alt)].filter(Boolean).join(' ')))}
 const normal=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 const countryNames=code=>[...new Set(['en','pt-BR','es'].map(l=>new Intl.DisplayNames([l],{type:'region'}).of(code)).filter(Boolean).map(normal))]
 function countryIn(text,code){const x=' '+normal(text)+' ';return countryNames(code).some(n=>x.includes(' '+n+' '))}
 async function observeMarket(page,country='BR'){
- try{const texts=await page.locator(localeSelector).allInnerTexts(),text=texts.join(' ');return {countryVerified:countryIn(text,normalizeCountry(country)),currencyObserved:/\bBRL\b|R\$/i.test(text)}}catch{return {countryVerified:false,currencyObserved:false}}
+ try{const texts=await summaryTexts(page),text=texts.join(' ');return {countryVerified:countryIn(text,normalizeCountry(country)),currencyObserved:/\bBRL\b|R\$/i.test(text)}}catch{return {countryVerified:false,currencyObserved:false}}
 }
 async function guard(page){
  const url=new URL(page.url())
@@ -26,7 +27,7 @@ async function uniqueVisible(loc){
  }catch{return null}
 }
 const submitOf=async page=>await uniqueVisible((await uniqueVisible(page.getByRole('dialog'))||page).getByRole('button',{name:/^(?:Confirmar|Salvar|Aplicar|Aceptar|Guardar|OK|Save|Apply|Confirm)$/i}))
-const triggerOf=async page=>await uniqueVisible(page.getByRole('button',{name:/^(?:Enviar para|Entrega em|Ship to|Enviar a)(?:\b.*)?$/i}))||await uniqueVisible(page.locator('#switcher-info,[data-role="switcher-info"]'))
+const triggerOf=async page=>await uniqueVisible(page.getByRole('button',{name:/^(?:Enviar para|Entrega em|Ship to|Enviar a|Deliver to|Shipping to)(?:\b.*)?$/i}))||await uniqueVisible(page.locator('#switcher-info,[data-role="switcher-info"],[class*="ship-to--menuItem"]'))
 async function locateWithTrigger(page,find){
  let result=await find()
  if(result)return result
@@ -38,7 +39,7 @@ async function locateWithTrigger(page,find){
 }
 async function applyCountry(page,code){
  if((await observeMarket(page,code)).countryVerified)return true
- const find=()=>uniqueVisible(page.getByRole('combobox',{name:/^(?:Country|País|Ship to|Enviar para|Enviar a|Country\/region|País\/região|País\/región)$/i}))
+ const find=()=>uniqueVisible(page.getByRole('combobox',{name:/^(?:Country|País|Ship to|Enviar para|Enviar a|Country\s*\/\s*region|País\s*\/\s*região|País\s*\/\s*región)$/i}))
  try{
   await guard(page)
   const control=await locateWithTrigger(page,find)
@@ -64,10 +65,11 @@ async function applyCountry(page,code){
   return false
  }catch(e){if(['VERIFICAR','BLOQUEADO','Destino externo'].includes(e.message))throw e;return false}
 }
+async function observePostal(page,country,value){const postal=normalizePostal(country,value);if(!postal)return 'not_provided';if(!(await observeMarket(page,country)).countryVerified)return 'not_applied';try{const target=postal.replace(/[^A-Za-z0-9]/g,'').toUpperCase(),expression=new RegExp('(?:^|[^A-Z0-9])'+target.split('').join('[ -]?')+'(?:[^A-Z0-9]|$)','i');return (await summaryTexts(page)).some(s=>expression.test(s))?'applied':'not_applied'}catch{return 'not_applied'}}
 async function applyPostal(page,country,value){
  const postal=normalizePostal(country,value)
  if(!postal)return 'not_provided'
- const findInput=async()=>await uniqueVisible(page.getByRole('textbox',{name:/^(?:CEP|Código postal|Postal code|Zip code|ZIP|Postcode)(?:\s*\*)?$/i}))||await uniqueVisible(page.locator('input[placeholder="CEP" i], input[placeholder*="código postal" i], input[placeholder*="postal code" i], input[placeholder*="zip code" i], input[placeholder*="postcode" i]'))
+ const findInput=async()=>await uniqueVisible(page.getByRole('textbox',{name:/^(?:(?:Digite|Informe|Enter)\s+(?:seu|o|your)?\s*)?(?:CEP|Código postal|Postal code|Zip code|ZIP|Postcode)(?:\s*\*)?$/i}))||await uniqueVisible(page.locator('input[placeholder*="CEP" i], input[placeholder*="código postal" i], input[placeholder*="postal code" i], input[placeholder*="zip code" i], input[placeholder*="postcode" i]'))
  try{
   await guard(page)
   const input=await locateWithTrigger(page,findInput)
@@ -80,7 +82,7 @@ async function applyPostal(page,country,value){
   const target=postal.replace(/[^A-Za-z0-9]/g,'').toUpperCase()
   for(let i=0;i<8;i++){
    await guard(page)
-   const text=await page.locator(localeSelector).allInnerTexts()
+   const text=await summaryTexts(page)
    // Match exact postal token, optionally formatted with spaces or dashes.
    const expression=new RegExp('(?:^|[^A-Z0-9])'+target.split('').join('[ -]?')+'(?:[^A-Z0-9]|$)','i')
    if(text.some(s=>expression.test(s)))return 'applied'
@@ -93,8 +95,8 @@ async function applyDestination(page,{country='BR',postalCode=null}={}){
  const code=normalizeCountry(country),postal=normalizePostal(code,postalCode)
  const countryVerified=await applyCountry(page,code)
  const result=postal?(countryVerified?await applyPostal(page,code,postal):'not_applied'):'not_provided'
- return {countryVerified,postal:result}
+ return {countryVerified,postal:result,manualAction:!countryVerified?'No Chrome, abra Enviar para / Ship to, selecione o país correto e confirme. Depois, localize o CEP/código postal e confirme; atualize a pesquisa.':postal&&result!=='applied'?'No Chrome, abra Enviar para / Ship to, informe o CEP/código postal e confirme. Depois, atualize a pesquisa.':null}
 }
 // Compatibility for existing Brazilian callers; new caller verifies country first.
 const applyCep=(page,value)=>applyPostal(page,'BR',normalizeCep(value))
-module.exports={applyCep,applyPostal,applyCountry,applyDestination,observeMarket}
+module.exports={observePostal,applyCep,applyPostal,applyCountry,applyDestination,observeMarket}

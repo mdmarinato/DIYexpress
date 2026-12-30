@@ -18,8 +18,8 @@ test('Servidor restrito, sessão, estado e comandos',async()=>{
   assert.equal((await post('command',{action:'cancel'},{'X-DIYexpress-Session':'bad'})).status,403)
   assert.equal((await post('variant',{confirmed:false,id:'12345678',name:'foo',cents:12,quantity:1})).status,400)
   assert.equal((await post('variant',{confirmed:true,id:'12345678',name:'foo',cents:12,quantity:1})).status,200)
-  assert.equal((await post('state',{lots:[],stock:{BOARD:1},selected:['Synth'],cep:'12345'})).status,200)
-  assert.equal((await (await fetch(url+'api/state')).json()).data.cep,undefined)
+  assert.equal((await post('state',{lots:[],stock:{BOARD:1},selected:['Synth'],buildAssembly:'breadboard',cep:'12345'})).status,200)
+  const state=(await(await fetch(url+'api/state')).json()).data;assert.equal(state.cep,undefined);assert.equal(state.buildAssembly,'breadboard')
   assert.equal((await fetch(url+'src/estado-local.json')).status,404)
  }finally{app.close();fs.rmSync(dir,{recursive:true,force:true})}
 })
@@ -28,7 +28,7 @@ test('Chromium real: desktop, celular, kit, estoque, orçamento e circuito', {sk
  try{
   const p=await browser.newPage({viewport:{width:1280,height:840}});const errors=[];p.on('pageerror',e=>errors.push(e.message))
   await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../Painel.html')).href);await p.locator('#expertToggle').click();await p.locator('#language').selectOption('pt-BR')
-  await p.locator('#equipmentSelect').waitFor();await p.locator('#equipmentSelect').selectOption('Filtro');assert.equal(await p.locator('#kitPieces').textContent(),'7');await p.locator('#goFind').click();assert.match(await p.locator('#directQuote').textContent(),/Filtro/);assert.match(await p.locator('#quoteAmount').textContent(),/Pendente/);assert.ok(await p.locator('#quoteItems a[href*=wholesale]').count()>0);await p.locator('.nav [data-step="1"]').click();await p.locator('#workbenchMode').click();await p.getByRole('button',{name:'▥ Ritmo',exact:false}).waitFor()
+  await p.locator('#equipmentSelect').waitFor();await p.locator('#equipmentSelect').selectOption('Filtro');await p.locator('#equipmentAssembly').selectOption('breadboard');assert.equal(await p.locator('#kitPieces').textContent(),'7');await p.locator('#goFind').click();assert.match(await p.locator('#directQuote').textContent(),/Filtro/);assert.match(await p.locator('#quoteAmount').textContent(),/Pendente/);assert.ok(await p.locator('#quoteItems a[href*=wholesale]').count()>0);await p.locator('.nav [data-step="1"]').click();await p.locator('#workbenchMode').click();await p.getByRole('button',{name:'▥ Ritmo',exact:false}).waitFor()
   assert.equal(await p.locator('.sound[aria-pressed=true]').count(),1)
   assert.equal(await p.locator('#candidateCount').textContent(),'93 candidatos');assert.ok(Number(await p.locator('#kitPieces').textContent())>0);assert.ok(Number(await p.locator('#kitMissing').textContent())>0)
   await p.screenshot({path:path.resolve(__dirname,'../docs/screens/desktop.png'),fullPage:true})
@@ -55,7 +55,7 @@ test('Chromium real: cotação direta para um equipamento com importação de of
   const p=await browser.newPage({viewport:{width:1280,height:900}});const errors=[];p.on('pageerror',e=>errors.push(e.message))
   await p.route('https://a.alicdn.com/**',r=>r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/ak0AAAAASUVORK5CYII=','base64')}))
   await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../Painel.html')).href);await p.locator('#expertToggle').click();await p.locator('#language').selectOption('pt-BR')
-  await p.locator('#equipmentSelect').selectOption('Filtro')
+  await p.locator('#equipmentSelect').selectOption('Filtro');await p.locator('#equipmentAssembly').selectOption('breadboard')
   await p.locator('#language').selectOption('en');await p.screenshot({path:path.resolve(__dirname,'../docs/screens/equipamento.png'),fullPage:false});await p.locator('#language').selectOption('pt-BR')
   for(const name of ['Protoboard 830 pontos','Conjunto de jumpers','Potenciômetro B100K linear com fios','Jack P10 TS fêmea com fios','Capacitor 10 nF']){
    await p.getByLabel('Estoque de '+name,{exact:true}).fill('2')
@@ -105,8 +105,7 @@ test('Simple first-run flow: one screen, one quote action, advanced tools opt-in
   assert.equal(await p.locator('#quickResults').isVisible(),false)
   const box=await p.locator('#quickQuote').boundingBox();assert.ok(box.y+box.height<=660)
   await p.locator('#quickEquipment').selectOption('Drone')
-  await p.locator('#quickCountry').selectOption('BR');await p.locator('#quickPostal').fill('12345-678')
-  await p.screenshot({path:path.resolve(__dirname,'../docs/screens/quick-home.png')})
+  await p.locator('#quickCountry').selectOption('BR');await p.screenshot({path:path.resolve(__dirname,'../docs/screens/quick-home.png')});await p.locator('#quickPostal').fill('12345-678')
   await p.locator('#quickQuote').click()
   assert.equal(await p.locator('#quickResults').isVisible(),true)
   assert.equal(await p.locator('#quickForm').isVisible(),false)
@@ -138,7 +137,7 @@ test('Quick quote connects to local server, submits destination, and shows price
   // Stock can be entered via the advanced tools, but it is not on the default screen.
   await p.locator('#expertToggle').click();await p.locator('#equipmentSelect').selectOption('Filtro')
   await p.evaluate(()=>{for(const i of document.querySelectorAll('#stock input')){i.value=i.dataset.part==='R10'?'0':'20';i.dispatchEvent(new Event('input'))}})
-  await p.locator('#expertToggle').click();await p.locator('#quickEquipment').selectOption('Filtro');await p.locator('#quickCountry').selectOption('BR');await p.locator('#quickPostal').fill('98765-432')
+  await p.locator('#expertToggle').click();await p.locator('#quickEquipment').selectOption('Filtro');await p.locator('#quickAssembly').selectOption('breadboard');await p.locator('#quickCountry').selectOption('BR');await p.locator('#quickPostal').fill('98765-432')
   await p.locator('#quickQuote').click();await p.getByText('R$ 3,50',{exact:true}).first().waitFor({timeout:15000})
   assert.equal(await p.locator('#quickParts a[href="https://pt.aliexpress.com/item/12345678.html"]').count(),1)
   assert.match(await p.locator('#quickParts').textContent(),/Fixture seller/);assert.ok(seen.length>0&&seen.every(x=>x.country==='BR'&&x.postal==='98765432'))
@@ -170,6 +169,7 @@ test('Quick quote shows real phased progress and a persistent human action notic
   await p.locator('#language').selectOption('es');assert.match(await p.locator('#quickAttention').innerText(),/Acción requerida/i);await p.locator('#language').selectOption('pt-BR');assert.match(await p.locator('#quickAttention').innerText(),/Ação necessária/i)
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
   await p.locator('#quickResume').click();await p.waitForFunction(()=>document.querySelector('#quickAttention').hidden);assert.equal(resumes,1)
+  status={...status,state:'verification',attention:{id:'destination-1',kind:'destination',action:'resume',since:new Date().toISOString()}};await p.locator('#quickAttention').waitFor();assert.match(await p.locator('#quickAttention').innerText(),/código postal/);await p.locator('#language').selectOption('en');assert.match(await p.locator('#quickAttention').innerText(),/confirm the country and postal code/i);await p.locator('#quickResume').click();await p.waitForFunction(()=>document.querySelector('#quickAttention').hidden);assert.equal(resumes,2);await p.locator('#language').selectOption('pt-BR');
   status={...status,phase:'products',done:3,total:5,progress:{completed:3,total:5,totalFinal:true,queries:{completed:3,total:3},products:{completed:0,total:2}}}
   await p.waitForFunction(()=>document.querySelector('#quickMeter')?.value===3);assert.equal(await p.locator('#quickMeter').getAttribute('max'),'5');assert.match(await p.locator('#quickStageCounts').innerText(),/0\s*\/\s*2/);await p.screenshot({path:path.resolve(__dirname,'../docs/screens/quick-progress.png'),fullPage:false});
   status={...status,state:'blocked',errorCode:'blocked',error:'BLOQUEADO'};await p.waitForFunction(()=>document.getElementById('quickProgressBox').dataset.state==='blocked');assert.equal(await p.locator('#quickAttention').isVisible(),false);assert.notEqual(await p.locator('#quickMeter').getAttribute('value'),'5');assert.equal(await p.locator('#quickEdit').isEnabled(),true)
@@ -213,4 +213,52 @@ test('Equipment categories are localized, exhaustive and preserve the selected c
   await p.reload();assert.equal(await p.locator('#quickEquipment').inputValue(),'My circuit example');assert.equal((await categories('quickEquipment')).at(-1).label,'Meus circuitos')
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[])
  }finally{await browser.close()}
+})
+
+test('Single equipment defaults to soldered PCB, supports prototype and preserves footer/header localization', {skip:!chrome},async()=>{
+ const browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox','--disable-dev-shm-usage']})
+ try{
+  const p=await browser.newPage({viewport:{width:1280,height:760}});const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../Painel.html')).href)
+  assert.equal(await p.locator('#quickAssembly').inputValue(),'pcb')
+  await p.locator('#quickEquipment').selectOption('Loaded RC ladder')
+  assert.match(await p.locator('footer').innerText(),/No automated orders, payments or removals/)
+  assert.doesNotMatch(await p.locator('footer').innerText(),/pedido|pagamento|Preços/)
+  await p.evaluate(()=>document.querySelector('#exit').hidden=false)
+  const boxes=await Promise.all(['#language','#exit','#expertToggle'].map(id=>p.locator(id).boundingBox()))
+  assert.ok(boxes.every(b=>Math.abs(b.y-boxes[0].y)<1&&Math.abs(b.height-boxes[0].height)<1))
+  await p.locator('#quickQuote').click()
+  assert.match(await p.locator('#quickParts').innerText(),/universal.*perfboard/i)
+  assert.match(await p.locator('#quickParts').innerText(),/hookup wire/i)
+  assert.match(await p.locator('#quickParts').innerText(),/solder/i)
+  assert.doesNotMatch(await p.locator('#quickParts').innerText(),/830-point breadboard|Jumper wire set/i)
+  assert.match(await p.locator('#quickAssemblyDescription').innerText(),/not a custom PCB/i)
+  assert.match(await p.locator('#quickCompatibility').innerText(),/not physically verified/i)
+  await p.locator('#quickEdit').click();await p.locator('#quickAssembly').selectOption('breadboard');await p.locator('#quickQuote').click()
+  assert.match(await p.locator('#quickParts').innerText(),/830-point breadboard/i)
+  assert.doesNotMatch(await p.locator('#quickParts').innerText(),/universal.*perfboard/i)
+  await p.locator('#quickEdit').click();await p.reload();assert.equal(await p.locator('#quickAssembly').inputValue(),'breadboard')
+  await p.locator('#language').selectOption('es');assert.match(await p.locator('footer').innerText(),/Sin pedidos, pagos ni eliminaciones automatizados/)
+  await p.locator('#language').selectOption('pt-BR');assert.match(await p.locator('footer').innerText(),/Nenhum pedido, pagamento ou remoção automatizados/)
+  await p.locator('#quickAssembly').selectOption('pcb')
+  await p.locator('#quickCustom summary').click();await p.locator('#quickCustomName').fill('Personal PCB BOM');await p.locator('#quickCustomBom').fill('type,value,qty\nR,10k,2');p.on('dialog',d=>d.accept());await p.locator('#quickCustomSave').click()
+  assert.equal(await p.locator('#quickAssembly').inputValue(),'custom');assert.equal(await p.locator('#quickAssembly').isEnabled(),false);await p.locator('#quickQuote').click();assert.equal(await p.locator('#quickParts .quickPart').count(),1)
+  assert.deepEqual(errors,[])
+  const m=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await m.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../Painel.html')).href);await m.evaluate(()=>document.querySelector('#exit').hidden=false);assert.equal(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+ }finally{await browser.close()}
+})
+
+test('Read-but-unpriced product leads show actual links, quality evidence and compact manual quote fallback', {skip:!chrome},async()=>{
+ const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'diy-quality-ui-'));fs.mkdirSync(path.join(dir,'src'));fs.copyFileSync(path.resolve(__dirname,'../Painel.html'),path.join(dir,'Painel.html'))
+ const stamp=new Date().toISOString(),id='123456789',quality={scope:'listing',source:'AliExpress visible product',observedAt:stamp,rating:4.8,reviewCount:250,soldCountLowerBound:2000,sellerRating:4.9};let status={state:'idle',phase:'idle',done:0,total:0,locale:{country:'BR'},metrics:{}},rows=[];
+ const crawler={status:()=>status,catalog:()=>rows,cancel(){},resume(){return true},recordVariant(){},start:async()=>{rows=[{id,title:'100pcs resistor 10k 1/4W axial',name:'100pcs resistor 10k 1/4W axial',price:'R$ 3,00',priceCents:300,status:'read',quality,date:stamp,image:'https://a.alicdn.com/test.png',offers:[]},{id:'876543219',title:'10k SMD resistor 1/8W',priceCents:100,status:'read',offers:[]}];status={state:'complete',phase:'idle',done:4,total:4,failed:0,progress:{completed:4,total:4,totalFinal:true,queries:{completed:1,total:1},products:{completed:3,total:3}},locale:{country:'BR',countryVerified:false,postal:'not_applied'},metrics:{startedAt:stamp}}}}
+ const app=makeServer({root:dir,crawler});const url=await app.listen(),browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox','--disable-dev-shm-usage']})
+ try{
+  const p=await browser.newPage({viewport:{width:1280,height:840}});const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.route('https://a.alicdn.com/**',r=>r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/ak0AAAAASUVORK5CYII=','base64')}))
+  await p.goto(url);await p.waitForFunction(()=>document.querySelector('#connection').textContent.includes('CONNECTED'));await p.locator('#expertToggle').click();await p.locator('#equipmentSelect').selectOption('Filtro');await p.evaluate(()=>{for(const i of document.querySelectorAll('#stock input')){i.value=i.dataset.part==='R10'?'0':'20';i.dispatchEvent(new Event('input'))}});await p.locator('#expertToggle').click();await p.locator('#quickQuote').click()
+  const card=p.locator('#quickParts .quickPart').first();await card.locator('a[href*="/item/123456789.html"]').waitFor();
+  assert.match(await p.locator('#quickTotal').innerText(),/Pending/);assert.match(await p.locator('#quickStatus').innerText(),/quote incomplete/i);assert.match(await card.innerText(),/4.8\/5.*250 reviews.*2,000\+ sold/);assert.match(await card.innerText(),/excluded from quote/);assert.equal(await card.locator('a[href*="/item/876543219.html"]').count(),0);await p.screenshot({path:path.resolve(__dirname,'../docs/screens/quality-example.png'),fullPage:false})
+  await card.getByRole('button',{name:'Review price'}).click();await p.locator('#quickOfferVariant').fill('10k resistor 1/4W axial 20pcs');await p.locator('#quickOfferQuantity').fill('20');await p.locator('#quickOfferPrice').fill('3.00');await p.locator('#quickOfferConfirm').check();await p.locator('#quickOfferSave').click();
+  await p.waitForFunction(()=>document.getElementById('quickTotal').textContent.includes('3,00'));assert.match(await p.locator('#quickSubtotal').innerText(),/pending/i);assert.ok(await p.locator('#quickParts a[href*="/item/123456789.html"]').count()>0)
+  assert.deepEqual(errors,[])
+ }finally{await browser.close();app.close();fs.rmSync(dir,{recursive:true,force:true})}
 })

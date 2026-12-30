@@ -13,7 +13,8 @@
     C10:'Capacitor 10 nF', C100:'Capacitor 100 nF', C1:'Capacitor 1 µF não polar',
     E10:'Capacitor 10 µF radial', D:'Diodo 1N4148 axial',
     EXT_R_15EP3:'Resistor 15 kΩ', EXT_R_22EP3:'Resistor 22 kΩ', EXT_C_47EN9:'Capacitor 47 nF',
-    EXT_R_1EP3:'Resistor 1 kΩ', EXT_L_1EN2:'Indutor 10 mH', EXT_R_47EP0:'Resistor 47 Ω', EXT_R_1EP2:'Resistor 100 Ω'
+    EXT_R_1EP3:'Resistor 1 kΩ', EXT_L_1EN2:'Indutor 10 mH', EXT_R_47EP0:'Resistor 47 Ω', EXT_R_1EP2:'Resistor 100 Ω',
+    PCB:'Placa universal de ilhas 70 × 90 mm', WIRE:'Fio de ligação isolado 22–26 AWG (1 m)', SOLDER:'Solda eletrônica com fluxo (10 g)'
   })
   const keys = Object.keys(labels)
   const base = {BOARD:1,JUMP:1,P:1,J:1}
@@ -34,6 +35,66 @@
     'Parallel LC resonator':{BOARD:1,JUMP:1,J:2,EXT_R_1EP3:1,C100:1,EXT_L_1EN2:1},
     'RL low-pass':{BOARD:1,JUMP:1,J:2,EXT_R_47EP0:1,EXT_L_1EN2:1,EXT_R_1EP2:1}
   })
+  const assemblyModes=Object.freeze(['breadboard','pcb'])
+  const unspecified='Not specified; verify actual component'
+  const spec=(nominal,pkg,tolerance=unspecified,power=unspecified,voltage=unspecified,polarity='Not applicable',notes='Verify exact listing and dimensions')=>Object.freeze({nominal,package:pkg,tolerance,power,voltage,polarity,notes})
+  const resistor=value=>spec(value,'Through-hole axial','1% preferred','≥ 1/4 W',unspecified,'Nonpolar','Confirm exact resistance, tolerance, rating and lead dimensions')
+  const capacitor=value=>spec(value,'Through-hole film or ceramic',unspecified,unspecified,'≥ 10 V','Nonpolar','Confirm exact capacitance, dielectric and lead spacing')
+  const partSpecs=Object.freeze({
+    BOARD:spec('830 points','Solderless breadboard',unspecified,unspecified,'Low voltage only','Not applicable','Verify rails, contacts and fit'),
+    JUMP:spec('1 sufficient set','Breadboard jumpers',unspecified,unspecified,'Low voltage only'),
+    PCB:spec('≥ 70 × 90 mm','Through-hole isolated-pad universal perfboard, 2.54 mm pitch',unspecified,unspecified,'Low voltage only','Not applicable','Not stripboard, solderless breadboard, blank copper-clad or custom PCB; layout, pad count and physical fit need verification'),
+    WIRE:spec('≥ 1 m per unit, 22–26 AWG','Insulated solid hookup wire',unspecified,unspecified,'Low voltage only','Not applicable','Verify insulation, routing and actual length required'),
+    SOLDER:spec('≥ 10 g per unit','Electronics flux-core solder',unspecified,unspecified,unspecified,'Not applicable','Verify electronics-compatible alloy/flux, tools, handling and ventilation; no plumbing acid flux'),
+    P:spec('100 kΩ B100K linear','Wired through-hole or panel potentiometer',unspecified,unspecified,unspecified,'Not applicable','Confirm linear taper, terminal arrangement and wire adaptation'),
+    J:spec('6.35 mm mono TS','Female wired/panel jack',unspecified,unspecified,'Low-level audio','Tip signal / sleeve ground','Confirm TS, contacts, wiring and mounting'),
+    HOLDER:spec('3 AAA cells in series','Switched holder with wires',unspecified,unspecified,'4.5 V nominal with alkaline cells','Marked positive/negative','Verify three-cell holder, switch and wires'),
+    CELL:spec('AAA alkaline','AAA primary cell',unspecified,unspecified,'1.5 V nominal','Observe marked polarity','Use matched alkaline cells; no substitution assumed'),
+    OSC:spec('CD40106BE','Through-hole DIP14',unspecified,unspecified,'3–18 V IC; project 4.5 V nominal','Observe pin 1 and supply pins','Exact suffix/package and datasheet pinout; one 100 nF decoupling capacitor per IC'),
+    SEQ:spec('CD4017BE','Through-hole DIP16',unspecified,unspecified,'3–18 V IC; project 4.5 V nominal','Observe pin 1 and supply pins','Exact suffix/package and datasheet pinout; one 100 nF decoupling capacitor per IC'),
+    D:spec('1N4148','Axial through-hole',unspecified,unspecified,unspecified,'Cathode stripe','Confirm part number, package and voltage/current at actual bias'),
+    R10:resistor('10 kΩ'),R100:resistor('100 kΩ'),EXT_R_15EP3:resistor('15 kΩ'),EXT_R_22EP3:resistor('22 kΩ'),EXT_R_1EP3:resistor('1 kΩ'),EXT_R_47EP0:resistor('47 Ω'),EXT_R_1EP2:resistor('100 Ω'),
+    C10:capacitor('10 nF'),C100:capacitor('100 nF'),C1:capacitor('1 µF'),EXT_C_47EN9:capacitor('47 nF'),
+    E10:spec('10 µF','Radial through-hole electrolytic',unspecified,unspecified,'≥ 10 V','Polarized','Check negative lead, polarity and timing leakage'),
+    EXT_L_1EN2:spec('10 mH','Through-hole inductor',unspecified,unspecified,unspecified,'Nonpolar','Verify current rating, DC resistance, frequency response, core and lead spacing')
+  })
+  const audioLoad='Prefer high-impedance 1 MΩ monitor or buffer; begin at low gain'
+  const external='Compatible audio cables, multimeter, tools, monitor/buffer; PCB additionally requires soldering iron, holder, ventilation, eye protection and mounting plan; enclosure, standoffs, fasteners, strain relief and insulated mounting are not included in nominal BOM'
+  const basicSource='docs/Circuitos.txt; docs/referencias/FONTES.md'
+  const passiveSource='docs/referencias/catalog-3.3.md'
+  const ps=(source,signal,power,load,cautions)=>Object.freeze({source,signal,power,load,external,cautions})
+  const generated='Internal low-voltage generator; AC-coupled output; never connect headphones directly'
+  const passiveSignal='DC-free low-level audio from a suitable low-impedance source; no phantom power'
+  const cellPower='3 alkaline AAA in series (4.5 V nominal); verify polarity and supply margin'
+  const projectSpecs=Object.freeze({
+    Synth:ps(basicSource,generated,cellPower,audioLoad,'Oscillator thresholds determine pitch; no physical test'),
+    Drone:ps(basicSource,generated,cellPower,audioLoad,'Separate resistors isolate CMOS outputs; never join outputs directly'),
+    '8 passos':ps(basicSource,generated,cellPower,audioLoad,'Timing capacitor leakage and reset behavior require verification'),
+    'Drum gate':ps(basicSource,generated,cellPower,audioLoad,'Verify diode and Schmitt thresholds, gate timing and supply margin'),
+    Clipper:ps(basicSource,passiveSignal,'Passive; no supply',audioLoad,'Check source amplitude and series resistor; a passive guitar may not clip'),
+    Filtro:ps(basicSource,passiveSignal,'Passive; no supply',audioLoad,'Load and source impedance change cutoff'),
+    'Mixer passivo':ps(basicSource,'Two DC-free mono low-level sources','Passive; no supply',audioLoad,'Keep isolation resistors; do not directly join outputs'),
+    'Tremolo quadrado':ps(basicSource,passiveSignal,cellPower,audioLoad,'Experimental diode modulation; verify input current limiting and bias'),
+    'Sirene de 2 tons':ps(basicSource,generated,cellPower,audioLoad,'Verify complementary diode gate inhibition and threshold margin'),
+    'Loaded RC ladder':ps(passiveSource,passiveSignal,'Passive; no supply',audioLoad,'Fixed explicit 22 kΩ output load; external loading changes response'),
+    'Parallel LC resonator':ps(passiveSource,passiveSignal,'Passive; no supply',audioLoad,'Confirm inductor parasitics, current rating, DC resistance and frequency behavior'),
+    'RL low-pass':ps(passiveSource,passiveSignal,'Passive; no supply','Input approximately 147 Ω at low frequencies before coil resistance; source must be rated to drive this load; '+audioLoad,'Use a suitable current-capable buffered low-level source; do not use weak pickups or unknown outputs')
+  })
+  function requireAssembly(assembly){
+    if(!assemblyModes.includes(assembly))throw Error('Modo de montagem inválido.')
+    return assembly
+  }
+  function builtInAssembly(bom,assembly){
+    if(assembly==='breadboard')return bom
+    const {BOARD,JUMP,...rest}=bom
+    return {...rest,PCB:BOARD,WIRE:JUMP,SOLDER:BOARD}
+  }
+  function compatibilityFor(name,assembly='breadboard'){
+    requireAssembly(assembly)
+    if(!Object.hasOwn(projects,name))return null
+    const parts=Object.entries(builtInAssembly(projects[name],assembly)).map(([code,quantity])=>({code,quantity,spec:partSpecs[code]}))
+    return {...projectSpecs[name],assembly,parts,caveat:'Nominal requirements only; physical fit, electrical compatibility, seller variant, wiring and operation are not verified. Universal perfboard is not a custom PCB layout.'}
+  }
   const names = Object.keys(projects)
   const presets = Object.freeze({
     'A · FX passivos':['Clipper','Filtro','Mixer passivo'],
@@ -72,10 +133,11 @@
     }
     return out
   }
-  function projectBook(customProjects={}) {
+  function projectBook(customProjects={},assembly='breadboard') {
+    requireAssembly(assembly)
     if(!customProjects||typeof customProjects!=='object'||Array.isArray(customProjects))throw Error('Lista de projetos inválida.')
     if(Object.keys(customProjects).length>1000)throw Error('Até 1.000 projetos importados por sessão.')
-    const result={...projects}
+    const result=Object.fromEntries(Object.entries(projects).map(([name,bom])=>[name,builtInAssembly(bom,assembly)]))
     for(const [name,parts] of Object.entries(customProjects)){
       if(!name.trim()||name.length>100||/[\p{Cc}\p{Cf}]/u.test(name)||['__proto__','constructor','prototype'].includes(name))throw Error('Nome de projeto inválido.')
       if(Object.hasOwn(result,name))throw Error('Projeto já existe: '+name)
@@ -89,8 +151,8 @@
     if(!Array.isArray(selected)||selected.some(n=>!Object.hasOwn(book,n))) throw new Error('Projeto inválido.')
     return [...new Set(selected)]
   }
-  function needFor(selected,mode='serial',requiredExtras={},customProjects={}) {
-    const book=projectBook(customProjects)
+  function needFor(selected,mode='serial',requiredExtras={},customProjects={},assembly='breadboard') {
+    const book=projectBook(customProjects,assembly)
     return needFromBook(validNames(selected,book),mode,normaliseParts(requiredExtras),book)
   }
   function needFromBook(selected,mode,requiredExtras,book) {
@@ -128,7 +190,8 @@
       unitCostCents:cost,unitDeliveryCents:cost-subtotal,pending,maxPacks}
   }
   function solve(opts={}) {
-    const book=projectBook(opts.customProjects??{})
+    const assembly=requireAssembly(opts.assembly??'breadboard')
+    const book=projectBook(opts.customProjects??{},assembly)
     const allNames=Object.keys(book)
     const selected=validNames(opts.selected??presets['C · Ritmo'],book)
     const names=selected
@@ -277,7 +340,7 @@
         const requirement=mode==='simultaneous'?need([...chosen,n]):need([n])
         missingByProject[n]=gap(requirement,inventory)
       }
-      return {costCents:s.cost,subtotalCents:s.subtotal,knownDeliveryCents:s.delivery,
+      return {assembly,costCents:s.cost,subtotalCents:s.subtotal,knownDeliveryCents:s.delivery,
         deliveryPending:s.pending,finalTotalVerified:false,reserveHeldCents:held(s),
         remainingBudgetCents:budget-effective(s),selectedProjects:chosen,serialProjects,simultaneousProjects,items,sellers:groupSellers(items),
         stock:{...stock},inventory,remaining,missing:gap(needs,inventory),missingByProject,
@@ -312,7 +375,7 @@
       }
     }
     const cheapest=plans[0]??null,best=plans.at(-1)??null,next=plans.length>2?plans[1]:null
-    return {plans,cheapest,best,next,missing:gap(needs,stock),needs,exact,visited,ignoredLots}
+    return {assembly,plans,cheapest,best,next,missing:gap(needs,stock),needs,exact,visited,ignoredLots}
   }
   // A landed checkout quote belongs to the exact current basket. Suggest reductions, but
   // shipping/tax/coupon recalculation means the resulting total can only be estimated.
@@ -323,7 +386,7 @@
     if(verified<=budget)return {removed:[],lostProjects:[],estimatedFinalCents:verified,requiresRequote:false,withinEstimate:true,exact:true}
     const overshoot=verified-budget
     const trim=plan.items.map((l,i)=>({...l,maxPacks:l.packs,cutKey:i}))
-    const comparison=solve({selected:opts.selected??plan.selectedProjects,mode:opts.mode??'serial',
+    const comparison=solve({selected:opts.selected??plan.selectedProjects,mode:opts.mode??'serial',assembly:opts.assembly??plan.assembly??'breadboard',
       stock:plan.stock,customProjects:opts.customProjects??{},requiredExtras:opts.requiredExtras??{},budgetCents:Math.max(0,plan.costCents-overshoot),
       reserveCents:0,lots:trim,maxStates:opts.maxStates??4000})
     const chosen=comparison.best, kept=Object.fromEntries((chosen?.items??[]).map(l=>[l.cutKey,l.packs]))
@@ -366,5 +429,5 @@
     const finalTotalVerified=matched.size===sellers.length
     return {finalTotalVerified,verifiedTotalCents:finalTotalVerified?total:null,partialVerifiedCents:total,verified,unverifiedSellers:sellers.filter(x=>!matched.has(x.key))}
   }
-  return Object.freeze({MAX_CENTS,MAX_SELECTED,labels,keys,projects,presets,normaliseParts,projectBook,needFor,solve,proposeCuts,parseBRL,formatBRL,groupSellers,verifyBasket})
+  return Object.freeze({MAX_CENTS,MAX_SELECTED,labels,keys,projects,presets,assemblyModes,partSpecs,projectSpecs,compatibilityFor,normaliseParts,projectBook,needFor,solve,proposeCuts,parseBRL,formatBRL,groupSellers,verifyBasket})
 })

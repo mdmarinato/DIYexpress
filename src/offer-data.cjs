@@ -5,10 +5,25 @@ const validInt=(n,min=0)=>Number.isSafeInteger(n)&&n>=min&&n<=MAX_CENTS
 const iso=(v)=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v))?v:new Date().toISOString()
 function parsePrice(value){
  if(typeof value!=='string')return null
- const m=/^\s*R\$\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?\s*$/i.exec(value)
- if(!m)return null
- const cents=Number(m[1].replaceAll('.',''))*100+Number(m[2]||0)
- return validInt(cents,1)?cents:null
+ const input=clean(value,100).replace(/(\d)\s*([.,])\s*(?=\d)/g,'$1$2'),m=/^(?:R\$|BRL)\s*([\d.,]+)(?:\s*\/\s*(?:lote|lot|pack|pacote))?$/i.exec(input);if(!m)return null
+ const v=m[1];let whole,decimal
+ if(/^\d{1,3}(?:\.\d{3})+(?:,\d{2})?$|^\d+(?:,\d{2})?$/.test(v)){[whole,decimal]=v.split(',');whole=whole.replaceAll('.','')}
+ else if(/^\d{1,3}(?:,\d{3})+(?:\.\d{2})?$|^\d+(?:\.\d{2})?$/.test(v)){[whole,decimal]=v.split('.');whole=whole.replaceAll(',','')}
+ else return null
+ const cents=Number(whole)*100+Number(decimal||0);return validInt(cents,1)?cents:null
+}
+function priceBasis(value){return /\/\s*(?:lote|lot|pack|pacote)\s*$/i.test(clean(value,100))?'lot':'display'}
+function explicitPrice(candidates){
+ const values=(Array.isArray(candidates)?candidates:[candidates]).map(v=>clean(v,100)).filter(Boolean)
+ if(values.some(v=>/(?:R\$|BRL).*([-–—]|\b(?:a|to|até)\b).*(?:R\$|BRL|\d)/i.test(v)))return ''
+ const observed=values.map(v=>({v,c:parsePrice(v)})).filter(x=>x.c!==null)
+ return new Set(observed.map(x=>x.c)).size===1?observed[0].v:''
+}
+function quoteEvidence(row={}){
+ const offer=(row.offers||[]).find(o=>o.variant&&o.priceCents!=null)||(row.offers||[]).find(o=>o.priceCents!=null)
+ const priceObserved=offer?.priceCents!=null||parsePrice(row.price)!==null
+ const variantObserved=!!offer?.variant,quantityObserved=variantObserved&&Number.isSafeInteger(offer.quantity)&&offer.quantity>0
+ return {status:!priceObserved?'price_unreadable':!variantObserved?'variant_unconfirmed':!quantityObserved?'quantity_unknown':'observed_variant',priceObserved,priceBasis:offer?.priceBasis||priceBasis(row.price),variantObserved,quantityObserved,quantityFromTitle:parseQuantity(row.title||row.name),deliveryVerified:offer?.totalCents!=null&&offer?.countryVerified===true}
 }
 function parseQuantity(value){
  const v=clean(value,200)
@@ -54,7 +69,7 @@ function normalizeOffer(raw={},opts={}){
  const shippingSource=shippingCents!==null?(manual?'conferência manual':'frete informado na página'):null
  const totalSource=totalCents!==null?(manual?'conferência manual do total entregue':'total com frete e impostos informado na página'):null
  const subtotalCents=priceCents!==null&&shippingCents!==null&&validInt(priceCents+shippingCents)?priceCents+shippingCents:null
- return {variant,quantity,variantEvidence:manual?'manual':variant?'selected':'unknown',taxCents,taxSource:taxCents!==null?(manual?'conferência manual':'impostos informados na página'):null,variantKey:variantKey(variant,quantity),country:knownCountry(raw.country),countryVerified:raw.countryVerified===true&&!!knownCountry(raw.country),seller:clean(raw.seller,100)||null,priceCents,shippingCents,subtotalCents,totalCents,priceSource,shippingSource,totalSource,currency:'BRL',date:iso(opts.date||raw.date),source:manual?'conferência manual':'vitrine AliExpress'}
+ return {variant,quantity,targetEvidence:raw.targetEvidence||null,priceBasis:manual?'lot':priceBasis(raw.price)==='lot'||raw.priceBasis==='lot'?'lot':'display',variantEvidence:manual?'manual':variant?'selected':'unknown',taxCents,taxSource:taxCents!==null?(manual?'conferência manual':'impostos informados na página'):null,variantKey:variantKey(variant,quantity),country:knownCountry(raw.country),countryVerified:raw.countryVerified===true&&!!knownCountry(raw.country),seller:clean(raw.seller,100)||null,priceCents,shippingCents,subtotalCents,totalCents,priceSource,shippingSource,totalSource,currency:'BRL',date:iso(opts.date||raw.date),source:manual?'conferência manual':'vitrine AliExpress'}
 }
 function appendHistory(history,id,offer){
  if(!/^\d{7,20}$/.test(String(id))||!offer||!validInt(offer.priceCents,1))return
@@ -79,4 +94,55 @@ const COUNTRIES=new Set('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB B
 function knownCountry(value){const c=typeof value==='string'?value.toUpperCase().trim():'';return COUNTRIES.has(c)?c:null}
 function normalizeCountry(value){if(value==null||value==='')return 'BR';const c=knownCountry(value);if(!c)throw Error('Invalid country. Use a valid two-letter ISO country code.');return c}
 function normalizePostal(country,value){const c=normalizeCountry(country);if(value==null||value==='')return null;if(c==='BR')return normalizeCep(value);if(typeof value!=='string'||!/^[A-Za-z0-9][A-Za-z0-9 -]{0,10}[A-Za-z0-9]$/.test(value.trim()))throw Error('Invalid postal code. Use 2–12 letters, digits, spaces or hyphens.');return value.trim().toUpperCase()}
-module.exports={normalizeCountry,normalizePostal,knownCountry,MAX_CENTS,clean,parsePrice,parseQuantity,parseShipping,parseDelivered,normalizeOffer,safeImage,imagesFrom,appendHistory,normalizeCep}
+const QUALITY_SOURCES=new Set(['AliExpress visible listing','AliExpress visible product'])
+function countEvidence(raw,label){
+ const text=clean(raw,120)
+ const labels={reviews:'(?:avaliações|avaliacoes|reviews?|ratings?|valoraciones|reseñas)',sold:'(?:vendid[oa]s?|sold|vendidos?)',orders:'(?:pedidos?|orders?|órdenes)'}
+ const unit=labels[label];if(!unit)return null
+ const num='([0-9]+(?:[.,][0-9]+)*)'
+ const token='(?:(mais de|over|more than|más de)\\s+)?'+num+'\\s*(k|mil|m|million|milhão|milhões|mill[oó]n|millones)?\\s*(\\+)?'
+ const m=new RegExp('^'+token+'\\s+'+unit+'$','i').exec(text)||new RegExp('^'+unit+'\\s*[:(]?\\s*'+token+'\\s*\\)?$','i').exec(text)
+ if(!m)return null
+ const [,prefix,digits,suffix,plus]=m,lowerBound=!!(prefix||plus)
+ let value
+ if(suffix){
+  if(!lowerBound)return null
+  value=Number(digits.replace(',','.'))*(/^(k|mil)$/i.test(suffix)?1000:1000000)
+ }else{
+  if(/[,.]/.test(digits)&&!/^\d{1,3}(?:\.\d{3})+$|^\d{1,3}(?:,\d{3})+$/.test(digits))return null
+  value=Number(digits.replace(/[,.]/g,''))
+ }
+ return validInt(value)?{value,lowerBound,text}:null
+}
+function ratingEvidence(raw,positive=false){
+ const text=clean(raw,100)
+ const m=positive?/^(\d{1,3}(?:[.,]\d{1,2})?)\s*%\s*(?:avaliações positivas|feedback positivo|positive feedback|positive ratings|valoraciones positivas)$/i.exec(text):/^(?:(?:product rating|seller rating|rating|avaliação|nota)\s*:?\s*)?(\d(?:[.,]\d{1,2})?)(?:\s*(?:(?:de|out of|\/)\s*5\s*)?(?:estrelas?|stars?|estrellas?)?|\s*\/\s*5)?$/i.exec(text)
+ if(!m)return null
+ const value=Number(m[1].replace(',','.'))
+ return Number.isFinite(value)&&value>=0&&value<=(positive?100:5)?{value,text}:null
+}
+function normalizeQuality(raw,opts={}){
+ if(!raw||typeof raw!=='object')return null
+ const source=opts.source||raw.source
+ if(!QUALITY_SOURCES.has(source))return null
+ const evidence={},out={rating:null,reviewCount:null,reviewCountLowerBound:null,soldCount:null,soldCountLowerBound:null,orderCount:null,orderCountLowerBound:null,sellerRating:null,sellerPositivePercent:null}
+ const values=(name,alias)=>{const v=raw.evidence?.[alias]??raw[name]??raw[alias];return (Array.isArray(v)?v:[v]).filter(x=>typeof x==='string').slice(0,20)}
+ function consistent(items){const results=items.filter(Boolean);return results.length&&results.every(x=>x.value===results[0].value&&x.lowerBound===results[0].lowerBound)?results[0]:null}
+ for(const [key,alias] of [['rating','rating'],['sellerRating','sellerRating'],['sellerPositivePercent','sellerPositivePercent']]){
+  const v=consistent(values(key,alias).map(x=>ratingEvidence(x,key==='sellerPositivePercent')))
+  if(v){out[key]=v.value;evidence[key]=v.text}
+ }
+ for(const [kind,key] of [['reviews','reviewCount'],['sold','soldCount'],['orders','orderCount']]){
+  const v=consistent(values(kind,key).map(x=>countEvidence(x,kind)))
+  if(v){out[v.lowerBound?key+'LowerBound':key]=v.value;evidence[key]=v.text}
+ }
+ return Object.keys(evidence).length?{...out,scope:'listing',source,observedAt:iso(opts.observedAt||raw.observedAt),evidence}:null
+}
+function normalizeSpecifications(raw){
+ if(!Array.isArray(raw))return []
+ const out=[],seen=new Set()
+ for(const r of raw.slice(0,50)){const name=clean(r?.name,80),value=clean(r?.value,160);if(!name||!value||name===value||seen.has(name+'|'+value))continue;seen.add(name+'|'+value);out.push({name,value})}
+ return out
+}
+
+module.exports={priceBasis,explicitPrice,quoteEvidence,normalizeQuality,normalizeSpecifications,normalizeCountry,normalizePostal,knownCountry,MAX_CENTS,clean,parsePrice,parseQuantity,parseShipping,parseDelivered,normalizeOffer,safeImage,imagesFrom,appendHistory,normalizeCep}

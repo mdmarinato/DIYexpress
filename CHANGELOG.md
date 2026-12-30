@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.4.0
+
+- Default built-in individual equipment quotes to soldered universal isolated-pad PCB with insulated wire and electronics solder. Select breadboard prototype if desired; preserve old stock identities, imported BOMs and A–E kits.
+- Source-linked nominal specifications and whole-build input/output, supply, loading and mechanical requirements. No fictional custom PCB layout or physical validation.
+- Specific electronic-parts search terms, relevance-filtered shortlist, bounded observed quality signals, and unique visible SKU selection for exact target values. Ambiguous or unsupported variants remain unverified.
+- Collect visibly reported ratings, reviews, sold/order counts, seller observations and specs; compare compatibility, complete BOM coverage, evidence and cost without implying authenticity or combined shipping savings.
+- Recognize exact BRL per-lot prices and unambiguous title pack counts as provisional only when nominal variant matches. Show relevant actual listing leads, images, diagnostic reasons and compact manual quote fallback rather than fabricated totals.
+- Pause for country/postal confirmation as well as CAPTCHA/login; recheck the same page after manual action and leave unconfirmed delivery pending. Reuse isolated browser initial tab.
+- Aligned language/buttons, translated version-independent footer and new labels; preserve grouped equipment, three languages, real progress, stock, PDF/CSV and advanced tools.
+
 ## 3.3.1
 
 - Group the twelve equipment choices by synths/oscillators, rhythm/sequencers, effects/mixers, and filters/resonators in both equipment selectors, with a separate group for imported circuits.

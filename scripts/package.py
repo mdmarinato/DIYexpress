@@ -9,7 +9,7 @@ version=json.loads((root/'src/package.json').read_text())['version']
 name=f'DIYexpress-{version}.zip'
 files=[root/'INICIAR.cmd',root/'README.md',root/'Painel.html',root/'CHANGELOG.md',root/'AGENTS.md']
 files += [p for p in (root/'docs').rglob('*') if p.is_file() and p.suffix!='.cjs']
-files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('abrir.cjs','ali.cjs','carrinho.cjs','livre.cjs','registro.cjs','server.cjs','modelo.html','optimizer.js','bom.js','sourcing.js','providers.js','circuit.js','kit.js','offer-data.cjs','market-locale.cjs','buscas.txt','links.json','historico.txt','package.json','package-lock.json')]
+files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('abrir.cjs','ali.cjs','carrinho.cjs','livre.cjs','registro.cjs','server.cjs','modelo.html','optimizer.js','bom.js','sourcing.js','providers.js','circuit.js','kit.js','offer-data.cjs','market-locale.cjs','sku-target.cjs','buscas.txt','links.json','historico.txt','package.json','package-lock.json')]
 for dep in ('playwright-core','yazl','buffer-crc32'):
  folder=root/'src/node_modules'/dep
  if not (folder/'package.json').is_file():raise SystemExit(f'Dependência ausente: {dep}')

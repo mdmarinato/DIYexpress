@@ -117,3 +117,41 @@ test('múltiplas entregas individuais não comprovam total do carrinho conjunto'
  assert.equal(q.verifiedDeliveredTotalCents,null)
  assert.equal(q.deliveryPending,true)
 })
+test('portfólio privilegia qualidade observada dentro do orçamento e mantém BOM completo',()=>{
+ const quality={rating:4.9,reviewCount:300,soldCount:1000,source:'AliExpress visible product',scope:'listing',observedAt:'2026-12-30T12:00:00Z'}
+ const rows=[offer('12345678','Resistor 10k 2pcs',2,100),{...offer('12345679','Resistor 10k 2pcs',2,130),quality}]
+ let q=K.quoteEquipment({need:{R10:2},rows,budgetCents:140})
+ assert.equal(q.lines[0].choice.id,'12345679')
+ assert.equal(q.portfolio.withinBudget,true)
+ q=K.quoteEquipment({need:{R10:2},rows,budgetCents:100})
+ assert.equal(q.lines[0].choice.id,'12345678')
+ assert.equal(q.compatibilitySummary.complete,true)
+})
+test('leads reais sem preço ficam visíveis, ordenados por relevância/qualidade',()=>{
+ const quality={rating:4.9,reviewCount:80,soldCount:300,source:'AliExpress visible listing',scope:'listing',observedAt:'2026-12-30T12:00:00Z'}
+ const q=K.quoteEquipment({need:{X1:1},terms:{X1:'Resistor 4.7k 1/4W'},rows:[{id:'12345678',title:'Resistor 4.7k 100pcs'},{id:'12345679',title:'100pcs 4.7k ohm resistor axial',quality},{id:'12345680',title:'resistor 47k 100pcs'}]})
+ assert.equal(q.totalCents,null)
+ assert.equal(q.lines[0].leads[0].id,'12345679')
+ assert.match(q.lines[0].leads[0].leadReason,/não conferid|pendente/)
+ assert.ok(!q.lines[0].leads.some(x=>x.id==='12345680'))
+})
+test('BOM completo escolhe combinação de qualidade e custo sob orçamento global',()=>{
+ const quality={rating:4.9,reviewCount:300,soldCount:1000,source:'AliExpress visible product',scope:'listing',observedAt:'2026-12-30T12:00:00Z'}
+ const rows=[offer('12345678','Resistor 10k 2pcs',2,100),{...offer('12345679','Resistor 10k 2pcs',2,150),quality},{...offer('12345680','Capacitor 10nF 2pcs',2,100),title:'Capacitor 10nF'},{...offer('12345681','Capacitor 10nF 2pcs',2,150),title:'Capacitor 10nF',quality}]
+ const q=K.quoteEquipment({need:{R10:2,C10:2},rows,budgetCents:250})
+ assert.equal(q.portfolio.withinBudget,true)
+ assert.equal(q.compatibilitySummary.complete,true)
+ assert.equal(q.portfolio.qualityEvidenceTypes,1)
+ assert.equal(q.totalCents,250)
+})
+test('variante só de valor usa quantidade explícita única no título apenas como estimativa',()=>{
+ const row={id:'12345678',title:'100pcs Resistor 10k axial 1/4W',offers:[{variant:'10K',priceCents:300,currency:'BRL',country:'BR',countryVerified:true,totalCents:500,source:'vitrine AliExpress',date:'2026-12-30T01:00:00Z'}]}
+ const q=K.quoteEquipment({need:{R10:2},rows:[row],country:'BR',deliveryEvidence:{country:'BR',since:'2026-12-30T00:59:00Z'}})
+ assert.equal(q.totalCents,300)
+ assert.equal(q.lines[0].choice.quantity,100)
+ assert.equal(q.lines[0].choice.quantityEvidence,'listing-title')
+ assert.equal(q.lines[0].choice.deliveryPending,true)
+ assert.equal(q.lines[0].choice.compatibility.status,'provisório')
+ assert.equal(K.quoteEquipment({need:{R10:2},rows:[{...row,title:'10-100pcs Resistor 10k'}]}).totalCents,null)
+ assert.equal(K.quoteEquipment({need:{R10:2},rows:[{...row,title:'100pcs Resistor 10k SMD'}]}).totalCents,null)
+})

@@ -60,3 +60,34 @@ test('ranking explicita confiança da origem e rejeita moeda estrangeira',()=>{
  assert.equal(a.find(x=>x.imported).sourcing.confidence,'importado')
  assert.equal(a.find(x=>x.currency==='USD').sourcing.priceKnown,false)
 })
+test('qualidade usa avaliações observadas, volume e amostra; não aceita importadas',()=>{
+ const q={rating:4.8,reviewCount:150,soldCount:700,source:'AliExpress visible product',scope:'listing',observedAt:'2026-12-30T12:00:00Z'}
+ const a=S.qualityEvidence({quality:q})
+ assert.ok(a.score>0);assert.equal(a.reviewCount,150)
+ assert.equal(S.qualityEvidence({imported:true,quality:q}).score,0)
+ assert.ok(a.score>S.qualityEvidence({quality:{...q,reviewCount:1,soldCount:1}}).score)
+})
+test('compatibilidade rejeita encapsulamento e polaridade conflitantes; ausências provisórias',()=>{
+ assert.equal(S.compatibility('OSC',{variant:'CD40106BE SOIC-14'}).status,'incompatível')
+ assert.equal(S.compatibility('C1',{variant:'Capacitor 1uF eletrolítico polarizado 16V'}).status,'incompatível')
+ assert.equal(S.compatibility('C1',{variant:'Capacitor 1uF'}).status,'provisório')
+ assert.equal(S.compatibility('C1',{variant:'Capacitor 1uF filme não polar 50V'}).status,'compatível nominal')
+})
+test('valores EXT exatos: 4,7 kΩ não é 47 kΩ; resistores e capacitores respeitam montagem',()=>{
+ assert.equal(S.compatibility('EXT_R_47EP2',{variant:'Resistor 4.7k axial 1/4W'}).status,'compatível nominal')
+ assert.equal(S.compatibility('EXT_R_47EP2',{variant:'Resistor 47k SMD 1/8W'}).status,'incompatível')
+ assert.equal(S.compatibility('EXT_R_15EP3',{variant:'Resistor 15k SMD 1/8W'}).status,'incompatível')
+ assert.equal(S.compatibility('EXT_C_47EN9',{variant:'Capacitor 47nF filme 50V radial'}).status,'compatível nominal')
+ assert.equal(S.compatibility('EXT_C_47EN9',{variant:'Capacitor 4.7nF 6.3V SMD'}).status,'incompatível')
+})
+test('PCB rejeita protoboard sem solda e converte dimensões em cm',()=>{
+ assert.equal(S.compatibility('PCB',{variant:'Perfboard solderless breadboard 7x9 cm 2.54mm'}).status,'incompatível')
+ assert.equal(S.compatibility('PCB',{variant:'Perfboard isolated pads 7 x 9 cm 2.54mm'}).status,'compatível nominal')
+ assert.equal(S.compatibility('PCB',{variant:'Perfboard isolated pads 6 x 9 cm 2.54mm'}).status,'incompatível')
+})
+test('métricas de vendedor só aparecem com evidência real',()=>{
+ const quality={scope:'listing',source:'AliExpress visible product',observedAt:'2026-12-30T12:00:00Z',sellerRating:4.7,sellerPositivePercent:98}
+ assert.equal(S.qualityEvidence({quality}).sellerRating,4.7)
+ assert.equal(S.qualityEvidence({quality}).sellerPositivePercent,98)
+ assert.equal(S.qualityEvidence({quality,imported:true}).sellerRating,null)
+})

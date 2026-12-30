@@ -212,3 +212,28 @@ test('captcha attention remains stable until user resumes; errors and failures a
  c.resume();await p;assert.equal(c.status().attention,null);assert.equal(c.status().completed,2)
  assert.equal(c.status().recentFailures[0].code,'timeout');assert.equal(c.status().progress.products.completed,1)
 })
+test('quality evidence and generic listing price survive persisted detail with unreadable price',async()=>{
+ const id='12345678'
+ const [c,dir]=make({reader:async t=>t.id?{name:'Resistor 10k',price:'',quality:{rating:['4.8 stars'],reviews:['123 reviews']}}:[{id,title:'Resistor 100 pcs',price:'R$ 8,00',quality:{sold:['2k+ sold']}}]})
+ await c.start({term:'resistor'})
+ const next=createCrawler({file:path.join(dir,'progress.json'),render:false}),row=next.catalog().find(x=>x.id===id)
+ assert.equal(row.priceCents,800);assert.equal(row.quality.rating,4.8);assert.equal(row.quality.reviewCount,123);assert.equal(row.quoteEvidence.status,'variant_unconfirmed');assert.equal(row.quoteEvidence.quantityFromTitle,100)
+})
+test('old observed /lote display price recovers price basis without inventing variant quantity',async()=>{
+ const [c]=make({reader:async()=>({name:'Resistor',price:'R$6,40/lote',offers:[{variant:'470K',priceCents:null,quantity:null,source:'vitrine AliExpress'}]})})
+ await c.start({ids:['12345678'],refresh:true})
+ const r=c.catalog().find(x=>x.id==='12345678')
+ assert.equal(r.priceCents,640);assert.equal(r.offers[0].priceCents,640);assert.equal(r.offers[0].priceBasis,'lot');assert.equal(r.quoteEvidence.status,'quantity_unknown')
+})
+test('same listing can be visited for two distinct nominal targets and both evidence snapshots retained',async()=>{
+ const [c]=make({reader:async t=>t.id?{name:'Resistor kit',price:'R$ 10,00',selectedVariant:t.target.required===10000?'10K 10pcs':'15K 10pcs',targetEvidence:{signature:t.target.signature,status:'matched',term:t.target.term}}:[{id:'12345678',title:'Resistor kit'}]})
+ await c.start({terms:['10k ohm resistor','15k ohm resistor']})
+ const r=c.catalog().find(x=>x.id==='12345678');assert.equal(r.targetResults.length,2);assert.equal(r.offers.filter(o=>o.targetEvidence?.status==='matched').length,2)
+})
+test('product shortlist prioritizes exact THT resistor and skips incompatible SMD despite popularity',async()=>{
+ const visited=[]
+ const [c]=make({reader:async t=>{if(t.id){visited.push(t.id);return {name:'Resistor',price:'R$ 2,00'}}
+ return [{id:'12345671',title:'10k ohm SMD resistor 1206',quality:{rating:['5 stars'],sold:['100000+ sold']}},{id:'12345672',title:'100k ohm axial resistor'},{id:'12345673',title:'10k ohm axial metal film resistor'},{id:'12345674',title:'Capacitor 10nF'},{id:'12345675',title:'Resistor assortment'}]}})
+ await c.start({term:'10k ohm metal film resistor axial 1/4W'})
+ assert.equal(visited[0],'12345673');assert(!visited.includes('12345671'));assert(!visited.includes('12345674'));assert(visited.length<=4)
+})

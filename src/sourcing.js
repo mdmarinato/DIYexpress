@@ -53,6 +53,9 @@
     // Never infer individual batteries from holders that are sold separately.
     if(!/\b(?:holder|suporte|case|caixa)\b/.test(text)&&/\b(?:battery|batteries|pilhas?)\b/.test(text))add('CELL',/\baaa\b/)
     if(/\b(?:jack|femea|female)\b/.test(text))add('J',/\b(?:p10|6[.,]35\s*mm)\b.*\b(?:mono|ts)\b/)
+    add('PCB',/\b(?:perfboard|perforated prototype board|placa universal|placa perfurada)\b/)
+    add('WIRE',/\b(?:solid core wire|hookup wire|fio rigido|fio solido)\b/)
+    add('SOLDER',/\b(?:solder wire|soldering wire|fio de solda|estanho para solda)\b/)
     return {hints,pack:packHint(title),reviewRequired:true}
   }
   const aliases={
@@ -98,6 +101,78 @@
       variant:latest.variant??null,variantKey:latest.variantKey??null,quantity:latest.quantity??null,firstCents:first[metric],lastCents:last[metric],
       minCents:Math.min(...values),maxCents:Math.max(...values),deltaCents:delta,changePercent:first[metric]>0?100*delta/first[metric]:null,firstDate:first.date,lastDate:last.date}
   }
+  function nominalMatch(code,value){
+    const canonical={R10:'EXT_R_10EP3',R100:'EXT_R_100EP3',C10:'EXT_C_10EN9',C100:'EXT_C_100EN9',C1:'EXT_C_1EN6',E10:'EXT_C_10EN6'}
+    const m=/^EXT_([RCL])_(\d+)E([PN])(\d+)$/.exec(canonical[code]||code)
+    if(!m)return null
+    const target=Number(m[2])*10**(Number(m[4])*(m[3]==='N'?-1:1)),text=String(value||'').replace(/[μµ]/g,'u')
+    const re=m[1]==='R'?/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*(meg(?:ohms?|Ω)?|[kKmM](?:ohms?|Ω)?|ohms?|Ω)(?![A-Za-z0-9])/gi:m[1]==='C'?/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*([pnuµm]?f)(?![A-Za-z0-9])/gi:/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*([num]?h)(?![A-Za-z0-9])/gi
+    const values=[...text.matchAll(re)].map(x=>{
+      const unit=x[2],first=unit[0],mult=m[1]==='R'?(/^meg/i.test(unit)||first==='M'?1e6:/^k/i.test(unit)?1e3:first==='m'?1e-3:1):({p:1e-12,n:1e-9,u:1e-6,m:1e-3})[first.toLowerCase()]??1
+      return Number(x[1].replace(',','.'))*mult
+    })
+    const equal=x=>Math.abs(x-target)<=Math.max(Math.abs(target)*1e-10,1e-20)
+    return {matched:values.some(equal),conflict:values.some(x=>!equal(x)),values,target}
+  }
+  function qualityEvidence(row={}){
+    const q=row.quality||{},trusted=!row.imported&&!String(row.source||'').includes('não conferid')&&['AliExpress visible listing','AliExpress visible product'].includes(q.source)&&q.scope==='listing'&&Number.isFinite(Date.parse(q.observedAt))
+    const count=k=>trusted&&Number.isSafeInteger(q[k])&&q[k]>=0?q[k]:null
+    const rating=trusted&&Number.isFinite(q.rating)&&q.rating>=1&&q.rating<=5?q.rating:null
+    const reviewCount=count('reviewCount'),soldCount=count('soldCount'),orderCount=count('orderCount')
+    const reviews=reviewCount??count('reviewCountLowerBound')??0,volume=Math.max(soldCount??count('soldCountLowerBound')??0,orderCount??count('orderCountLowerBound')??0)
+    // Shrink small review samples toward neutral. Never equate popularity with authenticity.
+    const score=trusted?Math.round((rating==null?0:(rating-3)*18*reviews/(reviews+30))+Math.min(24,Math.log10(1+reviews)*8)+Math.min(18,Math.log10(1+volume)*6)):0
+    return {score, rating,reviewCount,soldCount,orderCount,sellerRating:trusted&&Number.isFinite(q.sellerRating)&&q.sellerRating>=1&&q.sellerRating<=5?q.sellerRating:null,sellerPositivePercent:trusted&&Number.isFinite(q.sellerPositivePercent)&&q.sellerPositivePercent>=0&&q.sellerPositivePercent<=100?q.sellerPositivePercent:null,reviewCountLowerBound:count('reviewCountLowerBound'),soldCountLowerBound:count('soldCountLowerBound'),orderCountLowerBound:count('orderCountLowerBound'),source:trusted?q.source:null,observedAt:trusted?q.observedAt:null,confidence:trusted?'observado no anúncio':'sem evidência observada'}
+  }
+  function compatibility(code,row={},requirement={}){
+    const text=clean(row.variant||row.name||row.title||'').replace(/[μµ]/g,'u')
+    // Explicit product-level specs are only contextual: do not override conflicting variant.
+    const specText=clean((Array.isArray(row.specifications)?row.specifications:[]).map(x=>[x.name,x.value].join(' ')).join(' ')).replace(/[μµ]/g,'u')
+    const evidence=text+' '+specText+(row.titleContext===true?' '+clean(row.title||''):''), matched=[],unknown=[],conflicts=[]
+    const check=(label,yes,no)=>{if(no)conflicts.push(label);else if(yes)matched.push(label);else unknown.push(label)}
+    const hint=recognise(text).hints.map(x=>x.code),external=nominalMatch(code,row.variant||row.name||row.title||''),isResistor=['R10','R100'].includes(code)||/^EXT_R_/.test(code),isCap=['C10','C100','C1','E10'].includes(code)||/^EXT_C_/.test(code)
+    const known=['BOARD','JUMP','P','J','HOLDER','CELL','OSC','SEQ','R10','R100','C10','C100','C1','E10','D','PCB','WIRE','SOLDER'].includes(code)
+    if(external)check('valor nominal exato',external.matched||row.parts?.[code]>0,external.conflict)
+    else if(known)check('valor ou modelo nominal',hint.includes(code)||row.parts?.[code]>0,hint.length>0&&!hint.includes(code))
+    else check('modelo nominal exato',!!row.parts?.[code]||!!requirement.nominal&&normalizePartNumber(text).includes(normalizePartNumber(requirement.nominal)),false)
+    const smd=/\b(?:smd|smt|soic|sop|tssop|qfn|0603|0805|1206|sod[- ]?\d+)\b/.test(evidence)
+    const tht=/\b(?:tht|through hole|through-hole|axial|radial|dip[- ]?1[46]|pinos|terminal lead)\b/.test(evidence)
+    if(['OSC','SEQ'].includes(code))check(code==='OSC'?'DIP14':'DIP16',new RegExp(code==='OSC'?'\\bdip[- ]?14\\b':'\\bdip[- ]?16\\b').test(evidence),smd||new RegExp(code==='OSC'?'\\bdip[- ]?16\\b':'\\bdip[- ]?14\\b').test(evidence))
+    if(isResistor||code==='D')check('terminal axial / THT',tht,smd)
+    if(isCap){
+      const nonpolar=/\b(?:non[- ]?polari[sz]ed|nao polar(?:izado)?|bipolar|ceramic[oa]?|film|filme)\b/.test(evidence)
+      const polar=/\b(?:electrolytic|eletrolitico|polarizado|polari[sz]ed)\b/.test(evidence)&&!nonpolar
+      check(code==='E10'?'eletrolítico polar':'não polar',code==='E10'?polar:nonpolar,code==='E10'?nonpolar:polar)
+      const ratedSpecs=(Array.isArray(row.specifications)?row.specifications:[]).filter(x=>/rated voltage|voltage rating|tensao nominal|tensao de trabalho/i.test(clean(x.name))).map(x=>x.value).join(' ')
+      const volts=[...(text+' '+clean(ratedSpecs)).matchAll(/(?<![\d.,])\b(\d+(?:[.,]\d+)?)\s*v(?:dc)?\b/g)].map(m=>Number(m[1].replace(',','.')))
+      check('tensão nominal ≥10 V',volts.length>0&&volts.every(v=>v>=10),volts.some(v=>v<10))
+      if(/^EXT_C_/.test(code))check('encapsulamento THT',tht,smd)
+      else if(smd)conflicts.push('encapsulamento SMD incompatível com montagem THT')
+    }
+    if(isResistor){
+      const low=/\b(?:1\/8|1\/16|0[.,]125|0[.,]0625)\s*w\b/.test(evidence)
+      check('potência ≥1/4 W',/\b(?:1\/4|1\/2|0[.,]25|0[.,]5|1|2)\s*w\b/.test(evidence),low)
+    }
+    if(code==='P')check('curva linear B100K',/\bb\s*100\s*k\b/.test(evidence),/\b(?:a|c)\s*100\s*k\b/.test(evidence))
+    if(code==='D')check('1N4148 axial',/\b1n[ -]?4148\b/.test(text)&&tht,smd||/\b1n4148w\b/.test(evidence))
+    if(code==='CELL')check('AAA 1,5 V',/\baaa\b/.test(text)&&/\b1[.,]5\s*v\b/.test(evidence),/\b(?:3[.,]7|1[.,]2)\s*v\b/.test(evidence))
+    if(code==='PCB'){
+      check('placa universal ilhas isoladas',/\b(?:pad per hole|isolated pads|ilhas isoladas)\b/.test(evidence),/\b(?:stripboard|veroboard|copper clad|blank copper|smd only|placa cobreada|tiras de cobre|solderless|breadboard|protoboard|sem solda)\b/.test(evidence))
+      check('passo 2,54 mm',/\b2[.,]54\s*mm\b/.test(evidence),/\b(?:1[.,]27|2[.,]00?)\s*mm\b/.test(evidence))
+      const dim=text.match(/\b(\d+(?:[.,]\d+)?)\s*(mm|cm)?\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(mm|cm)\b/),a=dim?Number(dim[1].replace(',','.'))*((dim[2]||dim[4])==='cm'?10:1):null,b=dim?Number(dim[3].replace(',','.'))*(dim[4]==='cm'?10:1):null
+      check('dimensões ≥70×90 mm',dim&&Math.min(a,b)>=70&&Math.max(a,b)>=90,dim&&(Math.min(a,b)<70||Math.max(a,b)<90))
+    }
+    if(code==='WIRE'){
+      check('fio sólido isolado',/\b(?:solid core|solid wire|fio rigido|fio solido)\b/.test(evidence),/\b(?:bare wire|fio nu|stranded|multifilar)\b/.test(evidence))
+      const length=text.match(/\b(\d+(?:[.,]\d+)?)\s*(m|cm)\b/)
+      const meters=length?Number(length[1].replace(',','.'))/(length[2]==='cm'?100:1):null
+      check('comprimento ≥1 m por unidade',meters!=null&&meters>=1,meters!=null&&meters<1)
+      const awg=evidence.match(/\b(\d+)\s*awg\b/)
+      check('22–26 AWG',awg&&+awg[1]>=22&&+awg[1]<=26,awg&&(+awg[1]<22||+awg[1]>26))
+    }
+    if(code==='SOLDER'){check('solda eletrônica com fluxo',/\b(?:flux core|rosin core|flux-core|resin core|com fluxo)\b/.test(evidence),/\b(?:acid flux|fluxo acido|plumbing)\b/.test(evidence));const mass=text.match(/\b(\d+(?:[.,]\d+)?)\s*g\b/),grams=mass?Number(mass[1].replace(',','.')):null;check('massa ≥10 g por unidade',grams!=null&&grams>=10,grams!=null&&grams<10)}
+    return {status:conflicts.length?'incompatível':unknown.length?'provisório':'compatível nominal',matched,unknown,conflicts}
+  }
   function rankOffers(rows,query='',opts={}){
     if(!Array.isArray(rows))throw Error('Lista inválida.')
     const target=new Set(tokens(query)),exclude=tokens(opts.exclude||'')
@@ -113,16 +188,17 @@
       // Exact known package/suffix first, then normalized search tokens and wanted families.
       const exact=queryLooksMpn&&r.hints.some(x=>normalizePartNumber(x.evidence)===targetMpn)
       const confidence=row.imported===true||String(row.source||'').includes('não conferid')?'importado':row.confirmed===true||row.parts&&String(row.source||'').includes('conferência')?'conferido':'vitrine'
-      const score=(exact?100:0)+matched*12+useful*18+(priceOf(row)!=null?2:0)+(confidence==='conferido'?4:confidence==='importado'?-3:0)
+      const quality=qualityEvidence(row)
+      const score=quality.score/8+(exact?100:0)+matched*12+useful*18+(priceOf(row)!=null?2:0)+(confidence==='conferido'?4:confidence==='importado'?-3:0)
       const price=priceOf(row)
       const unitUsefulCents=usefulUnit(row,wanted,price)
       const checklist=['Confirme variante, fabricante e encapsulamento.', 'Confirme o conteúdo do pacote e quantidade de cada valor.', 'Confira preço entregue; frete, tributos e desconto podem variar.']
       if(r.pack?.ambiguous)checklist.unshift('Título exibe mais de uma quantidade; escolha a variante real.')
       if(r.hints.length)checklist.unshift('Correspondência nominal é uma hipótese de busca, não compatibilidade verificada.')
-      return {row,index,available,sourcing:{...r,score,priceKnown:price!=null,priceCents:price,confidence,priceVerified:confidence==='conferido'&&price!=null,unitUsefulCents,trend:priceTrend(row,opts.trend??{}),checklist}}
+      return {row,index,available,sourcing:{...r,score,priceKnown:price!=null,priceCents:price,confidence,qualityEvidence:quality,priceVerified:confidence==='conferido'&&price!=null,unitUsefulCents,trend:priceTrend(row,opts.trend??{}),checklist}}
     }).filter(x=>!exclude.some(t=>x.available.has(t))&&!(Number.isInteger(opts.maxPriceCents)&&x.sourcing.priceKnown&&x.sourcing.priceCents>opts.maxPriceCents))
       .sort((a,b)=>b.sourcing.score-a.sourcing.score||(a.sourcing.unitUsefulCents??Infinity)-(b.sourcing.unitUsefulCents??Infinity)||a.index-b.index)
       .map(x=>({...x.row,sourcing:x.sourcing}))
   }
-  return Object.freeze({recognise,rankOffers,normalizePartNumber,packHint,priceTrend})
+  return Object.freeze({recognise,rankOffers,normalizePartNumber,packHint,priceTrend,qualityEvidence,compatibility,nominalMatch})
 })

@@ -1,3 +1,24 @@
+# DIYexpress 3.4.0
+
+## Integrated update
+
+- **Physical assembly:** built-in single-equipment quotes default to a soldered universal isolated-pad perfboard, wire and solder. Breadboard prototype remains selectable. The source-traced electronic BOM is unchanged, and previous breadboard stock/kit and imported BOM identities remain intact. [Assembly and compatibility guide](referencias/assembly-3.4.md).
+- **Search intelligence:** precise electronic-part queries and bounded relevance shortlist prioritize target family, nominal value, requested through-hole form and visible quality evidence. Only a uniquely identified compatible visible SKU control is selected; ambiguous or multi-axis variants are left for review. No cart or checkout interaction.
+- **Complete quote:** compare exact nominal/physical requirements, coverage, confidence, seller evidence and cost using a bounded deterministic portfolio search. Actual visible product rating, review count and sold/order counts (including explicit lower bounds) and seller metrics are separated. Reviews are not proof of authenticity. Unavailable evidence remains unknown. No assumed combined shipping.
+- **Useful pending results:** exact BRL per-lot prices retained as listing evidence; title-derived pack counts with exact variant are provisional only. Real related listing images and URLs, reasons for unresolved price/quantity/specification, and a compact Review price flow provide a manual alternative. Unknown prices never become zero.
+- **Destination and browser:** manual intervention alert for unverified country/postal code, in addition to CAPTCHA/login, with same-page resume and no bypass. Reuse isolated browser's initial blank tab.
+- **Interface:** aligned header controls on desktop/mobile, translated footer and new app-owned messages, grouped 12 equipment options, English/PT-BR/Spanish, real progress, CSV/printable PDF, advanced kits, inventory and existing integrations retained.
+
+## Verification and limits
+
+Local: 158 software tests passed, zero failures/skips, plus 15 analytical model checks. Coverage includes Chromium desktop/mobile, loopback server, exact controlled SKU selection, ambiguous SKU rejection, destination pause/resume, quality evidence normalization, whole-BOM comparison, old inventory migration, manual price confirmation, categories, languages, CSV and printable PDF. Regression fixtures address observed pricing/lot and destination issues without embedding private operator data. A normal unauthenticated cloud marketplace search returned `net::ERR_EMPTY_RESPONSE`; successful live quoting with current prices and delivery is not claimed. A universal PCB is not a designed/fabricated custom PCB. No physical circuit test or purchase was carried out. Current availability, original manufacturer identity and checkout costs need confirmation.
+
+## Install
+
+[Installation and verification](install.md). Extract the entire Windows ZIP in a new folder; open INICIAR.cmd. Choose equipment and build type, country/postal code, then Find parts & quote. Check SHA256SUMS.txt. No need to install Circuit2DSP; the integration remains roadmap-only.
+
+---
+
 # DIYexpress 3.3.1
 
 ## Changes

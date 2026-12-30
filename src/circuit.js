@@ -19,6 +19,9 @@
   const knownModel={'IC:CD40106BE':'OSC','IC:CD4017BE':'SEQ','D:1N4148':'D'}
   const extra={
     BOARD:['830PT','BOARD','Protoboard 830 pontos'],
+    PCB:['ISOLATED-PAD-70X90MM','PCB','Placa universal de ilhas 70 × 90 mm'],
+    WIRE:['INSULATED-SOLID-1M','WIRE','Fio de ligação isolado 22–26 AWG (1 m)'],
+    SOLDER:['ELECTRONICS-FLUX-CORE-10G','SOLDER','Solda eletrônica com fluxo (10 g)'],
     JUMP:['SET','JUMP','Conjunto de jumpers para protoboard'],
     HOLDER:['3AAA','HOLDER','Suporte 3 AAA com chave e fios'],
     CELL:['AAA','CELL','Pilha AAA alcalina'],
@@ -277,7 +280,7 @@
     if(ext==='csv')return 'csv'
     if(['sp','spice','cir','net','netlist'].includes(ext))return 'spice'
     const first=text.split('\n').find(l=>l.trim())?.trim()||''
-    if(/^(?:type|R|C|L|VR|IC|D|Q|J|M|BOARD|JUMP|HOLDER|CELL|JACK)(?:[;,]|\s)/i.test(first)&&!/^\s*[*.]/.test(first))return 'csv'
+    if(/^(?:type|R|C|L|VR|IC|D|Q|J|M|BOARD|JUMP|PCB|WIRE|SOLDER|HOLDER|CELL|JACK)(?:[;,]|\s)/i.test(first)&&!/^\s*[*.]/.test(first))return 'csv'
     if(/(?:^|\n)\s*(?:\.netlist|[A-Za-z][A-Za-z0-9_]+\s+\S+\s+\S+)/i.test(text))return 'spice'
     throw Error('Formato não reconhecido. Use CSV, netlist plana, Markdown ou grafo JSON.')
   }
