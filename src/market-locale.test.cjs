@@ -59,3 +59,30 @@ test('retomada após intervenção mantém o anúncio atual em vez de recarregá
   assert.equal(out.priceCents,1000);assert.equal(nav,1)
  })
 })
+const cepPanel=(exact=true)=>'<button id="flag">EN/BRL</button><dialog id="panel"><label>CEP <button id="cepmenu" role="combobox" aria-label="CEP">Select CEP</button></label><div id="suggest" hidden><input aria-label="CEP"><div role="listbox"><button type="button" role="option" id="other">87654-320 Other</button>'+(exact?'<button type="button" role="option" id="exact">87654-321 City, State</button>':'')+'</div></div><label for="country">Ship to</label><select id="country"><option value="BR">Brazil</option><option value="US">United States</option></select><label>State <input id="state" readonly></label><label>City <input id="city" readonly></label><label for="currency">Currency</label><select id="currency"><option value="USD">USD (US Dollar)</option><option value="BRL">BRL (Brazilian Real)</option></select><button id="save">Save</button></dialog><script>let chosen="";flag.onclick=()=>panel.showModal();cepmenu.onclick=()=>{suggest.hidden=false};other.onclick=()=>{document.body.dataset.wrong="true";chosen="87654320"};'+(exact?'document.querySelector("#exact").onclick=()=>{chosen="87654321";cepmenu.textContent="87654-321";state.value="State";city.value="City";suggest.hidden=true};':'')+'save.onclick=()=>{document.body.dataset.saved="true";if(chosen){flag.textContent="EN/"+currency.value;let x=document.createElement("div");x.dataset.role="switcher-info";x.textContent=country.selectedOptions[0].textContent+" "+chosen+" "+currency.value;document.body.append(x)}panel.close()}</script>'
+test('English header CEP dropdown selects exact suggestion and saves Brazil/BRL once',{skip:!chromium},async()=>{
+ const {applyDestination}=require('./market-locale.cjs')
+ await fixture(cepPanel(true),async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'BR',postalCode:'87654-321'});assert.equal(r.countryVerified,true);assert.equal(r.postal,'applied');assert.equal(r.currencyObserved,true);assert.equal(await p.locator('body').getAttribute('data-wrong'),null);assert.equal(await p.locator('body').getAttribute('data-saved'),'true');assert.equal(await p.locator('#currency').inputValue(),'BRL')})
+})
+test('CEP dropdown with no exact suggestion never selects another or saves guessed state',{skip:!chromium},async()=>{
+ const {applyDestination}=require('./market-locale.cjs')
+ await fixture(cepPanel(false),async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'BR',postalCode:'87654-321'});assert.equal(r.postal,'not_applied');assert.equal(await p.locator('body').getAttribute('data-wrong'),null);assert.equal(await p.locator('body').getAttribute('data-saved'),null)})
+})
+test('manual resume reopens a saved locale panel when flag header does not disclose country or postal',{skip:!chromium},async()=>{
+ const {verifyDestination,observeMarket}=require('./market-locale.cjs')
+ const html='<button id="flag">EN/BRL</button><dialog id="panel"><button role="combobox" aria-label="CEP">87654-321</button><label for="c">Ship to</label><select id="c"><option>Brazil</option></select><label for="m">Currency</label><select id="m"><option>BRL (Brazilian Real)</option></select></dialog><script>flag.onclick=()=>panel.open?panel.close():panel.showModal()</script>'
+ await fixture(html,async p=>{await p.goto('https://pt.aliexpress.com/');const initial=await observeMarket(p,'BR');assert.equal(initial.countryObserved,null);assert.equal(initial.currencyObserved,true);const v=await verifyDestination(p,'BR','87654321');assert.deepEqual(v,{countryObserved:'BR',countryVerified:true,postal:'applied',currencyObserved:true});assert.equal(await p.locator('#panel').isVisible(),false)})
+})
+test('explicit contradictory visible country cannot be overridden by uninformative flag',{skip:!chromium},async()=>{
+ const {verifyDestination}=require('./market-locale.cjs')
+ await fixture('<div id="switcher-info">United States BRL</div><button id="flag">EN/BRL</button><script>flag.onclick=()=>document.body.dataset.opened="true"</script>',async p=>{await p.goto('https://pt.aliexpress.com/');const v=await verifyDestination(p,'BR','87654321');assert.equal(v.countryObserved,'US');assert.equal(v.countryVerified,false);assert.equal(v.postal,'not_applied');assert.equal(await p.locator('body').getAttribute('data-opened'),null)})
+})
+test('market locale does not attempt any destination controls on a 404 path',{skip:!chromium},async()=>{
+ const {applyDestination}=require('./market-locale.cjs')
+ await fixture('<button id="flag">EN/BRL</button><script>flag.onclick=()=>document.body.dataset.opened="true"</script>',async p=>{await p.goto('https://pt.aliexpress.com/s/error/404');await assert.rejects(applyDestination(p,{country:'BR',postalCode:'87654321'}),e=>e.code==='not_found');assert.equal(await p.locator('body').getAttribute('data-opened'),null)})
+})
+test('roleless bounded locale popover with exact labelled controls works without opening account dialog',{skip:!chromium},async()=>{
+ const {applyDestination}=require('./market-locale.cjs')
+ const html=cepPanel(true).replace('<dialog id="panel">','<div id="panel" hidden>').replace('</dialog>','</div>').replace('panel.showModal()','panel.hidden=false').replace('panel.close()','panel.hidden=true')
+ await fixture(html,async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'BR',postalCode:'87654-321'});assert.equal(r.countryVerified,true);assert.equal(r.postal,'applied');assert.equal(r.currencyObserved,true)})
+})

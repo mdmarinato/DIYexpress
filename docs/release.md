@@ -1,3 +1,22 @@
+# DIYexpress 3.4.1
+
+## Live-search and destination hotfix
+
+- Shared path-safe search URL generator for both the crawler and product search links. Decimal specifications stay intact; fraction and separator handling avoids encoded slash in the route. The 6.35 mm mono jack search no longer includes a redundant fractional inch fragment. Resistor searches use 0.25 W instead of 1/4 W.
+- Recognize HTTP 404 and AliExpress error-page redirects before looking for country/postal controls or login. A not-found task is counted once and the remaining quote continues; it is not misclassified as human destination verification.
+- Brazilian CEP inputs auto-format eight digits with a dash and a numeric keyboard; other destinations keep their international postal text. No raw postal code is persisted or reported.
+- Support the visible EN/BRL destination panel, including country and currency selection, exact CEP dropdown suggestion, store-driven state/city completion and Save. Verify saved country, postal code and BRL; do not click mismatched suggestions, guess state/city, or use undocumented endpoint calls. If not confirmed, request manual intervention. Same-session destination proof is invalidated by an explicit contradictory country.
+
+All 3.4.0 equipment, PCB/breadboard, quality comparison, exact SKU and advanced workflows are retained.
+
+## Verification and limits
+
+169 local software tests passed, zero failed or skipped, plus 15 analytical model checks. Real controlled Chromium reproduces the visible destination form, exact suggestion selection, no-selection/no-save on mismatch, roleless menu, manual resume, conflicting country, route 404 handling and automatic CEP mask. A normal cloud request using the corrected public search URL returned `net::ERR_EMPTY_RESPONSE`; successful interaction with the real store and live prices still need verification on the local machine. No user postal code, account details, or private diagnostic files were included.
+
+[Installation instructions](install.md). Extract the complete Windows ZIP into a separate folder, open INICIAR.cmd, and verify SHA256SUMS.txt.
+
+---
+
 # DIYexpress 3.4.0
 
 ## Integrated update

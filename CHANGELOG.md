@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.4.1
+
+- Normalize search slugs so component fractions and punctuation no longer generate encoded slashes in AliExpress routes. Jack and resistor queries use equivalent path-safe terms.
+- Detect both HTTP 404 and store error redirects before destination or login handling; record a skipped task and continue the quote.
+- Format Brazilian CEP automatically as five digits, dash, three digits; international postal text retains its local format. No postal code is persisted.
+- Recognize the visible EN/BRL destination menu, select the requested country, enter CEP digits, choose only the exact suggestion, set BRL when available and save. Re-observe the saved panel or explicit header; never guess state/city or overwrite another postal code. Manual review remains available if destination or currency cannot be confirmed.
+
 ## 3.4.0
 
 - Default built-in individual equipment quotes to soldered universal isolated-pad PCB with insulated wire and electronics solder. Select breadboard prototype if desired; preserve old stock identities, imported BOMs and A–E kits.

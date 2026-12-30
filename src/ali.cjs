@@ -1,12 +1,13 @@
 'use strict'
 const fs=require('node:fs'), path=require('node:path')
 const root='https://pt.aliexpress.com',item=id=>root+'/item/'+id+'.html'
+const {searchUrl}=require('./search-url.js')
 const categories=fs.readFileSync(path.join(__dirname,'buscas.txt'),'utf8').trim().split(/\r?\n/).map(s=>{
  const [group,pt,en]=s.split('|');return {group,pt,en}
 })
 const idRE=/^\d{7,20}$/
 const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis}=require('./offer-data.cjs')
-const {applyDestination,observeMarket,observePostal}=require('./market-locale.cjs')
+const {applyDestination,observeMarket,verifyDestination}=require('./market-locale.cjs')
 const {parseTarget,relevantTitle,discoveryScore,chooseSku}=require('./sku-target.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 function atomic(file,data){
@@ -56,13 +57,15 @@ function safeDestination(value){
  return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&/(^|\.)aliexpress\.com$/i.test(u.hostname)
 }
 function verificationError(kind='verification'){return Object.assign(Error('VERIFICAR'),{code:kind})}
-function failureCode(e){if(e?.message==='BLOQUEADO')return 'blocked';if(e?.message==='Destino externo')return 'external';if(e?.message==='VERIFICAR')return ['captcha','login','destination'].includes(e.code)?e.code:'verification';if(e?.name==='TimeoutError'||/timeout|timed out|tempo esgotado/i.test(e?.message||''))return 'timeout';if(e?.message==='Sem dados legíveis')return 'unreadable';if(/chrome/i.test(e?.message||''))return 'chrome';return 'network'}
-const errorMessages={blocked:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.',external:'Redirecionamento para domínio externo. Pesquisa encerrada.',timeout:'Tempo limite excedido ao ler a página.',unreadable:'Sem dados legíveis',network:'Falha de rede ou leitura.',chrome:'Confira se o Chrome está disponível.',destination:'No Chrome, abra Enviar para / Ship to, selecione o país e informe o código postal. Confirme; pressione Retomar para verificar, ou Cancele.',captcha:'Resolva o CAPTCHA na janela do Chrome e pressione Retomar.',login:'Faça login manualmente no Chrome, se desejar, e pressione Retomar; ou cancele.',verification:'Resolva a verificação na janela do Chrome e pressione Retomar.'}
+function failureCode(e){if(e?.code==='not_found')return 'not_found';if(e?.message==='BLOQUEADO')return 'blocked';if(e?.message==='Destino externo')return 'external';if(e?.message==='VERIFICAR')return ['captcha','login','destination'].includes(e.code)?e.code:'verification';if(e?.name==='TimeoutError'||/timeout|timed out|tempo esgotado/i.test(e?.message||''))return 'timeout';if(e?.message==='Sem dados legíveis')return 'unreadable';if(/chrome/i.test(e?.message||''))return 'chrome';return 'network'}
+const errorMessages={not_found:'Página não encontrada (404); tarefa ignorada.',blocked:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.',external:'Redirecionamento para domínio externo. Pesquisa encerrada.',timeout:'Tempo limite excedido ao ler a página.',unreadable:'Sem dados legíveis',network:'Falha de rede ou leitura.',chrome:'Confira se o Chrome está disponível.',destination:'No Chrome, abra Enviar para / Ship to, selecione o país e informe o código postal. Confirme; pressione Retomar para verificar, ou Cancele.',captcha:'Resolva o CAPTCHA na janela do Chrome e pressione Retomar.',login:'Faça login manualmente no Chrome, se desejar, e pressione Retomar; ou cancele.',verification:'Resolva a verificação na janela do Chrome e pressione Retomar.'}
 async function blocked(p, response){
  const status=response?.status?.()
  if([401,403,429,451].includes(status))throw Error('BLOQUEADO')
  const u=new URL(p.url())
  if(!safeDestination(u.href))throw Error('Destino externo')
+ // A store error page can carry a login modal, but it is not a usable search or destination screen.
+ if(status===404||/(?:^|\/)(?:error\/404|404(?:\.html)?)(?:\/|$)/i.test(u.pathname))throw Object.assign(Error('Página não encontrada'),{code:'not_found'})
  const heading=/^(Access Denied|Forbidden|Request blocked|Site Unavailable|Unable to access this site|Too Many Requests|Acesso negado|Acesso bloqueado|Site indisponível)$/i
  if(await p.getByText(heading,{exact:true}).first().isVisible())throw Error('BLOQUEADO')
  const captcha=/captcha|punish/i.test(u.hostname+u.pathname)||await p.locator('iframe[src*="captcha" i]:visible,#nocaptcha:visible,[class*="captcha"]:visible').count()||await p.getByText(/slide to verify|deslize para verificar|verify you are human/i).first().isVisible()
@@ -70,22 +73,31 @@ async function blocked(p, response){
  if(captcha)throw verificationError('captcha');if(login)throw verificationError('login')
  return u
 }
-async function read(p,t,{cep=null,country=null,postalCode=null,onLocale,onMarket,localeAttempted=false,resumeVerification=false}={}){
+function mergeMarketEvidence(observed={},prior={},country){
+ const conflict=observed.countryObserved&&observed.countryObserved!==country
+ return {...observed,countryVerified:!conflict&&(observed.countryVerified===true||prior.countryVerified===true&&(!prior.countryObserved||prior.countryObserved===country)),currencyObserved:observed.currencyObserved===true||prior.currencyObserved===true}
+}
+async function read(p,t,{cep=null,country=null,postalCode=null,onLocale,onMarket,localeAttempted=false,resumeVerification=false,priorLocale={}}={}){
  if(t.id&&!idRE.test(String(t.id)))throw Error('Anúncio inválido')
- const url=t.id?item(t.id):root+'/w/wholesale-'+encodeURIComponent(t.q.replaceAll(' ','-'))+'.html'
+ const url=t.id?item(t.id):searchUrl(t.q)
  let response;const here=resumeVerification?p.url():'';if(!resumeVerification||!safeDestination(here)||(!/captcha|punish|login\.|signin|\/login/i.test(here)&&new URL(here).pathname!==new URL(url).pathname))response=await p.goto(url,{waitUntil:'domcontentloaded',timeout:25000})
  await blocked(p,response)
  const destination=normalizeCountry(country),postal=normalizePostal(destination,postalCode??cep)
- let observation=await observeMarket(p,destination)
+ let observation=mergeMarketEvidence(await observeMarket(p,destination),priorLocale,destination)
  onMarket?.(observation)
  if((country||postal)&&!localeAttempted){
   const outcome=await applyDestination(p,{country:destination,postalCode:postal})
-  onLocale?.(outcome.postal,outcome.manualAction)
   await blocked(p)
-  observation=await observeMarket(p,destination)
+  observation=mergeMarketEvidence(await observeMarket(p,destination),outcome,destination)
   onMarket?.(observation)
-  if(!observation.countryVerified||(postal&&outcome.postal!=='applied'))throw verificationError('destination')
- }else if(resumeVerification&&localeAttempted){const result=await observePostal(p,destination,postal);onLocale?.(result,(!observation.countryVerified||(postal&&result!=='applied'))?errorMessages.destination:null)}
+  const result=postal?(observation.countryVerified?outcome.postal:'not_applied'):'not_provided'
+  onLocale?.(result,outcome.manualAction)
+  if(!observation.countryVerified||(postal&&result!=='applied')||!observation.currencyObserved)throw verificationError('destination')
+ }else if(resumeVerification&&localeAttempted){
+  const saved=await verifyDestination(p,destination,postal)
+  observation=mergeMarketEvidence(saved,{},destination);onMarket?.(observation)
+  onLocale?.(saved.postal,(!observation.countryVerified||(postal&&saved.postal!=='applied')||!observation.currencyObserved)?errorMessages.destination:null)
+ }
  const locationEvidence=()=>({country:destination,countryVerified:observation.countryVerified===true});let targetEvidence=null,skuAttempted=false
  for(let i=0;i<26;i++){
   await sleep(450)
@@ -156,6 +168,7 @@ function createCrawler({file=path.join(__dirname,'progresso.json'),render=true,r
   if(render){
    const template=fs.readFileSync(path.join(__dirname,'modelo.html'),'utf8')
    let html=template.replace('/*DADOS*/',()=>JSON.stringify(catalog()).replaceAll('<','\\u003c'))
+   if(html.includes('/*SEARCHURL*/')){const source=fs.readFileSync(path.join(__dirname,'search-url.js'),'utf8');html=html.replace('/*SEARCHURL*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    if(html.includes('/*OPTIMIZER*/')){const source=fs.readFileSync(path.join(__dirname,'optimizer.js'),'utf8');html=html.replace('/*OPTIMIZER*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    if(html.includes('/*BOM*/')){const source=fs.readFileSync(path.join(__dirname,'bom.js'),'utf8');html=html.replace('/*BOM*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    if(html.includes('/*SOURCING*/')){const source=fs.readFileSync(path.join(__dirname,'sourcing.js'),'utf8');html=html.replace('/*SOURCING*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
@@ -246,8 +259,8 @@ function createCrawler({file=path.join(__dirname,'progresso.json'),render=true,r
   const observedImages=new Set()
   const evidenceRun=()=>{
    const onLocale=(value,manualAction)=>{localeAttempted=true;localeResult(value,manualAction)}
-   const onMarket=value=>{if(typeof value?.countryVerified==='boolean')state.locale.countryVerified=value.countryVerified;if(value?.currencyObserved)state.locale.currencyObserved=true}
-   return {cep,country:requestedCountry,postalCode,localeAttempted,onLocale,onMarket}
+   const onMarket=value=>{if(typeof value?.countryVerified==='boolean')state.locale.countryVerified=value.countryVerified;if(value?.countryObserved&&value.countryObserved!==requestedCountry){state.locale.countryVerified=false;if(postalCode)localeResult('not_applied',errorMessages.destination)}if(value?.currencyObserved)state.locale.currencyObserved=true}
+   return {cep,country:requestedCountry,postalCode,localeAttempted,onLocale,onMarket,priorLocale:{...state.locale,countryObserved:state.locale.countryVerified?requestedCountry:null}}
   }
   const countObservation=(images,offers)=>{
    const fresh=(images||[]).filter(x=>!observedImages.has(x));for(const x of fresh)observedImages.add(x);metric('photos',fresh.length)
@@ -306,7 +319,7 @@ function createCrawler({file=path.join(__dirname,'progresso.json'),render=true,r
         continue
        }
        if(cancelled)break
-       if(++attempts>=2){metric('failures');fail(t,e);counter.completed++;set({failed:state.failed+1,errorCode:failureCode(e)});break}
+       if(e.code==='not_found'||++attempts>=2){metric('failures');fail(t,e);counter.completed++;set({failed:state.failed+1,errorCode:failureCode(e)});break}
        metric('retries')
        if(delay)await sleep(delay)
       }
@@ -354,4 +367,4 @@ async function run(){
  finally{clearInterval(timer);rl.close()}
 }
 if(require.main===module)run().catch(e=>{console.error(e.message);process.exitCode=1})
-module.exports={managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog}
+module.exports={mergeMarketEvidence,managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog}

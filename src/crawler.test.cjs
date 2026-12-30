@@ -237,3 +237,34 @@ test('product shortlist prioritizes exact THT resistor and skips incompatible SM
  await c.start({term:'10k ohm metal film resistor axial 1/4W'})
  assert.equal(visited[0],'12345673');assert(!visited.includes('12345671'));assert(!visited.includes('12345674'));assert(visited.length<=4)
 })
+
+test('search URL for jack and fractional wattage never encodes a slash in the slug',async()=>{
+ const {read}=require('./ali.cjs');
+ let seen;
+ const p=fixture();p.goto=async u=>{seen=u;return {status:()=>403}};
+ await assert.rejects(read(p,{q:'6.35mm 1/4 mono TS female panel jack solder terminal'}),/BLOQUEADO/);
+ assert.equal(new URL(seen).pathname,'/w/wholesale-6.35mm-1-4-mono-TS-female-panel-jack-solder-terminal.html');
+ await assert.rejects(read(p,{q:'10k resistor axial 1/4W 1%'}),/BLOQUEADO/);
+ assert.match(new URL(seen).pathname,/0.25W/);assert.doesNotMatch(seen,/%2f|%25/i)
+})
+test('HTTP 404 and AliExpress error redirect fail before attempting destination verification',async()=>{
+ const {read}=require('./ali.cjs');
+ for(const redirect of [false,true]){
+  let countryCalls=0;const p=fixture(),go=p.goto;
+  p.goto=async u=>{await go(redirect?'https://www.aliexpress.com/s/error/404':u);return {status:()=>redirect?200:404}}
+  await assert.rejects(read(p,{q:'jack mono'},{country:'BR',postalCode:'12345678',onLocale:()=>countryCalls++,onMarket:()=>countryCalls++}),e=>e.code==='not_found');
+  assert.equal(countryCalls,0)
+ }
+})
+test('missing page is counted once and crawler continues the rest of the quote',async()=>{
+ const seen=[];const [c]=make({reader:async t=>{seen.push(t.q||t.id);if(t.q==='missing jack')throw Object.assign(Error('Página não encontrada'),{code:'not_found'});return result(t)}})
+ await c.start({terms:['missing jack','resistor axial']})
+ const s=c.status();assert.equal(s.state,'complete');assert.equal(s.failed,1);assert.equal(seen.filter(x=>x==='missing jack').length,1);assert.equal(s.recentFailures[0].code,'not_found');assert.equal(s.metrics.verification,0)
+})
+test('verified destination evidence stays session-scoped; explicit conflicting country invalidates it',()=>{
+ const {mergeMarketEvidence}=require('./ali.cjs')
+ assert.equal(mergeMarketEvidence({countryObserved:null,countryVerified:false},{countryObserved:'BR',countryVerified:true},'BR').countryVerified,true)
+ assert.equal(mergeMarketEvidence({countryObserved:'US',countryVerified:false},{countryObserved:'BR',countryVerified:true},'BR').countryVerified,false)
+ assert.equal(mergeMarketEvidence({countryObserved:null,countryVerified:false},{countryObserved:'CA',countryVerified:true},'BR').countryVerified,false)
+ assert.equal(mergeMarketEvidence({countryObserved:null,countryVerified:false},{},'BR').countryVerified,false)
+})

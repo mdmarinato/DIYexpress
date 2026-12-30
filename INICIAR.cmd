@@ -2,7 +2,7 @@
 setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
-title DIYexpress 3.4.0
+title DIYexpress 3.4.1
 if /I "%~1"=="--verificar" goto verificar
 where node >nul 2>&1
 if errorlevel 1 goto offline

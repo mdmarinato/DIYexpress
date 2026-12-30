@@ -111,7 +111,7 @@ test('Simple first-run flow: one screen, one quote action, advanced tools opt-in
   assert.equal(await p.locator('#quickForm').isVisible(),false)
   assert.match(await p.locator('#quickResultTitle').innerText(),/Drone/)
   assert.match(await p.locator('#quickTotal').innerText(),/Pending/)
-  assert.ok(await p.locator('#quickParts a[href*=aliexpress]').count()>0)
+  assert.ok(await p.locator('#quickParts a[href*=aliexpress]').count()>0);assert.ok((await p.locator('#quickParts a[href*=wholesale]').evaluateAll(xs=>xs.map(a=>a.href))).every(u=>!/%2f|%25/i.test(u)))
   assert.equal(await p.locator('#expertArea').isVisible(),false)
   await p.screenshot({path:path.resolve(__dirname,'../docs/screens/quick-results.png'),fullPage:false})
   await p.locator('#expertToggle').click();assert.equal(await p.locator('#expertArea').isVisible(),true)
@@ -261,4 +261,20 @@ test('Read-but-unpriced product leads show actual links, quality evidence and co
   await p.waitForFunction(()=>document.getElementById('quickTotal').textContent.includes('3,00'));assert.match(await p.locator('#quickSubtotal').innerText(),/pending/i);assert.ok(await p.locator('#quickParts a[href*="/item/123456789.html"]').count()>0)
   assert.deepEqual(errors,[])
  }finally{await browser.close();app.close();fs.rmSync(dir,{recursive:true,force:true})}
+})
+
+test('Brazilian postal code masks eight digits; international text stays free and postal is never persisted', {skip:!chrome},async()=>{
+ const browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox','--disable-dev-shm-usage']})
+ try{
+  const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../Painel.html')).href)
+  assert.equal(await p.locator('#quickPostal').getAttribute('inputmode'),'numeric')
+  await p.locator('#quickPostal').fill('12345678');assert.equal(await p.locator('#quickPostal').inputValue(),'12345-678')
+  await p.locator('#quickPostal').fill('12a3456789');assert.equal(await p.locator('#quickPostal').inputValue(),'12345-678')
+  await p.locator('#quickCountry').selectOption('CA');assert.equal(await p.locator('#quickPostal').inputValue(),'');assert.equal(await p.locator('#quickPostal').getAttribute('inputmode'),'text')
+  await p.locator('#quickPostal').fill('A1B 2C3');assert.equal(await p.locator('#quickPostal').inputValue(),'A1B 2C3')
+  await p.locator('#quickCountry').selectOption('BR');await p.locator('#expertToggle').click();assert.equal(await p.locator('#cep').getAttribute('inputmode'),'numeric')
+  await p.locator('#cep').fill('12345678');assert.equal(await p.locator('#cep').inputValue(),'12345-678');assert.equal(await p.locator('#cepUse').isChecked(),true)
+  const persisted=await p.evaluate(()=>localStorage.getItem('diyexpress.v3')||'');assert.doesNotMatch(persisted,/12345678|12345-678|A1B 2C3/)
+  await p.reload();assert.equal(await p.locator('#quickPostal').inputValue(),'')
+ }finally{await browser.close()}
 })
