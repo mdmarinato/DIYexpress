@@ -29,9 +29,13 @@ function quoteEvidence(row={}){
  return {status:!priceObserved?'price_unreadable':!variantObserved?'variant_unconfirmed':!quantityObserved?'quantity_unknown':offer?.priceEvidence==='display'?'variant_price_unconfirmed':offer?.priceBasis==='unit'?'pack_price_unknown':'observed_variant',priceObserved,priceBasis:offer?.priceBasis||priceBasis(row.price),priceEvidence:offer?.priceEvidence||'display',packPriceObserved:offer?.packPriceCents!=null,variantObserved,quantityObserved,quantityFromTitle:parseQuantity(row.title||row.name),deliveryVerified:offer?.totalCents!=null&&offer?.countryVerified===true}
 }
 function parseQuantity(value){
- const v=clean(value,200)
- if(!v||/\d+\s*(?:ou|or|a|até|to|[-–/])\s*\d+/i.test(v))return null
- const numbers=[...v.matchAll(/\b(\d{1,5})\s*(?:pcs?\b|pieces?\b|peças?\b|pçs?\b|unidades?\b|units?\b|un\.?\b|unid\.?\b)/gi)].map(m=>Number(m[1]))
+ const v=clean(value,200),unit='(?:pcs?\\b|pieces?\\b|peças?\\b|pçs?\\b|unidades?\\b|units?\\b|un\\.?\\b|unid\\.?\\b)'
+ // Avoid reading the last group of a locale-formatted number, sales counts,
+ // minimum order quantity, ranges or multiplied pack expressions as content.
+ if(!v||/\d+\s*(?:ou|or|a|até|to|[-–—/~])\s*\d+/i.test(v))return null
+ if(new RegExp('\\d+\\s*(?:[x×*]\\s*|(?:packs?|lots?|pacotes?|lotes?)\\s+(?:of|de|com|containing)\\s+)\\d+\\s*'+unit,'i').test(v))return null
+ if(new RegExp('(?:\\b(?:sold|vendidos?|vendidas?|sales|orders?|minimum|min\\.?|m[ií]nimo)\\s*:?\\s*\\d+\\s*'+unit+'|\\d+\\s*'+unit+'\\s+(?:sold|vendidos?|vendidas?|sales|orders?|minimum|min\\.?|m[ií]nimo)\\b)','i').test(v))return null
+ const numbers=[...v.matchAll(new RegExp('(?<![\\p{L}\\p{N}.,])([0-9]{1,5})\\s*'+unit,'giu'))].map(m=>Number(m[1]))
  return numbers.length===1&&numbers[0]>0?numbers[0]:null
 }
 

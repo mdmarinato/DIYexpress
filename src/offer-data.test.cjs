@@ -139,3 +139,8 @@ test('advertised per-piece amount is not a pack price',()=>{
  const o=normalizeOffer({price:'R$ 0,50/peça',variant:'10K 10pcs',priceEvidence:'variant'})
  assert.equal(o.priceBasis,'unit');assert.equal(o.priceCents,50);assert.equal(o.unitPriceCents,50);assert.equal(o.packPriceCents,null)
 })
+
+test('piece count never treats partial numbers, multi-pack expressions or sales as pack contents',()=>{
+ for(const value of ['1.250 peças','1,5 peças','2 x 100 pcs','2×100 pcs','2 packs of 50 pieces','2 pacotes de 50 peças','10 pcs sold','Sold 10 pcs','10~20 pcs','10 pcs minimum'])assert.equal(parseQuantity(value),null,value)
+ assert.equal(parseQuantity('10K 10pcs'),10);assert.equal(parseQuantity('100x20mm 10pcs'),10);assert.equal(parseQuantity('10 peças'),10)
+})
