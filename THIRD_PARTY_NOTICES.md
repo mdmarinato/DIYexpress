@@ -1,0 +1,21 @@
+# Third-party notices and credits
+
+DIYexpress is maintained by [mdmarinato](https://github.com/mdmarinato). The [MIT license](LICENSE) applies to original DIYexpress code and documentation to the extent owned by its contributors. Independently licensed components, referenced source material, and third-party services are not relicensed by this notice.
+
+| Component | Role | License / attribution |
+| --- | --- | --- |
+| [Playwright Core](https://github.com/microsoft/playwright) | Local managed browser connection | Apache-2.0; package LICENSE, NOTICE and ThirdPartyNotices.txt are shipped unchanged. |
+| [yazl](https://github.com/thejoshwolfe/yazl), [buffer-crc32](https://github.com/brianloveswords/buffer-crc32) | Local ZIP export | MIT; package licenses shipped unchanged. |
+| [Electronic Parts Finder MCP](https://github.com/controlguy-ys/electronic-parts-finder-mcp) | Attributed normalization/ranking helper fragments | [MIT notice](docs/licenses/parts-finder-mcp.txt). |
+| [AliSearcher](https://github.com/Yegorich555/AliSearcher) | Attributed quantity/ranking helper fragments | [MIT notice](docs/licenses/AliSearcher.txt). |
+| Circuit2DSP | Existing BOM interchange and circuit reference | [Original MIT notice](docs/licenses/Circuit2DSP.txt); integration remains independent. |
+| [Adafruit CircuitPython](https://github.com/adafruit) | Optional MCP4725 and MAX9744 reference drivers by Tony DiCola / Adafruit Industries | Original [MCP4725 MIT](docs/references/MCP4725/LICENSE) and [MAX9744 MIT](docs/references/MAX9744/LICENSE) notices and source identifiers. |
+
+The separate optional installers resolve pinned npm dependencies and model files from their upstream distributions; these packages and weights are not bundled in the base ZIP. Their own licensing and attribution terms apply.
+
+- [Tesseract.js and core, language data, ZXing, PNGJS and jpeg-js](docs/visual-evidence.md#version-and-license-references) — OCR and barcode decoding.
+- [Transformers.js, Sharp, ONNX Runtime and CLIP model](docs/visual-triage.md) — optional local CPU image triage, with exact model revision and license.
+- [Official MCP TypeScript SDK and Zod](docs/mcp-sdk.md) — optional stdio adapter. Retain original package notices.
+- [Supplier research](docs/supplier-research.md) and [deep study](docs/deep-study.md) — distinguish actual attributed code, independent implementations and evaluated projects not integrated. No undocumented marketplace endpoints, paid provider or unlicensed scraper code were adopted.
+
+Product photos, listing descriptions, marketplace names and marks remain their respective owners' material. They are observed marketplace evidence, not redistributed as project-owned assets; no affiliation or endorsement is implied.

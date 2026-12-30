@@ -12,7 +12,7 @@ and actual variant observations remain the primary sourcing evidence.
 
 ## Explicit setup
 
-Requires Node.js 20.3+ and a supported native CPU runtime platform (Node.js 22 or 24 LTS recommended). From the
+Requires Node.js 22+ and a supported native CPU runtime platform (Node.js 22 or 24 LTS recommended). From the
 extracted project root, install optional tooling separately:
 
 ```sh
@@ -26,9 +26,9 @@ node src/visual-triage.cjs --status
 
 Nothing invokes those steps automatically. The runtime package versions are
 locked in the separate `vision-tools/package-lock.json`: Transformers.js
-3.8.1 (Apache-2.0), Sharp 0.34.5 (Apache-2.0) and ONNX Runtime Node 1.21.0
+4.4.0 (Apache-2.0), Sharp 0.35.6 (Apache-2.0) and ONNX Runtime Node 1.31.1
 (MIT, transitive). Optional native dependencies differ by platform. The
-runtime occupied about 379 MiB unpacked on the tested Linux x64 machine; the
+runtime occupied about 487 MiB unpacked on the tested Linux x64 machine; the
 pinned model assets add 157,313,059 bytes (approximately 157 MB / 150 MiB).
 The core ZIP must not include weights or optional node_modules.
 
@@ -80,7 +80,7 @@ produce inaccurate categories.
   MIT-licensed ONNX conversion of [OpenAI CLIP ViT-B/32](https://huggingface.co/openai/clip-vit-base-patch32).
   The quantized combined model SHA-256 is
   `0898a3facfdb27f0a041e57649b4989cfd094e4a0040d6ae75ed69917dfc7328`.
-- Runtime: [Transformers.js 3.8.1 local model configuration](https://huggingface.co/docs/transformers.js/v3.8.1/en/custom_usage),
+- Runtime: [Transformers.js 4.4.0 local model configuration](https://huggingface.co/docs/transformers.js/en/custom_usage),
   Apache-2.0; [ONNX Runtime](https://github.com/microsoft/onnxruntime), MIT;
   [Sharp](https://github.com/lovell/sharp), Apache-2.0.
 - CLIP is trained for broad image-text similarity, not an audited electronics

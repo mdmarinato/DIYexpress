@@ -2,7 +2,7 @@
 setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
-title DIYexpress 3.6.0
+title DIYexpress 3.7.0
 if /I "%~1"=="--verify" goto verify
 if /I "%~1"=="--verificar" goto verify
 where node >nul 2>&1

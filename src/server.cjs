@@ -3,7 +3,7 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const {createCrawler,categories,terminalMessage}=require('./crawler.cjs')
 const {normalizeCountry,normalizePostal}=require('./offer-data.cjs')
 const {createVisualService,MAX_BYTES}=require('./visual-service.cjs')
-function terminalLogger(){let prior='';return s=>{const raw=s.current?.query||s.current?.id||'',term=String(raw).replace(/\b\d{5}-?\d{3}\b/g,'[postal redacted]').replace(/[\p{Cc}\p{Cf}]/gu,' ').slice(0,100);const progress=s.completed??((s.done||0)+(s.failed||0)),total=s.total??0;const line='['+s.state+' / '+s.phase+'] '+progress+'/'+total+(s.totalFinal===false?' known tasks (discovering listings)':' tasks')+' | '+(s.failed||0)+' failed'+(term?' | '+term:'')+(s.browserDiagnostic?.transport?' | Browser: '+s.browserDiagnostic.transport+' / '+s.browserDiagnostic.stage:'')+(s.attention?' | ACTION: '+terminalMessage(s.attention.kind):s.error?' | '+terminalMessage(s.errorCode):'');if(line!==prior){prior=line;console.log(line)}}}
+function terminalLogger(){let prior='';return s=>{const raw=s.current?.query||s.current?.id||'',term=String(raw).replace(/\b\d{5}-?\d{3}\b/g,'[postal redacted]').replace(/[\p{Cc}\p{Cf}]/gu,' ').slice(0,100);const progress=s.completed??((s.done||0)+(s.failed||0)),total=s.total??0;const line='['+s.state+' / '+s.phase+'] '+progress+'/'+total+(s.totalFinal===false?' known tasks (discovering listings)':' tasks')+' | '+(s.done||0)+' succeeded | '+(s.failed||0)+' failed'+(term?' | '+term:'')+(s.browserDiagnostic?.transport?' | Browser: '+s.browserDiagnostic.transport+' / '+s.browserDiagnostic.stage:'')+(s.attention?' | ACTION: '+terminalMessage(s.attention.kind):s.error?' | '+terminalMessage(s.errorCode):'');if(line!==prior){prior=line;console.log(line)}}}
 function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visualService}={}){
  crawler ||= createCrawler({onStatus:launch?terminalLogger():undefined})
  visualService ||= createVisualService({lookupListing:id=>crawler.catalog().find(x=>String(x.id)===id)})
@@ -60,7 +60,7 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
      if(!opt.term&&!opt.groups?.length&&!opt.terms?.length)return send(res,400,{error:'Informe uma busca ou categorias válidas.'})
      run(opt);break}
     case 'pause':crawler.pause();break
-    case 'resume':if(!crawler.resume())run({resume:true,...sessionOpt});break
+    case 'resume':if(crawler.status().state==='blocked'&&data.confirmAccessRestored!==true)return send(res,409,{error:'Aguarde a loja liberar o acesso antes de retomar.'});if(!crawler.resume())run({resume:true,...sessionOpt});break
     case 'retry':run({retry:true,...sessionOpt});break
     case 'refresh':if(!Array.isArray(data.ids)||!data.ids.length||data.ids.length>50||data.ids.some(x=>typeof x!=='string'||!/^\d{7,20}$/.test(x)))return send(res,400,{error:'Anúncios inválidos para atualização.'});run({ids:data.ids,refresh:true,...sessionOpt});break
     case 'cancel':crawler.cancel();break

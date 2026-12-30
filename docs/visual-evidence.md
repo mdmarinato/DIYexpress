@@ -33,7 +33,7 @@ Installation downloads the pinned npm packages; runtime OCR and barcode decoding
 
 ## Version and license references
 
-- [Tesseract.js](https://github.com/naptha/tesseract.js/blob/master/LICENSE.md) 6.0.1 and [Tesseract.js core](https://github.com/naptha/tesseract.js-core) 6.1.2: Apache-2.0.
+- [Tesseract.js](https://github.com/naptha/tesseract.js/blob/master/LICENSE.md) 7.0.0 and [Tesseract.js core](https://github.com/naptha/tesseract.js-core) 7.0.0: Apache-2.0.
 - English and Portuguese `@tesseract.js-data/*` 1.0.0 packages declare MIT in their npm metadata. The `4.0.0_best_int` language data are derived from [Tesseract best traineddata](https://github.com/tesseract-ocr/tessdata_best/blob/main/LICENSE) (Apache-2.0), as documented by the [packaging project](https://github.com/naptha/tessdata/blob/gh-pages/README.md). Retain original notices; no traineddata files are redistributed in the base package.
 - [ZXing JS](https://github.com/zxing-js/library/blob/master/LICENSE) 0.21.3: shipped package LICENSE is Apache-2.0 plus third-party notices; npm metadata says MIT. Retain the actual shipped license and notices, rather than assuming metadata supersedes them.
 - [PNGJS](https://github.com/pngjs/pngjs) 7.0.0: MIT. [jpeg-js](https://github.com/jpeg-js/jpeg-js) 0.4.4: BSD-3-Clause.

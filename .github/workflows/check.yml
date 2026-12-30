@@ -28,6 +28,7 @@ jobs:
       - working-directory: src
         run: npm ci --ignore-scripts
       - name: Install optional OCR and SDK test tools
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           npm ci --prefix visual-tools --ignore-scripts
@@ -35,11 +36,32 @@ jobs:
           npm ci --prefix mcp-sdk --ignore-scripts
           npm --prefix mcp-sdk test
       - name: Install pinned optional CPU vision model for test
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           npm ci --prefix vision-tools --ignore-scripts
           node vision-tools/setup-model.cjs --download-model
           node vision-tools/setup-model.cjs --verify
+      - name: Install all optional tools using the Windows menu
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          @("4", "D", "Q") | & '.\Install optional tools.cmd'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Get-Content 'DIYexpress-optional-diagnostics.json' -Raw | ConvertFrom-Json
+          if ($report.engines.Count -ne 3 -or @($report.engines | Where-Object { $_.status -ne 'ready' }).Count -ne 0) {
+            throw "An optional engine did not install and verify"
+          }
+          npm ci --prefix mcp-sdk --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm --prefix mcp-sdk test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Audit optional production dependencies
+        shell: bash
+        run: |
+          npm audit --prefix visual-tools --omit=dev --audit-level=high
+          npm audit --prefix vision-tools --omit=dev --audit-level=high
+          npm audit --prefix mcp-sdk --omit=dev --audit-level=high
       - name: Chrome path and product tests
         shell: bash
         working-directory: src
@@ -64,7 +86,7 @@ jobs:
         shell: bash
         run: |
           python scripts/package.py dist
-          python -m zipfile -e dist/DIYexpress-3.6.0.zip "Bancada com espaços e acentuação"
+          python -m zipfile -e dist/DIYexpress-3.7.0.zip "Bancada com espaços e acentuação"
           cd "Bancada com espaços e acentuação/src"
           node crawler.cjs --offline
       - name: Verify Windows launcher in extracted package
@@ -74,3 +96,18 @@ jobs:
           Set-Location "Bancada com espaços e acentuação"
           & '.\start DIYexpress.cmd' --verify
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify optional installer menu on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-Location "Bancada com espaços e acentuação"
+          $menu = @("invalid", "D", "Q") | & '.\Install optional tools.cmd'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $out = $menu -join "`n"
+          if ($out -notmatch 'Invalid choice' -or ([regex]::Matches($out, 'Choose 1, 2, 3, 4, D or Q: ')).Count -ne 3) {
+            throw "Installer menu did not return after an invalid choice"
+          }
+          $report = Get-Content 'DIYexpress-optional-diagnostics.json' -Raw | ConvertFrom-Json
+          if ($report.engines.Count -ne 3 -or @($report.engines | Where-Object { $_.status -ne 'missing' }).Count -ne 0) {
+            throw "Clean ZIP diagnostic should show all optional tools missing"
+          }

@@ -269,3 +269,12 @@ test('verified destination evidence stays session-scoped; explicit conflicting c
  assert.equal(mergeMarketEvidence({countryObserved:null,countryVerified:false},{countryObserved:'CA',countryVerified:true},'BR').countryVerified,false)
  assert.equal(mergeMarketEvidence({countryObserved:null,countryVerified:false},{},'BR').countryVerified,false)
 })
+test('a manually resumed checkpoint after restored store access keeps successful reads and retries only unfinished products',async()=>{
+ const ids=['87654321','87654322','87654323'],visited=[];let permitted=false
+ const [c,dir]=make({reader:async t=>{visited.push(t.id);if(t.id===ids[1]&&!permitted)throw Object.assign(Error('BLOQUEADO'),{code:'unusual_traffic'});return result(t)}})
+ try{
+  const stopped=await c.start({ids,refresh:true});assert.equal(stopped.state,'blocked');assert.deepEqual(visited,ids.slice(0,2))
+  permitted=true;visited.length=0
+  const resumed=await c.start({resume:true});assert.equal(resumed.state,'complete');assert.deepEqual(visited,ids.slice(1));assert(ids.every(id=>c.db.details[id]))
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+})

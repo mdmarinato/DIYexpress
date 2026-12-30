@@ -132,3 +132,43 @@ test('JS-only next navigation main-frame HTTP403 stops even without a standard e
  assert.deepEqual(pages,[1,2]);assert.deepEqual(products,[]);assert.equal(s.state,'blocked');assert.equal(c.db.search['47nF film capacitor axial'].length,1)
  }finally{await browser.close();fs.rmSync(path.dirname(file),{recursive:true,force:true})}
 })
+
+test('visible unusual-traffic modal on a product stops all further navigation and preserves completed work',{skip:!chrome},async()=>{
+ const {createCrawler}=require('./crawler.cjs'),fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+ const {chromium}=require('playwright-core'),browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox']})
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'diy-traffic-block-')),file=path.join(dir,'state.json'),page=await browser.newPage(),visited=[]
+ const ids=['87654321','87654322','87654323']
+ try{
+  await page.route('**/*',r=>{
+   if(!r.request().isNavigationRequest())return r.abort()
+   const id=new URL(r.request().url()).pathname.match(/\/item\/(\d+)\.html/)?.[1];visited.push(id)
+   const modal=id===ids[1]?'<div role="dialog"><p>We have detected unusual traffic from your network, please try again later.</p><button>Close</button></div>':''
+   return r.fulfill({contentType:'text/html',body:'<h1>Resistor 10k</h1><div class="product-price-value">R$ 2,00</div>'+modal})
+  })
+  const c=createCrawler({file,render:false,delay:0,reader:(t,ctx)=>read(page,t,{...ctx,country:null,postalCode:null})})
+  const s=await c.start({ids})
+  assert.deepEqual(visited,ids.slice(0,2));assert.equal(s.state,'blocked');assert.equal(s.errorCode,'unusual_traffic');assert.equal(s.done,1);assert.equal(s.failed,1);assert.equal(s.metrics.blocked,1);assert.equal(s.metrics.retries,0)
+  const persisted=JSON.parse(fs.readFileSync(file,'utf8'))
+  assert(persisted.details[ids[0]]);assert(!persisted.details[ids[1]]);assert(!persisted.details[ids[2]])
+  assert.equal(persisted.failures['product:'+ids[1]].code,'unusual_traffic')
+ }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
+})
+test('hidden unusual-traffic message does not block a legitimate visible product',{skip:!chrome},async()=>{
+ await fixture('<h1>Resistor 10k</h1><div class="product-price-value">R$ 2,00</div><p hidden>We have detected unusual traffic from your network, please try again later.</p>',async p=>{
+  assert.equal((await read(p,{id:'87654321'})).priceCents,200)
+ })
+})
+test('HTTP 429 is a specific terminal rate-limit, not a retryable read failure',{skip:!chrome},async()=>{
+ await fixture('<h1>Resistor</h1>',async p=>{
+  await p.unroute('**/*')
+  await p.route('**/*',r=>r.fulfill({status:429,body:'Please try later'}))
+  await assert.rejects(read(p,{id:'87654321'}),e=>e.message==='BLOQUEADO'&&e.code==='rate_limited')
+ })
+})
+test('a visible store-owned iframe traffic notice also stops before product or postal reads',{skip:!chrome},async()=>{
+ await fixture('<h1>Resistor 10k</h1><div class="product-price-value">R$ 2,00</div>',async p=>{
+  await p.unroute('**/*')
+  await p.route('**/*',r=>r.fulfill({contentType:'text/html',body:new URL(r.request().url()).pathname==='/security/notice'?'<p>We have detected unusual traffic from your network, please try again later.</p>':'<h1>Resistor 10k</h1><div class="product-price-value">R$ 2,00</div><iframe src="https://pt.aliexpress.com/security/notice"></iframe>'}))
+  await assert.rejects(read(p,{id:'87654321'},{country:'BR',postalCode:'87654321'}),e=>e.code==='unusual_traffic')
+ })
+})

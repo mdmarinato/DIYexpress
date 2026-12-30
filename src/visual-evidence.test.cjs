@@ -43,7 +43,7 @@ test('real optional local OCR recognizes synthetic component markings',{skip:!V.
  const result=await V.analyse({bytes,engines:{ocr:true,barcode:false},imageSource:'observed-selected-variant',listingId:id,selectedVariant:'forged'})
  assert.equal(result.status,'observed');assert.equal(result.imageSource,'local-upload');assert.equal(result.listingId,null);assert.equal(result.selectedVariant,null)
  assert(result.extractedMarkings.some(x=>/100\s*n\s*f/i.test(x.text)&&/50\s*v/i.test(x.text)),JSON.stringify(result.extractedMarkings))
- assert.equal(result.engineVersions.ocr,'6.0.1');assert(result.uncertainty.length)
+ assert.equal(result.engineVersions.ocr,'7.0.0');assert(result.uncertainty.length)
 })
 test('real optional barcode decoder reads a synthetic QR value without opening it',{skip:!V.status().barcode.ready,timeout:60000},async()=>{
  const base=path.resolve(__dirname,'../visual-tools/node_modules'),{QRCodeWriter,BarcodeFormat}=require(path.join(base,'@zxing/library')),{PNG}=require(path.join(base,'pngjs'))

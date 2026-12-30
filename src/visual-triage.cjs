@@ -45,17 +45,18 @@ function verifyModelFiles(root=MODEL_DIR){
 const optionalRequire=createRequire(path.join(ROOT,'package.json'))
 let cachedPipeline=null,busy=false,integrityVerified=false
 function visualStatus(){
+ if(Number(process.versions.node.split('.')[0])<22)return result('unavailable',{reason:'node-22-required'})
  try{
-  if(optionalRequire('@huggingface/transformers/package.json').version!=='3.8.1')throw Error('version')
+  if(optionalRequire('@huggingface/transformers/package.json').version!=='4.4.0')throw Error('version')
  }catch{
   // Package exports may hide package.json. Resolve the supported public entry, then metadata inside node_modules.
   try{
    optionalRequire.resolve('@huggingface/transformers')
-   if(require(path.join(ROOT,'node_modules/@huggingface/transformers/package.json')).version!=='3.8.1')throw Error('version')
+   if(require(path.join(ROOT,'node_modules/@huggingface/transformers/package.json')).version!=='4.4.0')throw Error('version')
   }catch{return result('unavailable',{reason:'optional-runtime-not-installed-or-version-mismatch'})}
  }
  try{
-  optionalRequire.resolve('sharp');if(require(path.join(ROOT,'node_modules/sharp/package.json')).version!=='0.34.5')throw Error('sharp version')
+  optionalRequire.resolve('sharp');if(require(path.join(ROOT,'node_modules/sharp/package.json')).version!=='0.35.6')throw Error('sharp version')
  }catch{return result('unavailable',{reason:'optional-image-decoder-not-installed-or-version-mismatch'})}
  const bad=manifest.files.filter(f=>!fileMatches(MODEL_DIR,f)).map(f=>f.path)
  return bad.length?result('unavailable',{reason:'model-missing-or-size-mismatch',missingFiles:bad}):result('ready',{integrity:integrityVerified?'sha256-verified':'sha256-verified-at-first-inference'})

@@ -3,7 +3,7 @@
   "baseModel": "openai/clip-vit-base-patch32",
   "revision": "4c1807b705b1d015fb032789cc4d221b23025a6f",
   "license": "MIT",
-  "runtime": "@huggingface/transformers@3.8.1",
+  "runtime": "@huggingface/transformers@4.4.0",
   "task": "zero-shot-image-classification",
   "dtype": "q8",
   "device": "cpu",

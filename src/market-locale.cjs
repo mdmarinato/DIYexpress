@@ -12,10 +12,31 @@ function countryCodeIn(text){const n=normal(text),hits=countryCodes.flatMap(code
 async function observeMarket(page,country='BR'){
  try{const texts=await summaryTexts(page),header=await englishHeader(page),text=[...texts,header?await header.evaluate(e=>[e.innerText,e.getAttribute('aria-label'),...Array.from(e.querySelectorAll('img[alt]')).filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden').map(x=>x.alt)].filter(Boolean).join(' ')):''].join(' '),countryObserved=countryCodeIn(text);return {countryObserved,countryVerified:countryObserved===normalizeCountry(country),currencyObserved:/\bBRL\b|R\$/i.test(text)}}catch{return {countryObserved:null,countryVerified:false,currencyObserved:false}}
 }
+// A rate-limit modal can be served with HTTP 200 above an otherwise readable
+// product. Stop without closing the dialog, scanning its QR or retrying.
+const trafficNotice=/(?:we have detected unusual traffic from your network|unusual traffic from your network|detectamos tr[aá]fego incomum (?:proveniente )?(?:da sua|da|de sua) rede|hemos detectado tr[aá]fico inusual (?:de|desde) tu red|检测到.{0,20}(?:网络异常|异常流量))/i
+async function trafficBlocked(page){
+ const shown=async scope=>{
+  try{const loc=scope.getByText(trafficNotice),first=loc.first();if(await first.isVisible())return true
+   if(typeof loc.count==='function'&&typeof loc.nth==='function'){const n=Math.min(await loc.count(),12);for(let i=1;i<n;i++)if(await loc.nth(i).isVisible())return true}
+  }catch{}
+  return false
+ }
+ if(await shown(page))return true
+ // Only inspect visible frames belonging to the store; do not follow links or QR codes.
+ for(const frame of (typeof page.frames==='function'?page.frames():[]).slice(0,20)){
+  try{if(frame===page.mainFrame())continue;const url=new URL(frame.url());if(url.protocol!=='https:'||!/(^|\.)aliexpress\.com$/i.test(url.hostname))continue
+   if(await (await frame.frameElement()).isVisible()&&await shown(frame))return true
+  }catch{}
+ }
+ return false
+}
+function trafficError(code='unusual_traffic'){return Object.assign(Error('BLOQUEADO'),{code})}
 async function guard(page){
  const url=new URL(page.url())
  if(/^\/s\/error\/404(?:\/|$)/i.test(url.pathname))throw Object.assign(Error('Página não encontrada'),{code:'not_found'})
  if(url.protocol!=='https:'||!/(^|\.)aliexpress\.com$/i.test(url.hostname))throw Error('Destino externo')
+ if(await trafficBlocked(page))throw trafficError()
  if(/captcha|punish/i.test(url.hostname+url.pathname)||await page.locator('iframe[src*="captcha" i]:visible,#nocaptcha:visible,[class*="captcha"]:visible').count())throw Object.assign(Error('VERIFICAR'),{code:'captcha'})
  if(/login\.|signin|\/login/i.test(url.hostname+url.pathname))throw Object.assign(Error('VERIFICAR'),{code:'login'})
  if(await page.getByText(/^(Access Denied|Forbidden|Request blocked|Site Unavailable|Too Many Requests|Acesso negado|Acesso bloqueado)$/i,{exact:true}).first().isVisible())throw Error('BLOQUEADO')
@@ -225,4 +246,4 @@ async function applyDestination(page,{country='BR',postalCode=null}={}){
 }
 // Compatibility for existing Brazilian callers; new caller verifies country first.
 const applyCep=(page,value)=>applyPostal(page,'BR',normalizeCep(value))
-module.exports={verifyDestination,observePostal,applyCep,applyPostal,applyCountry,applyDestination,observeMarket}
+module.exports={trafficBlocked,trafficError,verifyDestination,observePostal,applyCep,applyPostal,applyCountry,applyDestination,observeMarket}

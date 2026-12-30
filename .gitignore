@@ -19,3 +19,6 @@ Resultado-*
 Revisao-*.json
 plano*.json
 plan*.json
+
+# Local optional tools debug export
+DIYexpress-optional-diagnostics.json

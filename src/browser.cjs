@@ -112,7 +112,7 @@ async function openManaged({executable,headless=false,onDiagnostic}={},deps={}){
  notify('pipe','starting')
  try{profile=makeProfile()}catch(e){throw error('pipe',e.code)}
  try{
-  context=await chromium.launchPersistentContext(profile,{executablePath:exe,headless,timeout:25000,args:['--lang=pt-BR','--no-first-run','--no-default-browser-check']})
+  context=await chromium.launchPersistentContext(profile,{executablePath:exe,headless,chromiumSandbox:!(process.platform==='linux'&&headless),timeout:25000,args:['--lang=pt-BR','--no-first-run','--no-default-browser-check']})
   if(!context||typeof context.pages!=='function'||typeof context.close!=='function'||typeof context.on!=='function')throw chromeError('chrome_context')
  }catch(e){
   const code=isChromeCode(e?.code)?e.code:classifyPipeError(e)

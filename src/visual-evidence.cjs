@@ -12,7 +12,7 @@ const CAUTION=[
  'OCR confidence is engine recognition confidence, not electrical compatibility or authenticity.',
  'A photo or barcode does not verify nominal value, seller, SKU, stock, condition, or landed price.'
 ]
-const VERSIONS={'tesseract.js':'6.0.1','tesseract.js-core':'6.1.2','@tesseract.js-data/eng':'1.0.0','@tesseract.js-data/por':'1.0.0','@zxing/library':'0.21.3','pngjs':'7.0.0','jpeg-js':'0.4.4'}
+const VERSIONS={'tesseract.js':'7.0.0','tesseract.js-core':'7.0.0','@tesseract.js-data/eng':'1.0.0','@tesseract.js-data/por':'1.0.0','@zxing/library':'0.21.3','pngjs':'7.0.0','jpeg-js':'0.4.4'}
 const pkg=name=>require(path.join(MODULES,name))
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex')
 const clean=(s,max=160)=>typeof s==='string'?s.replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/g,' ').trim().slice(0,max):''

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.7.0
+
+- Stop immediately on AliExpress unusual-traffic dialogs (including visible store-owned frames and HTTP 429); preserve partial listings, completed product checks and a resumable checkpoint. Never retry a block automatically, rotate proxies or scan a verification QR.
+- Distinguish successful and failed tasks in live progress; classified stop reasons in CMD, dashboard, MCP and fresh local diagnostics. Resume a blocked checkpoint only after the operator confirms access has returned.
+- Enable Chromium sandboxing for visible marketplace sessions and on Windows; retain isolated managed startup and classified fallback.
+- Persistent optional tools menu verifies installed versions, model/asset integrity and runtime imports; labels OK, missing, incomplete or update, skips verified installations, supports retry and D to export local debug JSON.
+- Update optional OCR to Tesseract.js/core 7.0.0 and visual triage to Transformers.js 4.4.0, Sharp 0.35.6 and ONNX Runtime 1.31.1. Keep the exact pinned model revision. All three optional production dependency audits returned no known advisories at release preparation; local vision requires Node 22+.
+- Exercise installation from a clean ZIP, Windows menu/launcher and dependency audits in CI; document in-place upgrades without losing state or unnecessarily downloading the pinned model. Add MIT licensing and consolidated third-party notices without relicensing upstream dependencies. Keep previous releases intact.
+
 ## 3.6.0
 
 - Recover managed browser startup using a fresh persistent Playwright connection, then an isolated CDP fallback for eligible startup failures. Never bypass a policy denial; expose safe diagnostic stages/codes.

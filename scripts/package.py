@@ -7,9 +7,9 @@ dest=Path(sys.argv[1] if len(sys.argv)>1 else root/'dist').resolve()
 dest.mkdir(parents=True,exist_ok=True)
 version=json.loads((root/'src/package.json').read_text())['version']
 name=f'DIYexpress-{version}.zip'
-files=[root/'start DIYexpress.cmd',root/'Install optional tools.cmd',root/'README.md',root/'Dashboard.html',root/'CHANGELOG.md',root/'AGENTS.md']
+files=[root/'start DIYexpress.cmd',root/'Install optional tools.cmd',root/'README.md',root/'Dashboard.html',root/'CHANGELOG.md',root/'AGENTS.md',root/'LICENSE',root/'THIRD_PARTY_NOTICES.md']
 files += [p for p in (root/'docs').rglob('*') if p.is_file() and p.suffix!='.cjs']
-files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('browser.cjs','crawler.cjs','cart.cjs','search-cli.cjs','report.cjs','server.cjs','agent.cjs','mcp.cjs','visual-service.cjs','visual-evidence.cjs','visual-triage.cjs','dashboard-template.html','optimizer.js','bom.js','sourcing.js','providers.js','circuit.js','kit.js','offer-data.cjs','market-locale.cjs','sku-target.cjs','search-url.js','search-queries.txt','links.json','listing-history.txt','package.json','package-lock.json')]
+files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('browser.cjs','crawler.cjs','cart.cjs','search-cli.cjs','report.cjs','server.cjs','agent.cjs','mcp.cjs','visual-service.cjs','visual-evidence.cjs','visual-triage.cjs','install-optional.cjs','optional-diagnostics.cjs','dashboard-template.html','optimizer.js','bom.js','sourcing.js','providers.js','circuit.js','kit.js','offer-data.cjs','market-locale.cjs','sku-target.cjs','search-url.js','search-queries.txt','links.json','listing-history.txt','package.json','package-lock.json')]
 for folder,names in {
  'visual-tools':('package.json','package-lock.json','assets-manifest.json','prepare-assets.cjs','install.cmd'),
  'vision-tools':('package.json','package-lock.json','model-manifest.json','setup-model.cjs'),
@@ -37,6 +37,11 @@ with ZipFile(out) as z:
  assert z.testzip() is None
  assert 'start DIYexpress.cmd' in z.namelist()
  assert 'Install optional tools.cmd' in z.namelist()
+ assert 'LICENSE' in z.namelist()
+ assert 'THIRD_PARTY_NOTICES.md' in z.namelist()
+ assert 'src/install-optional.cjs' in z.namelist()
+ assert 'src/optional-diagnostics.cjs' in z.namelist()
+ assert 'DIYexpress-optional-diagnostics.json' not in z.namelist()
  assert not any(p.startswith(('visual-tools/node_modules/','visual-tools/assets/','vision-tools/node_modules/','vision-tools/models/','mcp-sdk/node_modules/')) for p in z.namelist())
  assert not any(any(n in p for n in ('progress.json','app-state.json','progresso.json','estado-local.json')) or 'PROMPT-DOT' in p for p in z.namelist())
 digest=hashlib.sha256(out.read_bytes()).hexdigest()

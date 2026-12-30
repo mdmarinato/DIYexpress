@@ -7,7 +7,7 @@ const categories=fs.readFileSync(path.join(__dirname,'search-queries.txt'),'utf8
 })
 const idRE=/^\d{7,20}$/
 const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis}=require('./offer-data.cjs')
-const {applyDestination,observeMarket,verifyDestination}=require('./market-locale.cjs')
+const {applyDestination,observeMarket,verifyDestination,trafficBlocked,trafficError}=require('./market-locale.cjs')
 const {parseTarget,relevantTitle,discoveryScore,chooseSku,inspectSku}=require('./sku-target.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 function atomic(file,data){
@@ -55,12 +55,13 @@ function catalogFrom(db){
  })
 }
 function safeDestination(value){
- const u=new URL(value)
- return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&/(^|\.)aliexpress\.com$/i.test(u.hostname)
+ try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&/(^|\.)aliexpress\.com$/i.test(u.hostname)}catch{return false}
 }
 function terminalMessage(code){return require('./browser.cjs').chromeMessages[code]||({
  not_found:'Page not found (404); skipping task.',
  blocked:'The store blocked access. Search stopped without retrying.',
+ unusual_traffic:'AliExpress detected unusual traffic. Search stopped; partial results saved. Try later only when the store permits access.',
+ rate_limited:'AliExpress rate-limited this session. Search stopped; partial results saved. Try later only when access is permitted.',
  external:'The store redirected outside AliExpress. Search stopped.',
  timeout:'Page read timed out.',unreadable:'No readable product data.',network:'Network or page read failed.',
  chrome:'Check that Google Chrome is available.',
@@ -70,16 +71,18 @@ function terminalMessage(code){return require('./browser.cjs').chromeMessages[co
  verification:'Complete the verification in Chrome and resume.'
  })[code]||'Marketplace task needs attention. Check the dashboard for details.'}
 function verificationError(kind='verification'){return Object.assign(Error('VERIFICAR'),{code:kind})}
-function failureCode(e){if(require('./browser.cjs').isChromeCode(e?.code))return e.code;if(e?.code==='not_found')return 'not_found';if(e?.message==='BLOQUEADO')return 'blocked';if(e?.message==='Destino externo')return 'external';if(e?.message==='VERIFICAR')return ['captcha','login','destination'].includes(e.code)?e.code:'verification';if(e?.name==='TimeoutError'||/timeout|timed out|tempo esgotado/i.test(e?.message||''))return 'timeout';if(e?.message==='Sem dados legíveis')return 'unreadable';if(/chrome/i.test(e?.message||''))return 'chrome';return 'network'}
-const errorMessages={...require('./browser.cjs').chromeMessages,not_found:'Página não encontrada (404); tarefa ignorada.',blocked:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.',external:'Redirecionamento para domínio externo. Pesquisa encerrada.',timeout:'Tempo limite excedido ao ler a página.',unreadable:'Sem dados legíveis',network:'Falha de rede ou leitura.',chrome:'Confira se o Chrome está disponível.',destination:'No Chrome, abra Enviar para / Ship to, selecione o país e informe o código postal. Confirme; pressione Retomar para verificar, ou Cancele.',captcha:'Resolva o CAPTCHA na janela do Chrome e pressione Retomar.',login:'Faça login manualmente no Chrome, se desejar, e pressione Retomar; ou cancele.',verification:'Resolva a verificação na janela do Chrome e pressione Retomar.'}
+function failureCode(e){if(require('./browser.cjs').isChromeCode(e?.code))return e.code;if(e?.code==='not_found')return 'not_found';if(e?.message==='BLOQUEADO')return ['unusual_traffic','rate_limited'].includes(e.code)?e.code:'blocked';if(e?.message==='Destino externo')return 'external';if(e?.message==='VERIFICAR')return ['captcha','login','destination'].includes(e.code)?e.code:'verification';if(e?.name==='TimeoutError'||/timeout|timed out|tempo esgotado/i.test(e?.message||''))return 'timeout';if(e?.message==='Sem dados legíveis')return 'unreadable';if(/chrome/i.test(e?.message||''))return 'chrome';return 'network'}
+const errorMessages={...require('./browser.cjs').chromeMessages,not_found:'Página não encontrada (404); tarefa ignorada.',blocked:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.',unusual_traffic:'O AliExpress detectou tráfego incomum. Pesquisa interrompida; resultados parciais salvos. Aguarde a loja liberar o acesso.',rate_limited:'O AliExpress limitou as requisições. Pesquisa interrompida; resultados parciais salvos. Aguarde a liberação da loja.',external:'Redirecionamento para domínio externo. Pesquisa encerrada.',timeout:'Tempo limite excedido ao ler a página.',unreadable:'Sem dados legíveis',network:'Falha de rede ou leitura.',chrome:'Confira se o Chrome está disponível.',destination:'No Chrome, abra Enviar para / Ship to, selecione o país e informe o código postal. Confirme; pressione Retomar para verificar, ou Cancele.',captcha:'Resolva o CAPTCHA na janela do Chrome e pressione Retomar.',login:'Faça login manualmente no Chrome, se desejar, e pressione Retomar; ou cancele.',verification:'Resolva a verificação na janela do Chrome e pressione Retomar.'}
 async function blocked(p, response){
  const status=response?.status?.()
- if([401,403,429,451].includes(status))throw Error('BLOQUEADO')
+ if(status===429)throw trafficError('rate_limited')
+ if([401,403,451].includes(status))throw Error('BLOQUEADO')
  const u=new URL(p.url())
  if(!safeDestination(u.href))throw Error('Destino externo')
  // A store error page can carry a login modal, but it is not a usable search or destination screen.
  if(status===404||/(?:^|\/)(?:error\/404|404(?:\.html)?)(?:\/|$)/i.test(u.pathname))throw Object.assign(Error('Página não encontrada'),{code:'not_found'})
  const heading=/^(Access Denied|Forbidden|Request blocked|Site Unavailable|Unable to access this site|Too Many Requests|Acesso negado|Acesso bloqueado|Site indisponível)$/i
+ if(await trafficBlocked(p))throw trafficError()
  if(await p.getByText(heading,{exact:true}).first().isVisible())throw Error('BLOQUEADO')
  const captcha=/captcha|punish/i.test(u.hostname+u.pathname)||await p.locator('iframe[src*="captcha" i]:visible,#nocaptcha:visible,[class*="captcha"]:visible').count()||await p.getByText(/slide to verify|deslize para verificar|verify you are human/i).first().isVisible()
  const login=/login\.|signin|\/login/i.test(u.hostname+u.pathname)
@@ -181,7 +184,7 @@ async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNaviga
   visited.add(fingerprint)
   for(const x of cardRows)if(!seen.has(x.id)){seen.add(x.id);rows.push(tidyProduct({...x,...locationEvidence(),searchPage:pageNo},t.group))}
   if(navigationFailure?.status()===404&&rows.length)return rows
-  if(navigationFailure)await blocked(p,navigationFailure)
+  await blocked(p,navigationFailure)
   onSearchPage?.(rows.slice(),pageNo)
   if(pageNo===PAGE_LIMIT)return rows
   if(!await continueSearch())throw Error('CANCELLED')
@@ -201,6 +204,8 @@ async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNaviga
 async function read(p,t,{cep=null,country=null,postalCode=null,onLocale,onMarket,localeAttempted=false,resumeVerification=false,priorLocale={},onSearchPage,onSearchNavigate,continueSearch}={}){
  if(t.id&&!idRE.test(String(t.id)))throw Error('Anúncio inválido')
  const url=t.id?item(t.id):searchUrl(t.q)
+ // A warning that appeared after the previous read must not be overwritten by a new navigation.
+ if(safeDestination(p.url())&&await trafficBlocked(p))throw trafficError()
  let response;const here=resumeVerification?p.url():'';if(!resumeVerification||!safeDestination(here)||(!/captcha|punish|login\.|signin|\/login/i.test(here)&&new URL(here).pathname!==new URL(url).pathname))response=await p.goto(url,{waitUntil:'domcontentloaded',timeout:25000})
  await blocked(p,response)
  const destination=normalizeCountry(country),postal=normalizePostal(destination,postalCode??cep)
@@ -255,6 +260,7 @@ async function read(p,t,{cep=null,country=null,postalCode=null,onLocale,onMarket
      if(selected.length!==1||selected[0].label!==targetEvidence.selectedVariant){targetEvidence={...targetEvidence,status:'unresolved',selectedVariant:null,selectedVariantImage:null};info.selectedVariantImage=null}
      else if(targetEvidence.status==='matched'&&i<24){const now=explicitPrice(info.priceCandidates);if(!now||now!==selectionPrice){selectionPrice=now;selectionReads=1;continue}if(++selectionReads<2)continue}
     }
+    await blocked(p)
     return tidyDetails({...info,targetEvidence,...locationEvidence()})
    }
   }

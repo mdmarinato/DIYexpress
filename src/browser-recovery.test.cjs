@@ -89,3 +89,10 @@ test('Windows installed Google Chrome can establish the same private managed tra
  const s=await openManaged({executable:process.env.DIYEXPRESS_SYSTEM_CHROME,headless:true})
  try{assert(s.isConnected());const p=await managedPage(s.context);await p.goto('data:text/html,<h1>Windows Chrome recovery</h1>');assert.equal(await p.textContent('h1'),'Windows Chrome recovery')}finally{await s.close()}
 })
+
+test('visible marketplace Chrome keeps the Chromium sandbox enabled',async()=>{
+ let launch
+ const fake={launchPersistentContext:async(_profile,options)=>{launch=options;return {pages:()=>[],on:()=>{},close:async()=>{}}}}
+ const s=await openManaged({executable:process.execPath,headless:false},{chromium:fake})
+ try{assert.equal(launch.chromiumSandbox,true);assert(!launch.args.includes('--no-sandbox'))}finally{await s.close()}
+})
