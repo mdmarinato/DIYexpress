@@ -1,11 +1,29 @@
-/* Local import gateway for public offer metadata. No provider API, credentials or checkout. */
+/* Local import gateway for public AliExpress offer metadata. No provider API, credentials or checkout. */
 ;(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.PatchProviders=factory()})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict'
 const ids=/^\d{7,20}$/,clean=(v,n=250)=>typeof v==='string'?v.replace(/[\p{Cc}\p{Cf}]/gu,' ').trim().slice(0,n):''
+// An import is scoped to AliExpress; do not silently convert another marketplace's numeric IDs.
 function productId(x){
- const explicit=String(x.id??x.product_id??x.productId??'')
- if(ids.test(explicit))return explicit
- try{const u=new URL(x.url??x.product_url??x.productUrl??'');if(u.protocol==='https:'&&/(^|\.)aliexpress\.com$/.test(u.hostname))return u.pathname.match(/^\/item\/(\d{7,20})\.html$/)?.[1]}catch{}
+ const values=[]
+ for(const raw of [x.id,x.product_id,x.productId]){
+  if(raw==null||raw==='')continue
+  if(typeof raw!=='string'&&(typeof raw!=='number'||!Number.isSafeInteger(raw)))return null
+  const id=String(raw).trim()
+  if(!ids.test(id))return null
+  values.push(id)
+ }
+ for(const raw of [x.url,x.product_url,x.productUrl]){
+  if(raw==null||raw==='')continue
+  if(typeof raw!=='string')return null
+  try{
+   const u=new URL(raw)
+   if(u.protocol!=='https:'||u.username||u.password||u.port||!/(^|\.)aliexpress\.com$/.test(u.hostname))return null
+   const id=u.pathname.match(/^\/item\/(\d{7,20})\.html$/)?.[1]
+   if(!id)return null
+   values.push(id)
+  }catch{return null}
+ }
+ return values.length&&values.every(id=>id===values[0])?values[0]:null
 }
 function image(v){
  try{const u=new URL(v);if(u.protocol==='https:'&&!u.username&&!u.password&&/(^|\.)(alicdn\.com|aliexpress-media\.com)$/.test(u.hostname)){u.search='';u.hash='';return u.href}}catch{}return null
@@ -13,7 +31,7 @@ function image(v){
 function importOffers(json){
  const payload=typeof json==='string'?JSON.parse(json):json
  const rows=Array.isArray(payload)?payload:payload?.products??payload?.items??payload?.results??payload?.data?.products??payload?.data
- if(!Array.isArray(rows)||rows.length>500)throw Error('Use um array de até 500 anúncios públicos.')
+ if(!Array.isArray(rows)||rows.length>500)throw Error('Use um array de até 500 anúncios públicos do AliExpress.')
  let rejected=0
  const out=[]
  for(const x of rows){

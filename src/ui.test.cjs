@@ -179,3 +179,38 @@ test('Quick quote shows real phased progress and a persistent human action notic
   assert.deepEqual(errors,[])
  }finally{await browser.close();app.close();fs.rmSync(dir,{recursive:true,force:true})}
 })
+
+test('Equipment categories are localized, exhaustive and preserve the selected circuit', {skip:!chrome}, async()=>{
+ const browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox','--disable-dev-shm-usage']})
+ try{
+  const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});const errors=[];p.on('pageerror',e=>errors.push(e.message))
+  await p.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../Painel.html')).href)
+  const categories=async id=>p.locator('#'+id+' optgroup').evaluateAll(xs=>xs.map(g=>({label:g.label,values:[...g.querySelectorAll('option')].map(o=>o.value)})))
+  const known=await categories('quickEquipment')
+  assert.deepEqual(known.map(g=>g.label),['Synths & oscillators','Rhythm & sequencers','Effects & mixers','Filters & resonators'])
+  assert.equal(new Set(known.flatMap(g=>g.values)).size,12);assert.equal(known.flatMap(g=>g.values).length,12)
+  assert.deepEqual(known[1].values,['8 passos','Drum gate'])
+  assert.ok(known[3].values.includes('Loaded RC ladder'))
+  await p.locator('#quickEquipment').selectOption('Loaded RC ladder')
+  await p.locator('#language').selectOption('pt-BR')
+  assert.deepEqual((await categories('quickEquipment')).map(g=>g.label),['Sintetizadores e osciladores','Ritmo e sequenciadores','Efeitos e mixers','Filtros e ressonadores'])
+  assert.equal(await p.locator('#quickEquipment').inputValue(),'Loaded RC ladder')
+  await p.locator('#language').selectOption('es');assert.match((await categories('quickEquipment'))[3].label,/Filtros y resonadores/)
+  await p.locator('#quickQuote').click();assert.match(await p.locator('#quickResultTitle').innerText(),/Red RC cargada|RC/i)
+  assert.ok(await p.locator('#quickParts .quickPart').count()>0)
+  await p.locator('#quickEdit').click();await p.locator('#expertToggle').click()
+  await p.locator('#language').selectOption('en')
+  assert.equal((await categories('equipmentSelect')).length,4)
+  await p.locator('#equipmentSearch').fill('Filters & resonators')
+  assert.equal((await categories('equipmentSelect')).length,1)
+  assert.equal((await categories('equipmentSelect'))[0].values.length,4)
+  await p.locator('#equipmentSearch').fill('Missing equipment');assert.equal(await p.locator('#equipmentSearchNotice').isVisible(),true);assert.equal(await p.locator('#goFind').isEnabled(),false)
+  await p.locator('#equipmentSearch').fill('');await p.locator('#expertToggle').click();
+  await p.locator('#quickCustom summary').click();await p.locator('#quickCustomName').fill('My circuit example');await p.locator('#quickCustomBom').fill('type,value,qty\nR,10k,2');
+  p.on('dialog',d=>d.accept());await p.locator('#quickCustomSave').click();
+  assert.equal(await p.locator('#quickEquipment').inputValue(),'My circuit example');const custom=await categories('quickEquipment');assert.deepEqual(custom.at(-1),{label:'My circuits',values:['My circuit example']});
+  await p.locator('#language').selectOption('pt-BR');assert.equal((await categories('quickEquipment')).at(-1).label,'Meus circuitos');assert.equal(await p.locator('#quickEquipment').inputValue(),'My circuit example');
+  await p.reload();assert.equal(await p.locator('#quickEquipment').inputValue(),'My circuit example');assert.equal((await categories('quickEquipment')).at(-1).label,'Meus circuitos')
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[])
+ }finally{await browser.close()}
+})

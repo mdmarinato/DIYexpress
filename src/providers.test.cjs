@@ -24,3 +24,25 @@ test('importação não concede prova de entrega, identidade de vendedor ou veri
  assert.equal(r.offers[0].totalCents,null)
  assert.equal(r.offers[0].seller,'Loja A')
 })
+test('explicit listing URL must be an AliExpress item with the same ID, even when a numeric ID exists',()=>{
+ const item={id:'12345678',title:'Example listing'}
+ const r=importOffers([
+  {...item,url:'https://shopee.example/item/12345678.html'},
+  {...item,product_url:'https://pt.aliexpress.com/item/87654321.html'},
+  {...item,productUrl:'https://user:password@pt.aliexpress.com/item/12345678.html'},
+  {...item,url:'https://pt.aliexpress.com/item/12345678.html',productUrl:'https://foreign.example/item/12345678.html'},
+  {...item,id:'87654321',product_id:'12345678'},
+  {...item,url:'https://pt.aliexpress.com:8080/item/12345678.html'},
+  {...item,url:'https://pt.aliexpress.com/item/12345678.html?tracking=secret'},
+  {title:'URL-only',productUrl:'https://www.aliexpress.com/item/23456789.html'},
+  {title:'ID-only',product_id:'34567890',url:''},
+ ])
+ assert.equal(r.rejected,6)
+ assert.deepEqual(r.rows.map(x=>x.id),['12345678','23456789','34567890'])
+ assert.ok(!JSON.stringify(r).includes('tracking=secret'))
+})
+test('unsafe numeric IDs require exact strings rather than rounded JavaScript numbers',()=>{
+ const rows=importOffers([{id:1005001234567890123,title:'rounded'},{id:'1005001234567890123',title:'exact'}])
+ assert.equal(rows.rejected,1)
+ assert.equal(rows.rows[0].id,'1005001234567890123')
+})

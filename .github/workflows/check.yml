@@ -40,7 +40,7 @@ jobs:
         shell: bash
         run: |
           python scripts/package.py dist
-          python -m zipfile -e dist/DIYexpress-3.3.0.zip "Bancada com espaços e acentuação"
+          python -m zipfile -e dist/DIYexpress-3.3.1.zip "Bancada com espaços e acentuação"
           cd "Bancada com espaços e acentuação/src"
           node ali.cjs --offline
       - name: Verify Windows launcher in extracted package

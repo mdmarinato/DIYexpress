@@ -1,3 +1,19 @@
+# DIYexpress 3.3.1
+
+## Changes
+
+- Group equipment options in the existing quick and advanced dropdowns: **Synths & oscillators**, **Rhythm & sequencers**, **Effects & mixers**, **Filters & resonators**. Imported custom equipment appears in **My circuits**. All twelve built-in equipment models remain available; canonical IDs, BOMs, quote flow and A–E kits are unchanged.
+- Category labels are localized in English, Brazilian Portuguese and Spanish. Advanced search now matches categories as well as equipment names. Language changes, selection, custom imports and saved state preserve the correct equipment.
+- The optional AliExpress offer JSON import rejects conflicting URLs, mismatched IDs and unsafe numeric precision. The importer is explicitly AliExpress-only; it does not claim domestic or other marketplace comparisons.
+
+## Verification
+
+120 software tests passed locally in Node.js and Chromium, zero failures/skips, including category coverage, mobile layout, translations, category search, custom import and reload, real loopback quote progress, controlled CAPTCHA and CSV/PDF. The 15 analytical checks also passed. No live price or physical circuit validation was performed in this patch.
+
+[Installation and verification](install.md). Extract the full ZIP, run INICIAR.cmd and use the existing equipment selection menu. Check SHA256SUMS.txt from the same release.
+
+---
+
 # DIYexpress 3.3.0
 
 ## Changes

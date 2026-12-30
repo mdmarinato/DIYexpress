@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.1
+
+- Group the twelve equipment choices by synths/oscillators, rhythm/sequencers, effects/mixers, and filters/resonators in both equipment selectors, with a separate group for imported circuits.
+- Category labels are translated in English, Brazilian Portuguese and Spanish. Advanced search also recognizes category names; selections and BOMs are preserved.
+- AliExpress offer JSON validates explicit listing URLs and matching identifiers instead of accepting conflicting marketplace links or rounded numeric IDs.
+
 ## 3.3.0
 
 - Live two-phase progress, current task, failure counters and actionable verification alerts in the local dashboard and Windows terminal; no fictitious percentages.
