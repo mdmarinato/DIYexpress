@@ -1,30 +1,151 @@
-PROTÓTIPO RECONFIGURÁVEL • drone sonoro, sintetizador de onda quadrada, sequência de cliques e distorção passiva
-Uma montagem por vez, sem gabinete, bypass de pé ou amplificador. Use entrada de linha amplificada externa. Não ligue a saída diretamente a fones.
-Ferramentas • ferro bivolt com suporte, solda para eletrônica com fluxo, alicate de corte, ventilação e proteção ocular.
-Base • protoboard 400 pontos e jumpers, fio flexível para jacks e potenciômetros, suporte com chave para 3 AAA alcalinas e 3 pilhas. Soldar só os fios dos controles e jacks. Para versão fixa substitua protoboard por placa ilhada e fio rígido.
-Peças • 1 CD40106BE, 1 CD4017BE, 3 potenciômetros B100k, 2 jacks P10 mono, 4 resistores 10k, 4 de 100k, 2 capacitores 10 nF, 2 de 100 nF, 2 de 1 µF não polarizados, 1 de 10 µF eletrolítico ≥10 V, 4 diodos 1N4148. Reutilize os mesmos controles e conectores. Preferir avulsos para os CIs e controles. Conferir se kits de passivos contêm exatamente estes valores.
- 
-Ligações propostas, sem simulação ou teste físico
-CD40106B • 14 positivo, 7 terra. CD4017B • 16 positivo, 8 terra. Em cada CI use 100 nF entre alimentação e terra junto aos pinos. Aterre entradas CMOS ociosas, deixe saídas ociosas livres. Desligue antes de mudar conexões.
-Drone • use pares entrada/saída 1/2 e 3/4 do 40106. Cada entrada recebe 10 nF ao terra e realimentação de sua própria saída por 10k em série com B100k (cursor unido a uma extremidade). Misture as duas saídas por um resistor de 100k em cada uma até um ponto comum. Passe por 1 µF ao topo do terceiro B100k, base ao terra, cursor à ponta do jack de saída. Manga ao terra. Comece no volume mínimo.
-Ritmo • use o par 5/6 com realimentação de 10k + B100k reaproveitado e capacitor de 10 µF com negativo no terra. Pino 6 ao clock 14 do 4017, 13 ao terra e 11 ao reset 15 para nove passos. Para oito passos use 9 no reset em vez de 11. Q0 a Q7 são 3,2,4,7,10,1,5,6. Escolha dois passos não adjacentes, ligue cada saída ao ânodo de um diodo e reúna os cátodos (faixa) com 100k ao terra. Passe esse nó por 10 nF ao controle de volume de 100k com base aterrada. Produz cliques nas transições, sem timbres completos de bateria. Fuga do eletrolítico pode afetar o clock.
-Distorção • sem alimentação. Ponta do jack de entrada via 1 µF e 10k em série ao topo do controle de volume. Dois diodos em paralelo com sentidos opostos entre topo e terra. Ambas as mangas e base ao terra. Cursor para ponta da saída. Sinal fraco de guitarra pode não atingir o limiar de corte. Teste com fonte de linha, começando em volume baixo.
-Referências dos CIs
-https://www.ti.com/lit/ds/symlink/cd40106b.pdf
-https://www.ti.com/lit/ds/symlink/cd4017b.pdf
+DIYEXPRESS • 2.0 | NOVE CIRCUITOS DE BANCADA
 
-COMPLEMENTO • a matriz do painel prevalece sobre a lista inicial.
-Para remontar todas as experiências, inclusive o gate abaixo, basta planejar 2 resistores de 10 kΩ e 2 de 100 kΩ, 2 capacitores de 10 nF, 2 de 100 nF, 2 de 1 µF e 1 de 10 µF, 3 diodos, 3 controles, 3 jacks, os dois CIs e uma base. A lista inicial refere-se apenas aos primeiros experimentos. Use resistores ¼ W, capacitores de filme para 10 nF e 1 µF, cerâmicos para desacoplamento, todos ≥10 V. Alimentação de 4,5 V nominal. Verifique polaridade antes de ligar. Para evitar solda, compre jacks e controles já com terminais próprios para protoboard ou adaptadores para fio rígido. Não force terminais WH148 na matriz. Preveja cabos TS e entrada de linha de alta impedância externa. Na matriz, cada BB inclui jumpers suficientes e cada J e P já inclui a adaptação. A matriz não inclui ferramentas, amplificação, gabinete ou cabos externos.
+PROTÓTIPOS DE BAIXA TENSÃO, não produtos acabados. Ligações revistas na literatura
+técnica e em modelos matemáticos simplificados; ainda NÃO verificadas em bancada
+nem em simulador SPICE. Não conecte à rede elétrica, a saídas de potência ou a fones
+diretamente. Não prometa afinação, nível de saída ou timbre específicos.
 
-Synth • faça apenas o primeiro oscilador do drone, com um resistor de 100 kΩ para o nó de saída e o controle de volume. Para explorar frequências mais baixas, experimente aumentar 10 nF para 100 nF sem retirar o desacoplamento.
-Filtro • entrada de linha via 10 kΩ + B100K como reostato até a ponta de saída. Deste ponto, 10 nF ao terra. Mangas comuns. Com carga ideal, corte de cerca de 145 Hz até 1,59 kHz. A carga real altera a faixa. Use fonte sem componente DC.
-Drum gate • variação experimental do ritmo. Mantenha clock, contador e barramento dos dois diodos com 100 kΩ ao terra. Retire a ligação do barramento ao capacitor de saída. Passe o barramento por dois inversores em série no 40106 (9→8, 8 ligado a 11, saída 10). Monte o oscilador de áudio em 1/2 como no drone. Ligue o ânodo do terceiro 1N4148 à entrada 1 e o cátodo à saída 10 do 40106. Nível baixo deve inibir o oscilador, nível alto libera o tom. Saída 2 via 100 kΩ, 1 µF e volume como no synth. O limiar e a queda no diodo podem afetar o bloqueio. São pulsos de tom, sem envelope de bumbo acústico. Não conecte saídas lógicas diretamente entre si.
-Para tocar drone e ritmo na mesma placa é possível compartilhar alimentação e portas com novo planejamento. A opção simultânea do painel pressupõe placas separadas, sem compartilhamento. Para misturar sinais externos use mixer, nunca um cabo Y unindo saídas.
+ANTES DE CONECTAR
+• Use protoboard de 830 pontos e jumpers, controles/jacks com adaptação para
+  protoboard (ou ferramentas e materiais de soldagem apropriados). As linhas de
+  alimentação de certas placas são interrompidas no meio: confira continuidade.
+• Alimentação nominal de 4,5 V por 3 AAA alcalinas em suporte com chave.
+  Confira polaridade e tensão com multímetro antes de inserir os CIs. Não use
+  bateria de lítio, USB, pilha recarregável ou fonte de bancada como substituição
+  sem avaliar tensão, corrente e margens dos limiares da lógica.
+• Use CD40106BE (DIP14, inversor Schmitt) e CD4017BE (DIP16, contador). Não
+  substitua o primeiro por CD4069, 74HC14 etc. sem rever o circuito.
+• Vista superior, entalhe para cima: pino 1 à esquerda. CD40106: 14 = +V, 7 = 0 V;
+  pares entrada/saída 1/2, 3/4, 5/6, 9/8, 11/10, 13/12. CD4017: 16 = +V, 8 = 0 V.
+  Um capacitor cerâmico de 100 nF POR CI, tão perto desses pinos quanto possível.
+  Aterre entradas CMOS ociosas; deixe saídas ociosas sem ligação. Nunca una
+  diretamente duas saídas lógicas. Desligue antes de mudar ligações.
+• Resistores de 1/4 W; capacitores de 10 nF, 100 nF e 1 µF não polarizados
+  (filme ou cerâmicos apropriados), todos ≥ 10 V. Eletrolítico de 10 µF ≥ 10 V,
+  negativo no terra quando usado nos clocks RC. Diodo 1N4148 axial: faixa = cátodo.
+• Entradas/saídas mono TS (ponta = sinal, manga = terra). Confirme o contato
+  correto com multímetro. Não confunda contato comutado ou anel de TRS.
+  Nunca use uma saída estéreo TRS como duas fontes unidas por cabo Y.
+• B100K = potenciômetro linear de 100 kΩ. Como reostato, una cursor a uma das
+  extremidades; para volume, extremidades ao sinal e terra, cursor à saída.
+• Escute com monitor amplificado ou buffer que aceite sinal de alta impedância
+  (preferencialmente entrada de 1 MΩ e ganho controlável). Muitos equipamentos
+  de linha têm apenas 10 kΩ e podem carregar muito estes circuitos passivos.
+  Comece com volume e ganho no mínimo; confira ausência de offset contínuo na
+  saída em relação à manga. Para passivos, use fonte de linha de baixa impedância,
+  sem componente DC e em nível baixo inicialmente. Adaptadores, cabos, fontes
+  externas e multímetro devem ser possuídos ou orçados. Não use phantom power.
 
-Expansões • CD4093BE permite osciladores com habilitação mas tem outra pinagem. CD4066BE serve para chavear áudio polarizado dentro dos trilhos. Para percussão com ressonância, veja o projeto com CD4069UB não bufferizado em https://hackaday.com/2015/03/25/logic-noise-filters-and-drums/ . Não substitua pelo 40106. Para delay PT2399 planeje 5 V regulados, filtragem e níveis de entrada próprios. Não use o suporte de 3 AAA diretamente nesse módulo. Não conte NE556, TL072 ou módulos amplificados como equivalentes na matriz. Essas expansões exigem outras listas de peças.
+01 / SYNTH — onda quadrada
+No inversor 1/2, entrada 1 recebe 10 nF ao terra e realimentação da saída 2 por
+10 kΩ em série com B100K usado como reostato. Saída 2 via 100 kΩ e 1 µF ao topo
+do segundo B100K (volume); base ao terra, cursor à ponta do jack de saída, manga
+ao terra. Para timbre/altura, varie o controle de frequência. O capacitor não
+polar de 1 µF bloqueia DC; frequências reais variam com limiares, carga e tolerâncias.
 
-Mixer passivo • duas entradas mono de linha sem DC, cada ponta por 100 kΩ independente ao topo de B100K. Base e mangas ao terra, cursor ao terceiro jack. Use carga de alta impedância. Há perda de nível. Para ligar ao drone e ao gate, retire o sinal depois do capacitor de acoplamento de cada instrumento.
+02 / DRONE — duas vozes
+Monte dois osciladores iguais ao synth nos pares 1/2 e 3/4, cada um com seu
+10 nF, 10 kΩ e B100K de frequência. Cada saída vai por seu próprio 100 kΩ ao
+ponto de soma. Ponto de soma via 1 µF ao topo do terceiro B100K (volume).
+Saída pelo cursor do volume, manga e base ao terra. Desafine os dois osciladores
+para experimentar batimentos. Não una diretamente as duas saídas CMOS.
 
-Sirene de dois tons • acrescente ao synth um LFO no par 5/6 com 10 µF ao terra e 10 kΩ + B100K de realimentação. Saída 6 via 100 kΩ à entrada 1 do oscilador de áudio. Comece com o controle de frequência de áudio perto da resistência mínima. A injeção muda o período, pode dar dois tons próximos ou travar em um nível nos extremos. Ajuste até alternar. Não corresponde a notas afinadas.
+03 / OITO PASSOS — sequência de cliques
+Clock: par 5/6 com realimentação 10 kΩ + B100K e capacitor de 10 µF com
+negativo ao terra. Pino 6 ao clock 14 do 4017; 13 (inibição) ao terra; pino 9
+(Q8) ao reset 15, para reiniciar após Q7. Q0…Q7 são, respectivamente,
+3, 2, 4, 7, 10, 1, 5, 6. O pino 11 é Q9 (não Q8). O circuito pode iniciar
+em um passo arbitrário antes da primeira reinicialização; para sincronizar,
+desligue e teste o início da contagem (não há reset manual na BOM).
+Escolha Q0 e Q4 como primeiro padrão. Cada saída selecionada vai ao ânodo de
+seu 1N4148, cátodos reunidos no barramento, com 100 kΩ ao terra. Barramento
+via 10 nF (acoplamento) ao segundo B100K de volume e jack de saída. Produz
+cliques de subida/descida, não uma bateria acústica; mudar diodos muda o padrão.
+O eletrolítico de timing pode causar instabilidade em baixas correntes.
 
-Tremolo quadrado • experiência de chaveamento por diodo, sujeita a estalos e distorção. Monte o mesmo LFO acima e use a saída 6 via 100 kΩ para polarizar o ânodo do 1N4148. Ligue o sinal de linha fraco ao ânodo via 1 µF não polar. Cátodo via 100 kΩ ao terra e via outro 1 µF ao topo do volume B100K, base e mangas ao terra, cursor ao jack de saída. Comece com volume mínimo. O clock pode vazar para a saída. Para uso limpo prefira uma chave analógica com polarização adequada em outro projeto.
+04 / DRUM GATE — pulsos de tom
+Base: clock, contador, dois diodos e barramento de 100 kΩ do projeto 03.
+Remova SÓ o acoplamento de 10 nF e volume de saída do barramento. Passe o
+barramento por dois inversores em série (9→8, 8 ligado a 11, saída 10).
+Monte o oscilador de áudio 1/2 do projeto 01 usando o 10 nF reaproveitado e
+mais 10 kΩ + B100K. Terceiro diodo: ânodo na entrada 1, cátodo na saída 10.
+Nível baixo em 10 deve manter o nó RC abaixo do limiar inferior; o nível
+alto libera o oscilador. Saída 2 via 100 kΩ, 1 µF e terceiro B100K como volume.
+Ensaio indispensável: com multímetro/osciloscópio confira barramento baixo e
+alto, saída do buffer e se o áudio realmente para nos passos silenciosos.
+A margem de limiar/queda de diodo depende da bateria, CI e temperatura. Se
+não bloquear ou não liberar, NÃO considere o circuito validado. Um gate NAND
+Schmitt CD4093BE com pinagem própria é outra solução de expansão, não uma
+substituição direta. Não há envelope de percussão ou bumbo com ressonância.
+
+05 / CLIPPER — distorção sem alimentação
+Ponta de entrada via 1 µF não polarizado e 10 kΩ em série ao topo de B100K.
+Dois 1N4148 em antiparalelo entre topo e terra (um ânodo ao topo, outro ao
+terra). Base e mangas ao terra, cursor do volume à ponta da saída. Sinal de
+guitarra passiva pode não atingir o limiar de corte: use fonte de linha
+controlada. A queda nos diodos é curva, não um limiar exato de 0,7 V.
+
+06 / FILTRO — corta agudos sem alimentação
+Entrada via 10 kΩ + B100K reostato até a ponta da saída; 10 nF deste ponto
+ao terra; mangas comuns. Fonte de baixa impedância, carga ideal quase
+infinita: fc = 1/(2πRC), de aproximadamente 145 Hz (110 kΩ) a 1592 Hz
+(10 kΩ). A carga real pode reduzir o nível e alterar o corte; não há ganho.
+
+07 / MIXER PASSIVO — mistura de duas entradas
+Duas entradas mono de linha sem DC. Cada ponta passa por seu 100 kΩ até o
+topo do B100K, base e mangas ao terra, cursor à ponta do terceiro jack.
+Não ligue duas saídas diretamente. Há perda de nível, especialmente com
+fontes de alta impedância, como 01 e 04; prefira monitor/buffer de 1 MΩ
+com ganho baixo inicialmente. No trio E, conecte as duas saídas AC ao
+mixer com dois cabos TS e o terceiro cabo ao monitor. Não compartilhe
+alimentação entre placas sem planejar as correntes e os retornos.
+
+08 / TREMOLO QUADRADO — modulação experimental por diodo
+Monte LFO no par 5/6 com 10 µF ao terra (negativo ao terra) e realimentação
+10 kΩ + B100K. Saída 6 via 100 kΩ ao ânodo do 1N4148. Entrada de linha baixa
+(comece em dezenas de mV) via 1 µF não polarizado e MAIS 10 kΩ em série ao
+ânodo. Cátodo via 100 kΩ ao terra e por outro 1 µF ao topo do B100K de volume;
+base, mangas ao terra e cursor à saída. O resistor de entrada adicional
+limita correntes e isola a fonte de áudio. Polarização periódica alterna
+atenuação/condução. Ouça ruído de chaveamento, vazamento e distorção;
+não é um tremolo de estúdio. Para modulação limpa, estude outro circuito de
+chave analógica com polarização e alimentação adequadas.
+
+09 / SIRENE DE DOIS TONS — duas frequências alternadas
+Monte os dois osciladores e a saída do drone (02), com frequências distintas.
+LFO fixo: no par 5/6, realimentação de 100 kΩ e 10 µF eletrolítico ao terra,
+negativo ao terra. Ligue 6 à entrada 9 (inversor de controle). Para alternar:
+diodo 1 com ânodo no nó RC da entrada 1 e cátodo em 6; diodo 2 com ânodo no
+nó RC da entrada 3 e cátodo em 8. As saídas 6 e 8 são complementares.
+Quando uma está baixa, o diodo correspondente deve inibir aquela voz; a
+outra voz oscila. Mantenha os resistores de mistura de 100 kΩ e o volume
+do drone. Não conecte diodo a saída de áudio sem limitação. Esta versão
+adiciona dois diodos, 100 kΩ e o segundo 10 nF em vez de depender da
+injeção resistiva que podia produzir quase a mesma frequência ou travar.
+O estado de inibição depende da margem de limiar e deve ser conferido em
+bancada, como no Drum gate. Não representa notas afinadas.
+
+EXPANSÕES NÃO CONTADAS NA MATRIZ
+CD4093BE permite osciladores com entrada de habilitação e outra pinagem.
+CD4066BE serve para chavear áudio dentro dos trilhos com polarização adequada.
+PT2399 exige alimentação regulada de 5 V no CI, além de filtragem e níveis
+apropriados (módulos completos podem ter regulador diferente). Não use
+3 AAA diretamente nele, nem aplique 9 V diretamente ao CI. PAM8403/MAX9744
+são amplificadores de potência: use pares de saída separados para cada
+alto-falante; não aterre, interligue ou encaminhe seus terminais para fones/
+entrada de linha. Consulte guia de fontes. CIs e kits similares não são
+equivalentes sem confirmar topologia, valor, encapsulamento e documentação.
+
+VERIFICAÇÃO
+1. Desligado: orientação de CIs/diodos/capacitores, continuidade das mangas e
+   trilhos, ausência de curto na alimentação.
+2. Ligado sem áudio externo: tensão correta nos pinos de alimentação, DC
+   próximo de 0 V após capacitores de saída, clock e osciladores funcionando.
+3. Ligue monitor de alta impedância no volume mínimo; fonte de áudio apenas
+   nos FX/mixer. Valide cada controle e cada experiência, uma por vez.
+4. Teste E com três placas, terras via mangas, dois instrumentos em
+   frequências/ritmos distinguíveis e nenhum contato direto entre saídas.
+5. Registre tensão, teste objetivo, estado e resultado. NÃO confunda lista
+   de peças suficiente, modelo ideal, simulação SPICE e bancada física.
+
+Fontes e limites dos modelos: referencias/FONTES.md

@@ -1,37 +1,86 @@
-DIYEXPRESS  •  GUIA DE CARRINHOS DE ÁUDIO
+DIYEXPRESS • 2.0 | GUIA DE CARRINHOS DE ÁUDIO
 
-O teto de R$ 200 inclui a entrega e os tributos. Compare o valor final exibido na sua conta. As listas abaixo são metas técnicas, sem preços atribuídos. Conte o que já possui e compre só as faltas. Cada linha especifica uma combinação completa, sem somar as listas anteriores. Confira a matriz atual no Painel.html e as ligações em Circuitos.txt.
+O teto de R$ 200 inclui a entrega, tributos e o que faltar para usar o projeto.
+As listas são metas técnicas, não preços nem garantia de disponibilidade. Só
+compre a parte ainda necessária. Cada proposta é independente; para remontar,
+a quantidade por tipo de peça é o máximo exigido dentre os circuitos; para
+tocar simultaneamente, é a soma das quantidades em placas separadas.
 
-Como ler as listas
-BB = protoboard de 830 pontos com jumpers. P = B100K linear com fios. J = P10 mono fêmea com fios. BAT = suporte com chave, fios e três pilhas AAA. OSC = CD40106BE DIP14. SEQ = CD4017BE DIP16. R10 e R100 são resistores de 10 e 100 kΩ. C10 e C100 são capacitores de 10 e 100 nF. C1 é 1 µF não polarizado. E10 é 10 µF radial. D é 1N4148 axial. Cabos externos, amplificação e ferramentas devem entrar no custo se fizerem falta.
+BOARD = protoboard de 830 pontos. JUMP = conjunto de jumpers suficientes por placa.
+P = 100 kΩ linear (B100K) com fios/adaptador para protoboard. J = jack TS fêmea
+6,35 mm (P10) adaptado a protoboard. HOLDER = suporte 3 AAA com chave e fios;
+CELL = pilha alcalina individual. OSC = CD40106BE DIP14; SEQ = CD4017BE DIP16.
+R10/R100 = resistores 10/100 kΩ. C10/C100 = capacitores 10/100 nF; C1 = 1 µF
+não polarizado; E10 = 10 µF eletrolítico radial; D = 1N4148 axial.
+Se uma oferta inclui placa + jumpers ou suporte + pilhas, confira ambos
+os conteúdos e credite cada item na quantidade efetiva. Peças avulsas
+podem vir de vendedores separados. Se o potenciômetro/jack não vem adaptado,
+inclua adaptador/material e ferramentas necessários ao total.
 
-A  •  Três experiências passivas
-BB=1 P=1 J=3 R10=1 R100=2 C10=1 C1=1 D=2
-Remonte como filtro de agudos, clipper ou mixer passivo de duas entradas. Para quem já tem uma fonte de áudio e entrada de linha de alta impedância. Com dois jacks dá para dispensar o mixer. Não ligue duas saídas entre si.
+Requisitos comuns, fora da lista de protoboard:
+• fonte(s) de áudio de nível compatível (para FX/mixer), monitor amplificado
+  ou buffer de alta impedância (preferência 1 MΩ) e cabos/adaptadores
+  compatíveis; fonte sem tensão contínua no sinal; não use phantom power.
+• multímetro, se não possuir, para verificar montagem antes de conectar áudio.
+• Se escolher peças sem adaptação, inclua ferro adequado à rede local,
+  suporte, solda para eletrônica, ventilação, proteção ocular e corte.
+  Alternativamente compre controles/jacks já adaptados. Não faça solda em
+  componentes energizados.
+• Os itens externos podem ser reutilizados entre remontagens, e contam
+  no orçamento se precisarem ser comprados. Sem os externos, a cobertura
+  de BOM é parcial e não significa projeto pronto para ouvir. Não atribua
+  R$ 0 a item sem preço; registre como possuído somente se confirmado.
 
-B  •  Três geradores com uma única saída
-BB=1 P=3 J=1 BAT=1 OSC=1 R10=2 R100=2 C10=2 C100=1 C1=1 E10=1
-Remonte como synth de onda quadrada, drone de duas vozes ou sirene de dois tons. Na versão drone, desafine pouco os osciladores para ouvir batimentos. Se o foco for ritmo, compare com C.
+A  •  Três efeitos passivos
+BOARD=1 JUMP=1 P=1 J=3 R10=1 R100=2 C10=1 C1=1 D=2
+Filtro corta-agudos, clipper/distorção e mixer passivo de duas entradas.
+Requer fontes de linha, monitor/buffer e até 3 cabos. Com apenas dois jacks,
+dispense o mixer. Não una duas saídas sem resistores de isolamento.
 
-C  •  Cinco projetos com foco rítmico
-BB=1 P=3 J=1 BAT=1 OSC=1 SEQ=1 R10=2 R100=2 C10=2 C100=2 C1=1 E10=1 D=3
-Inclui B, mais sequência de oito passos e tom pulsado. Mude a posição dos diodos para variar o ritmo. A sequência gera cliques e o gate libera um tom. Para bumbo com envelope ou caixa com ruído, procure um circuito adicional.
+B  •  Três geradores com única saída
+BOARD=1 JUMP=1 P=3 J=1 HOLDER=1 CELL=3 OSC=1 R10=2 R100=3 C10=2 C100=1 C1=1 E10=1 D=2
+Synth de onda quadrada, drone de duas vozes e sirene de frequências alternadas.
+Requer monitor/buffer e 1 cabo. Sirene revisada: ajuste as duas vozes em
+alturas distintas; a inibição pelos diodos necessita teste físico.
 
-D  •  Nove projetos para remontar
-BB=1 P=3 J=3 BAT=1 OSC=1 SEQ=1 R10=2 R100=2 C10=2 C100=2 C1=2 E10=1 D=3
-Além de C, monte filtro, clipper, mixer ou tremolo quadrado. Se já tiver C, dois jacks e mais um capacitor de 1 µF não polarizado completam esta meta. Sem o terceiro jack restam oito propostas. Todas reutilizam a mesma placa.
+C  •  Cinco projetos, foco rítmico
+BOARD=1 JUMP=1 P=3 J=1 HOLDER=1 CELL=3 OSC=1 SEQ=1 R10=2 R100=3 C10=2 C100=2 C1=1 E10=1 D=3
+B + oito passos com cliques + Drum gate (tom pulsado por passos).
+Requer monitor/buffer e 1 cabo. Não é um timbre de bateria acústica.
+Para bumbo com envelope ou caixa de ruído, estude novas listas de peças.
 
-E  •  Dois instrumentos e um mixer em placas independentes
-BB=3 P=7 J=5 BAT=2 OSC=2 SEQ=1 R10=4 R100=6 C10=3 C100=3 C1=2 E10=1 D=3
-Drone + Drum gate + Mixer passivo simultâneos. Também permite as nove remontagens de D. Preveja dois cabos TS até o mixer e um para a entrada de linha. O mixer passivo atenua o sinal. Se já possui uma mesa, retire o mixer e seus componentes da lista (BB=1 P=1 J=3 R100=2).
+D  •  Nove remontagens
+BOARD=1 JUMP=1 P=3 J=3 HOLDER=1 CELL=3 OSC=1 SEQ=1 R10=2 R100=3 C10=2 C100=2 C1=2 E10=1 D=3
+C + filtro, clipper, mixer e tremolo experimental de diodo. Requer até
+2 fontes de áudio, monitor/buffer e até 3 cabos. Se já tiver C completo,
+dois jacks e um 1 µF não polarizado adicionais completam a meta de peças.
+Não são nove circuitos independentes simultâneos; todos reutilizam a placa.
 
-COMO EXPANDIR PARA OUTROS EQUIPAMENTOS
+E  •  Trio ao vivo, três placas independentes
+BOARD=3 JUMP=3 P=7 J=5 HOLDER=2 CELL=6 OSC=2 SEQ=1 R10=4 R100=6 C10=3 C100=3 C1=2 E10=1 D=3
+Drone + Drum gate + Mixer passivo simultâneos. A mesma coleção também cobre
+as nove remontagens de D. Requer dois cabos TS até o mixer, um até o monitor/
+buffer. A saída passiva requer alta impedância e pode precisar de ganho.
+Se já possui mixer funcional de duas entradas, pode planejar só os dois
+instrumentos e a interface de áudio: retire BOARD=1 JUMP=1 P=1 J=3 R100=2 da
+trinca (a montagem do mixer deixa de ser uma das três).
 
-• Monitor de bancada. Se já tem caixa ativa com entrada de linha, priorize o cabo certo. Para uma caixa própria, procure PAM8403 com volume, alimentação regulada de 5 V com corrente suficiente e um alto-falante compatível por canal. Verifique os limites na placa. As saídas em ponte têm pares independentes. Não una terminais negativos, terra ou fones às saídas de potência.
-• Fones. Procure amplificador dedicado com entrada de linha e impedância de carga correspondente aos seus fones. Não dirija fones diretamente pelos CIs CMOS.
-• Captação. Cápsula de eletreto com pré-amplificador apropriado pode alimentar efeitos de linha. Para guitarra passiva, prefira entrada de alta impedância e buffer. Confira ganho, polarização e nível de saída antes de conectar.
-• Delay. Compare placa PT2399 completa com controles, alimentação e conectores contra o preço do CI e dos componentes externos. Confira a tensão pedida pela placa. Não aplique 9 V diretamente ao CI.
-• Kits de synth, bateria e pedal. Confira se a opção inclui componentes, placa, controles, conectores e documentação. Uma placa nua ou painel não equivale ao conjunto. Verifique a alimentação antes de escolher módulos que usam trilhos simétricos.
-• Oficina. Dê prioridade a conexões prontas para protoboard se ainda não há estação de solda. Para montagem definitiva, inclua ferro adequado à tensão local, suporte, solda, ventilação, proteção ocular, alicate de corte e multímetro. Use fonte isolada pronta de baixa tensão.
+COMO EXPANDIR
+• Monitor: com caixa ativa/buffer compatível, compre só o cabo/adaptador.
+  Um PAM8403 com volume é expansão independente: fonte regulada adequada,
+  alto-falantes, conectores e caixa entram no orçamento. Nunca una negativos
+  de suas saídas em ponte nem ligue ali fone, terra ou entrada de linha.
+• Fones: amplificador com entrada de linha e carga compatível. Não ligue
+  fones diretamente ao CMOS ou saídas de alto-falante.
+• Captação: eletreto com pré-amplificador; guitarra passiva pede alta
+  impedância e buffer. Verifique nível, ganho, polarização e fonte.
+• Delay: placa PT2399 completa com alimentação e níveis documentados.
+  Módulo nu não tem o mesmo custo/funcionalidade de kit montado.
+• Kits de synth, bateria e pedal: confirme placa, componentes, controles,
+  conectores e instruções. Não atribua o valor de um kit completo a uma
+  variante que só inclui PCB. Módulos de trilhos simétricos exigem fonte própria.
+• Oficina: compare soluções sem solda antes de comprar estação e ferramentas.
 
-Estas expansões exigem peças próprias. A quantidade de projetos da matriz considera somente os circuitos descritos nela. A cobertura de componentes não comprova o desempenho elétrico ou a disponibilidade dos anúncios.
+As expansões precisam de BOM documentada própria. Quantidade de projetos
+comparada no painel diz respeito às nove experiências descritas em Circuitos.txt.
+Até existir resultado físico, qualquer uma permanece um protótipo a validar.

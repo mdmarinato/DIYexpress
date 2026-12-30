@@ -1,39 +1,31 @@
-const fs=require('fs'),path=require('path'),{ZipFile}=require('yazl'),{pipeline}=require('stream/promises')
+'use strict'
+// Compatibility helper for CLI extensions. Reports contain only controlled counters;
+// raw page captures or text can contain personal/account information and are never saved.
+const fs=require('node:fs'),path=require('node:path'),{ZipFile}=require('yazl'),{pipeline}=require('node:stream/promises')
 class Registro{
  constructor(){
- this.dir=path.resolve('Resultado-'+Date.now())
- fs.mkdirSync(this.dir+'/prints',{recursive:true})
- this.stage='inicio'
- this.count=0
- this.txt('Indice.txt','Data UTC | cenário | etapa | arquivo | página')
+  this.dir=path.resolve('Resultado-'+Date.now())
+  fs.mkdirSync(this.dir,{recursive:true,mode:0o700})
+  this.stage='inicio'
+  this.count=0
+  this.txt('Indice.txt','Registro sem capturas de páginas, URLs, credenciais ou dados da conta.')
  }
- txt(name,t){fs.appendFileSync(path.join(this.dir,name),t+'\r\n')}
- async shot(p,event){
- const stamp=new Date().toISOString()+' | '+this.stage+' | '+event+' | '
- try{
- const u=new URL(p.url())
- if(u.protocol!=='https:'||! /^(www\.|pt\.)?aliexpress\.com$/.test(u.hostname)||!/^\/(?:item\/\d+\.html|w\/[^/]+\.html|p\/shoppingcart\/index\.html)?$/.test(u.pathname)||await p.locator('input[type=password]:visible,iframe[src*="login" i]:visible,[class*="login-modal"]:visible,[class*="captcha"]:visible').count()){
- this.txt('Indice.txt',stamp+'omitida por privacidade');return
+ txt(name,t){
+  if(!['Indice.txt','Relatorio.txt'].includes(name))throw Error('Arquivo de relatório inválido.')
+  const value=String(t)
+  // Disallow arbitrary page text: only controlled event names, counts and timestamps.
+  if(!/^Registro sem capturas de páginas, URLs, credenciais ou dados da conta\.$/.test(value)&&!/^\d{1,5} (?:buscas acumuladas|produtos lidos|falhas|eventos)$/.test(value))return false
+  fs.appendFileSync(path.join(this.dir,name),value+'\r\n')
+  return true
  }
- const url=u.origin+u.pathname
- const name='prints/'+String(++this.count).padStart(4,'0')+'-'+this.stage+'-'+event+'.jpg'
- const opts={type:'jpeg',quality:72,scale:'css',animations:'disabled',timeout:11000,mask:[p.locator('input:not([type=number]):visible,textarea:visible,[class*="address" i]:visible,[class*="account" i]:visible,[class*="user-info" i]:visible,[class*="profile" i]:visible,[class*="member-name" i]:visible,[class*="avatar" i]:visible')]}
- let buf,mode='inteira'
- try{buf=await p.screenshot({...opts,fullPage:true})}catch{mode='visível';buf=await p.screenshot(opts)}
- if(p.url()!==u.href){this.txt('Indice.txt',stamp+'navegação durante captura');return}
- fs.writeFileSync(path.join(this.dir,name),buf)
- this.txt('Indice.txt',stamp+name+' | '+url+' | '+mode)
- if(u.pathname.startsWith('/w/')){
- const cards=await p.locator('a[href*="/item/"]:visible').evaluateAll(as=>as.map(a=>[a.href.match(/\/item\/(\d+)\.html/)?.[1],a.innerText.replace(/\s+/g,' ').slice(0,450)]))
- for(const [id,t] of cards)if(id)this.txt('Anuncios.txt',name+' | https://pt.aliexpress.com/item/'+id+'.html | '+t)
- }
- }catch(e){this.txt('Indice.txt',stamp+'falha '+e.name)}
- }
+ async shot(){this.count++;return false}
  async zip(){
- const z=new ZipFile(),dest=this.dir+'.zip'
- const done=pipeline(z.outputStream,fs.createWriteStream(dest))
- for(const f of fs.readdirSync(this.dir,{recursive:true}))if(fs.lstatSync(path.join(this.dir,f)).isFile())z.addFile(path.join(this.dir,f),f.replaceAll('\\','/'),{compress:!f.endsWith('.jpg')})
- z.end();await done;console.log('ZIP salvo em '+dest)
+  this.txt('Relatorio.txt',this.count+' eventos')
+  const z=new ZipFile(),dest=this.dir+'.zip'
+  const done=pipeline(z.outputStream,fs.createWriteStream(dest,{mode:0o600}))
+  for(const name of ['Indice.txt','Relatorio.txt']){const file=path.join(this.dir,name);if(fs.existsSync(file))z.addFile(file,name)}
+  z.end();await done
+  return dest
  }
 }
 module.exports=Registro

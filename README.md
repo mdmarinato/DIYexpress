@@ -1,27 +1,42 @@
 # DIYexpress
 
-**[Download 1.0.0](https://github.com/mdmarinato/DIYexpress/releases/tag/v1.0.0)** · [ZIP Windows](https://github.com/mdmarinato/DIYexpress/releases/download/v1.0.0/DIYexpress-1.0.0.zip) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v1.0.0/SHA256SUMS.txt)
+**[Download 2.0.0](https://github.com/mdmarinato/DIYexpress/releases/tag/v2.0.0)** · [ZIP Windows](https://github.com/mdmarinato/DIYexpress/releases/download/v2.0.0/DIYexpress-2.0.0.zip) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v2.0.0/SHA256SUMS.txt)
 
-**[Abrir painel](Painel.html)** · [Projetos](docs/Projetos.txt) · [Circuitos](docs/Circuitos.txt) · [Versão 1.0.0](docs/release.md)
+[![Build and tests](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml)
 
-Encontre peças de áudio no AliExpress, compare kits por projeto e prepare um carrinho de até R$ 200.
+**[Abrir painel offline](Painel.html)** · [Instalar e verificar](docs/install.md) · [Notas de versão](docs/release.md) · [Changelog](CHANGELOG.md)
+
+Hub local de peças, kits e projetos de áudio DIY. Busque no AliExpress Brasil e compare carrinhos pelo número de experiências que liberam, entre R$ 0 e R$ 200.
+
+![Interface da bancada](docs/screens/desktop.png)
 
 ## Primeiro som
 
-1. Extraia a pasta inteira. Abra **Painel.html** e escolha **C · Ritmo**. Veja as peças para cinco montagens, uma por vez. O guia compara cinco configurações.
-2. No Windows com Chrome e Node.js 20+, abra **INICIAR.cmd**. Escolha 2 para synth, 3 para equipamentos, 4 para tudo ou 5 para buscar por nome. O ZIP inclui as dependências. Atualize o painel após a pesquisa.
-3. Em **Caçar peças**, abra o anúncio, confira a variante e use **+ Lote**. Registre o preço do pacote e os códigos da matriz. Um lote por linha, até 18. Inclua o que já tem com preço zero. Use EXTRA para equipamentos sem código.
-4. Reserve verba para frete, impostos e acessórios. Clique em **Comparar combinações** e exporte a proposta escolhida. Para uma seleção livre, deixe apenas os lotes desejados e use **Exportar todos os lotes pagos**. Essa opção inclui EXTRA. O otimizador só considera peças da matriz.
-5. Arraste **plano.json** sobre **INICIAR.cmd**. Verifique a conta, selecione a variante e a quantidade no Chrome e siga o terminal. Confira o total entregue para 36707-223 antes de decidir. O programa não fecha pedidos.
+1. Extraia o ZIP inteiro. Execute **INICIAR.cmd** no Windows (Node.js 20+ e Chrome para busca). Sem esses requisitos, o painel offline ainda abre.
+2. Escolha Ritmo, Drone, FX, Bancada ou Trio, informe o estoque e o orçamento.
+3. Pesquise faltas e confira ofertas. Kit, avulso, variante, pacote e entrega são tratados separadamente. Importe BOM CSV ou ofertas públicas JSON de outras ferramentas.
+4. Compare propostas, revise os anúncios e confira o total entregue no AliExpress. Nenhum pedido é feito pelo aplicativo.
 
-## Critérios
+## Guias
 
-Cada proposta maximiza os projetos marcados para aquele subtotal e desempata por menor custo. O painel apresenta um exemplo por patamar. No modo simultâneo, cada circuito consome peças próprias. O modo remontagem compartilha as peças entre experiências. A média por peça útil depende da ordem dos lotes. Os preços vêm da sua conferência. O cálculo não antecipa descontos ou frete combinado.
+| Tarefa | Guia |
+| --- | --- |
+| Projetos e listas de peças | [Propostas A–E](docs/Projetos.txt), [Circuitos](docs/Circuitos.txt) |
+| Busca, BOM e fontes | [Pesquisa de sourcing](docs/pesquisa-sourcing.md), [Fontes técnicas](docs/referencias/FONTES.md) |
+| Instalação, privacidade e testes | [Instalação](docs/install.md), [Notas de versão](docs/release.md) |
+| Desenvolvimento | [AGENTS.md](AGENTS.md), [Changelog](CHANGELOG.md) |
 
-Os 93 links iniciais vieram de pesquisas anteriores. Não garantem estoque, preço ou compatibilidade. Para digitar lotes à mão use o formato `ID variante | preço | R10=2 C10=1`. Em kits, conte só as quantidades de cada valor confirmado. Cada lote exportado deve corresponder a um anúncio. Para conjuntos separados, como suporte e pilhas, confira os componentes individualmente no carrinho manual.
+## Desenvolvimento
 
-## Retomar
+```sh
+cd src
+npm ci --ignore-scripts
+npm run build
+npm test
+```
 
-Resolva login ou CAPTCHA na janela de pesquisa e pressione Enter no terminal. S e Enter guarda o progresso. Ao executar de novo, buscas já salvas são reaproveitadas. Para renovar preços, com o programa fechado renomeie `src/progresso.json`. A pesquisa usa um perfil Chrome local em C:\CodexChrome9333 e porta 9333. Feche esse perfil ao terminar.
+Defina `CHROME_PATH` para executar os testes de navegador; sem Chrome, os testes não são apresentados como aprovados. Os anúncios históricos não garantem disponibilidade ou preço. A cotação final é manual.
 
-Os relatórios, capturas e revisões ficam em src. Confira dados pessoais antes de compartilhar. Os lotes digitados ficam no armazenamento local do navegador quando disponível. Mantenha uma cópia do texto. Se retomar o carrinho, confira os itens anteriores para evitar duplicação.
+## Créditos
+
+Por [mdmarinato](https://github.com/mdmarinato). Dependências de execução: Playwright Core (Apache-2.0), yazl e buffer-crc32 (MIT). Referências opcionais Adafruit permanecem sob suas licenças; não são carregadas no aplicativo. [Fontes e atribuições](docs/referencias/LEIA-ME.txt).

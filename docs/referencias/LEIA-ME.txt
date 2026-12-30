@@ -22,3 +22,13 @@ amp = adafruit_max9744.MAX9744(board.I2C(), address=0x4B)
 amp.volume = 0
 
 Aumente gradualmente o valor de volume conforme a necessidade. Os exemplos são referências para desenvolvimento e não passaram por ensaio físico. Documentação da placa Adafruit em https://learn.adafruit.com/adafruit-20w-stereo-audio-amplifier-class-d-max9744
+
+AUDITORIA 2.0 • as duas referências foram inspecionadas: os blobs Git locais
+recalculados com git hash-object coincidem com os quatro identificadores de
+ORIGEM.txt (dois módulos Python e respectivas licenças). São identificadores
+de conteúdo, não atribuição de uma tag de versão ou commit não comprovados.
+O MCP4725 exige alimentação dentro de 2,7–5,5 V e desacoplamento, conforme
+DS20002039E. A rampa acima atinge código 4000, cerca de 3,22 V ideal a 3,3 V.
+MAX9744: a API incluída escreve volume de 0 a 63. Não consulte a propriedade
+como leitura: é apenas de escrita. Nenhum dos drivers integra o runtime.
+Consulte FONTES.md; não houve execução física em microcontroladores.

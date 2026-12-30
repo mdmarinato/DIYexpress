@@ -11,7 +11,9 @@ function validate({items,cap}) {
     if(!x || typeof x.id!=='string' || !/^\d{7,20}$/.test(x.id) || typeof x.name!=='string' ||
         !x.name.trim() || /[\p{Cc}\p{Cf}]/u.test(x.name) || !Number.isInteger(x.c) || x.c<1)
       throw Error('Lote inválido. Confira ID, nome da variante e preço de cada pacote no painel.')
-    sum+=x.c
+    const packs=x.packs??1
+    if(!Number.isSafeInteger(packs)||packs<1||packs>20)throw Error('Quantidade de pacotes inválida.')
+    sum+=x.c*packs
   }
   if(sum>cap)throw Error('Subtotal acima do teto. Refaça a seleção no painel.')
   return {items,cap,sum}
@@ -27,6 +29,7 @@ function matches(url,id){
 }
 async function add(page,x){
   if(!matches(page.url(),x.id))throw Error('Confira o anúncio e resolva o login ou a verificação.')
+  if((x.packs??1)!==1)throw Error('Confirme pacotes repetidos manualmente; não serão adicionados automaticamente.')
   const button=page.getByRole('button',{name:/^\s*(?:adicionar (?:ao|no) carrinho|add to cart)\s*$/i})
   if(await button.count()!==1 || !await button.isVisible())throw Error('Não encontrei um botão único de adicionar ao carrinho.')
   const prices=await page.locator('[class*="price--current"]:visible,[class*="price-default--current"]:visible,[data-pl="product-price"] [class*="current"]:visible').allInnerTexts()
@@ -59,13 +62,13 @@ async function main(){
       return p
     }
     const basket=await open(cart)
-    console.log('Confira a conta, CEP 36707-223 e itens existentes. Ao retomar, pule lotes já incluídos.')
+    console.log('Confira a conta, seu CEP e itens existentes. Ao retomar, pule lotes já incluídos.')
     if(await ask('Digite OK para revisar a lista.')!=='OK')return
     const result=[]
     for(const [i,x] of items.entries()){
       console.log('\n'+(i+1)+'/'+items.length+' • '+x.name+' • '+x.id+' • '+money(x.c))
       const p=await open('https://pt.aliexpress.com/item/'+x.id+'.html')
-      console.log('Escolha exatamente a variante planejada no Chrome. Confira vendedor, conteúdo, quantidade 1 lote e preço. Aguarde a atualização.')
+      console.log('Escolha exatamente a variante planejada no Chrome. Confira vendedor, conteúdo, quantidade planejada ('+(x.packs??1)+' pacote(s)) e preço. Aguarde a atualização.')
       const a=await ask('ADICIONAR autoriza um clique. EXISTE se já está no carrinho. Enter pula.')
       let status=a==='EXISTE'?'já presente segundo usuário':'pendente'
       if(a==='ADICIONAR'){
@@ -84,7 +87,7 @@ async function main(){
     if(review===basket)await review.goto(cart,{waitUntil:'domcontentloaded',timeout:30000}).catch(()=>console.log('Atualize o carrinho manualmente.'))
     await review.bringToFront()
     for(const x of result)console.log(x.status+' • '+x.name+' • '+money(x.c))
-    console.log('Confira todos os lotes, variantes e quantidades. Selecione só os itens da proposta. Confira frete, tributos, cupons e CEP 36707-223.')
+    console.log('Confira todos os lotes, variantes e quantidades. Selecione só os itens da proposta. Confira frete, tributos, cupons e seu CEP.')
     let total=null
     if(await ask('Digite COMPLETO se a seleção corresponde ao plano e o total entregue está visível. Enter se incerto.')==='COMPLETO'){
       do {total=cents(await ask('Total final em reais (ex. 123,45) ou S para sair'))}while(!total)

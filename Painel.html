@@ -1,175 +1,588 @@
-<!doctype html><html lang=pt-BR><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>DIYexpress • 1.0.0</title>
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>DIYexpress 2.0 • Bancada sonora</title>
 <style>
-body{background:#10151c;color:#e7eef6;font:16px/1.5 system-ui;max-width:1120px;margin:4vw auto;padding:0 18px}h1{font-size:clamp(30px,5vw,54px);line-height:1.1;margin:12px 0}b,a,small{color:#7ce9ca}h2{margin-top:36px}section{background:#192330;padding:20px;border-radius:14px;overflow:auto}input,button,select,textarea{font:inherit;color:inherit;background:#10151c;border:1px solid #456077;border-radius:6px;padding:7px;max-width:96%}button{cursor:pointer;background:#85e3c6;color:#102024;font-weight:bold}td,th{border-bottom:1px solid #364655;padding:6px 12px;text-align:right}td:first-child,th:first-child{text-align:left}table{width:100%;white-space:nowrap}textarea{width:96%;font:15px/1.6 monospace}article{border-top:1px solid #456077;padding:12px 0}small{letter-spacing:2px}label{display:inline-block;margin-right:12px}input{accent-color:#74e5c4}#out{white-space:pre-line;color:#ffd59a}#list{max-height:590px;overflow:auto}
-
-body{background:#111313;color:#edece3;font-family:system-ui;max-width:1180px}section{background:#1c2020;border:1px solid #343c39}button{background:#d1ff64;margin:4px 4px 4px 0}button:hover{background:white}a,b,small{color:#d1ff64}input,textarea,select{border-color:#454c47;background:#121515}td,th,article{border-color:#363e39}h1{font-size:clamp(40px,8vw,86px);letter-spacing:-.07em;margin:24px 0}h1 span{color:#d1ff64}small{font:bold 13px monospace}header{border-bottom:1px solid #525951;padding:24px 0;background:linear-gradient(110deg,transparent 60%,#233122)}#scope{float:right;width:30%;margin-top:18px}#out{white-space:pre-wrap}#presets button,article button{background:transparent;color:#d1ff64;border-color:#747f61}#presets button:hover,article button:hover{background:#333e28}#matrix{overflow:auto}th:first-child,td:first-child{position:sticky;left:0;background:#1c2020}#exports{margin-top:15px}
-</style>
-<header><small>MDMARINATO　/　AUDIO DIY　 •　 1.0.0</small>
-<svg id=scope viewBox="0 0 300 85" aria-hidden="true"><path stroke="#d1ff64" fill="none" stroke-width="5" d="M0 45h36V20h22v50h24V10h23v65h25V25h24v20h28l7-30 12 58 13-64 12 63 11-49 9 22h54"/><circle cx="281" cy="45" r="9" fill="#ffad69"/></svg>
-<h1>DIY<span>express</span></h1>Do circuito ao carrinho　 /　 AliExpress Brasil　 /　 Até R$ 200</header>
-<p><a href="docs/Projetos.txt">Guia de projetos</a> · <a href="#filter">Catálogo</a> · <a href="#lots">Montar proposta</a></p><h2>01　Escolha o som</h2><div id=presets></div><p id=goal></p>
-<p>Selecione os protótipos. A coluna <b>Comprar</b> mostra a meta antes de descontar seu estoque. As demais mostram cada circuito completo, mesmo desmarcado. Consulte <a href="docs/Circuitos.txt">Circuitos.txt</a> antes de montar.</p>
-<section><div id=checks></div><p><select id=mode><option>Remontar um por vez</option><option>Montagens independentes simultâneas</option></select></p><div id=matrix></div></section>
-<h2>02　Comparar kits e avulsos</h2>
-<p>Uma linha por pacote ou lote, até 18 linhas. Digite <b>nome da variante | preço em reais | código=quantidade</b>. Use 0 somente para estoque próprio. Repita a linha para permitir duas compras. Inclua apenas valores conferidos. O cálculo prioriza projetos completos e depois menor custo. Para exportar, comece o nome de cada lote pago pelo ID do anúncio. Use EXTRA no lugar dos códigos para equipamentos livres no carrinho manual.</p>
-<section><textarea id=lots rows=5 placeholder="Meu estoque | 0 | R10=3 R100=4&#10;Nome do kit | preço | C10=2 C100=2"></textarea>
-<p><label>Teto de compra (R$) <input id=cap type=number min=0 max=200 step=0.01 value=200></label> <label>Reserva para frete e taxas (R$) <input id=reserve type=number min=0 max=200 step=0.01 value=0></label></p>
-<p>Veja o menor subtotal para cada ganho de projetos marcados. Cada proposta é independente. O total final informado vale só para a última. Para conferir outra, ajuste o teto ao subtotal dela mais a reserva.</p>
-<p><button id=calc>Comparar combinações</button> <label>Total final conferido no AliExpress <input id=total size=8 placeholder="R$"></label></p>
-<button id=manual>Exportar todos os lotes pagos</button><div id=exports></div><div id=out></div></section>
-<h2>03　Caçar peças</h2>
-<p><a href="#lots">Voltar aos lotes ↑</a> · Links históricos e coletas locais. Preços de vitrine podem ser de outra variante. Confira pacote, vendedor, frete, impostos e cupons para 36707-223. Nenhum anúncio foi aprovado automaticamente.</p>
-<input id=filter placeholder="Buscar modelo, kit ou loja"> <select id=groups><option value="">Todas as categorias</option></select> <b id=count></b><div id=list></div>
+:root{color-scheme:dark;--bg:#101414;--panel:#1a2220;--line:#394440;--muted:#aebcb5;--lime:#ccff68;--orange:#ffc08a;--ink:#f4f6ed}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0%,#263a26 0,transparent 37%),var(--bg);font:15px/1.55 system-ui,sans-serif;color:var(--ink)}main,header,footer{max-width:1280px;margin:auto;padding:20px max(20px,3vw)}a{color:var(--lime)}button,input,select{font:inherit;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:#131917;padding:10px 13px;min-width:0}button{cursor:pointer;font-weight:700}button:hover{border-color:var(--lime)}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #fce19a;outline-offset:3px}button:disabled{opacity:.5;cursor:not-allowed}.primary{background:var(--lime);color:#102508;border-color:var(--lime)}.muted,small{color:var(--muted)}.eyebrow{font-size:12px;font-family:monospace;letter-spacing:.12em;color:var(--lime)}header{display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid var(--line)}.brand{font-size:28px;font-weight:900;letter-spacing:-.07em}.brand b{color:var(--lime)}.badge{font:12px monospace;padding:6px 9px;border:1px solid var(--line);border-radius:20px;color:var(--muted)}.hero{display:grid;grid-template-columns:1fr 300px;gap:24px;padding:20px 0 26px;align-items:center}.hero h1{font-size:clamp(36px,5.3vw,72px);line-height:1.02;letter-spacing:-.07em;margin:12px 0}.hero p{max-width:580px;font-size:17px;color:var(--muted)}.scope{border:1px solid var(--line);border-radius:12px;background:#101817;padding:18px}.scope svg{width:100%;display:block}.nav{display:flex;gap:8px;margin:0 0 22px}.nav button{flex:1;text-align:left;padding:14px;display:flex;gap:12px;align-items:center}.nav button[aria-current="step"]{border-color:var(--lime);background:#293722;color:var(--lime)}.num{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#34423a;flex:none}.panel{border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--panel);margin-bottom:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}.sound{min-height:175px;text-align:left;display:flex;flex-direction:column;gap:5px;padding:16px;background:linear-gradient(135deg,#2a382b,#151c19)}.sound[aria-pressed=true]{border:2px solid var(--lime);background:#334323}.sound strong{font-size:22px}.sound .icon{font-size:28px;color:var(--lime)}.sound small{font-weight:400}.row{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.row>*{flex:1;min-width:140px}label{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:13px}input[type=checkbox]{accent-color:var(--lime);width:18px;height:18px}.check{flex-direction:row;align-items:center;font-size:14px;color:var(--ink)}.checks{display:flex;flex-wrap:wrap;gap:8px 20px}.summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 0}.money{font:700 24px monospace;color:var(--lime)}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.toolbar input{flex:1}.toolbar select{max-width:220px}h2{font-size:27px;margin:0 0 8px;letter-spacing:-.04em}h3{margin:8px 0}.products{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.product{border:1px solid var(--line);padding:12px;border-radius:12px;background:#141b18;display:flex;flex-direction:column;gap:10px;min-width:0}.product h3{font-size:15px;line-height:1.4;margin:0;overflow-wrap:anywhere}.product .visual{position:relative;background:linear-gradient(135deg,#243b2d,#101a17);height:140px;display:grid;place-items:center;border-radius:8px;overflow:hidden}.visual img{width:100%;height:100%;object-fit:contain;position:absolute;background:#e1e7e0}.visual svg{width:86%;height:90%;color:var(--lime)}.caption{font-size:10px;position:absolute;bottom:0;right:0;padding:3px 6px;color:var(--ink);background:#101714e6;border-radius:5px}.product .toolbar{margin-top:auto}.product .toolbar button,.product .toolbar a{font-size:12px}.pill{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:4px 8px;color:var(--muted);font:11px monospace}.warn{color:var(--orange)}.sectionHead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.lot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}.lot b{overflow-wrap:anywhere}.plan{border:1px solid var(--line);border-radius:12px;padding:18px;background:#131a17;min-width:0}.plan.feature{border-color:var(--lime)}.plan ul{padding-left:18px}.plan .money{font-size:30px}.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:12px}.plan details{margin-top:12px;overflow-wrap:anywhere}.actions{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 0}.actions .primary{min-width:170px}details{margin:12px 0}summary{cursor:pointer;color:var(--lime);font-weight:700}.stockgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.stockgrid input{width:100%}.parts{display:grid;grid-template-columns:1fr 90px;gap:6px;align-items:center}.parts input{width:100%}.partitem{display:contents}.notice{border-left:3px solid var(--orange);background:#332920;padding:10px 14px;border-radius:6px}dialog{color:var(--ink);background:#1c2620;border:1px solid var(--line);border-radius:15px;max-width:min(660px,96vw);width:620px;max-height:90vh;overflow:auto;padding:20px}dialog::backdrop{background:#030807bb}dialog h2{font-size:22px}progress{width:100%;height:10px;accent-color:var(--lime)}[hidden]{display:none!important}footer{color:var(--muted);font-size:12px;border-top:1px solid var(--line)}@media(max-width:720px){.hero{grid-template-columns:1fr}.scope{display:none}.nav button{padding:10px;font-size:12px;gap:5px}.nav .num{width:22px;height:22px}.panel{padding:14px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.products{grid-template-columns:repeat(2,minmax(0,1fr))}.product .visual{height:110px}.product{padding:8px}.product .toolbar{flex-direction:column}.toolbar select{max-width:100%}.hero h1{font-size:44px}.brand{font-size:24px}}@media(max-width:360px){.products,.grid{grid-template-columns:1fr}}
+</style></head>
+<body><header><div class="brand">DIY<b>express</b> <span class="badge">2.0</span></div><div><span id="connection" class="badge">OFFLINE</span> <button id="exit" hidden>Sair</button> <a href="docs/Projetos.txt">Guia de sons</a></div></header>
+<main><div class="hero"><div><div class="eyebrow">LAB 01 • ÁUDIO DIY / BRASIL</div><h1>Seu próximo som,<br> peça por <span style="color:var(--lime)">peça.</span></h1><p>Explore circuitos, encontre componentes e compare kits pelo que realmente dá para tocar. Até R$ 200, sem gastar por gastar.</p></div><div class="scope"><div class="eyebrow">SIGNAL / DIYEXPRESS</div><svg viewBox="0 0 300 94" role="img" aria-label="Ilustração de uma forma de onda em osciloscópio"><defs><pattern id="grid" width="15" height="15" patternUnits="userSpaceOnUse"><path d="M15 0H0V15" fill="none" stroke="#32443a"/></pattern></defs><rect width="300" height="94" fill="url(#grid)"/><path d="M0 48h28V19h28v56h28V19h28v56h28V48h20l12-30 15 59 15-59 15 59 15-29h68" fill="none" stroke="#ccff68" stroke-width="3" stroke-linejoin="round"/></svg><small>COMPONENTES → CIRCUITO → SOM</small></div></div>
+<nav class="nav" aria-label="Etapas"><button data-step="1" aria-current="step"><span class="num">1</span> Escolher o som</button><button data-step="2"><span class="num">2</span> Encontrar peças</button><button data-step="3"><span class="num">3</span> Comparar e montar</button></nav>
+<section id="step1"><div class="panel"><h2>O que você quer construir?</h2><p class="muted">Escolha uma estação sonora. Cada opção vem com uma lista mínima revisável.</p><div id="soundCards" class="grid"></div><div id="soundDetail" class="notice" aria-live="polite"></div><details><summary>Personalizar experiências e modo de montagem</summary><div id="checks" class="checks"></div><div class="row"><label>Modo de montagem<select id="mode"><option value="serial">Remontagem: uma por vez</option><option value="simultaneous">Placas independentes: tocar juntos</option></select></label></div></details></div>
+<div class="panel"><h2>Seu orçamento</h2><div class="row"><label>Teto (R$)<input id="cap" type="number" min="0" max="200" step=".01" value="200"></label><label>Reserva (R$)<input id="reserve" type="number" min="0" max="200" step=".01" value="0"></label><label>CEP (opcional, não enviado)<input id="cep" type="text" inputmode="numeric" maxlength="9" placeholder="Somente para sua referência"></label></div><p class="muted">Frete e impostos não verificados ficam pendentes; a reserva cobre estimativas, não é um preço.</p><details><summary>Meu estoque e equipamentos externos</summary><p>Inclua apenas o que já possui. Monitor de linha de alta impedância, fonte de áudio e cabos são necessários de acordo com o circuito. Se faltarem, informe seu custo obrigatório adicional.</p><div id="stock" class="stockgrid"></div><div class="toolbar"><label>Importar estoque BOM (.csv)<input id="bomImport" type="file" accept=".csv,text/csv,text/plain"></label><button id="bomExport" type="button">Exportar estoque CSV</button><button id="bomNeed" type="button">Exportar faltas CSV</button></div><div id="bomNotice" role="status" class="muted"></div><div class="row"><label>Equipamentos externos faltantes (R$; orçamento reservado)<input type="number" id="extra" min="0" max="200" step=".01" value="0"></label></div><label class="check"><input id="externalOk" type="checkbox"> Confirmei equipamentos externos e ferramentas (próprios ou com custo reservado).</label></details><details><summary>Lista mínima de componentes</summary><div id="need"></div></details></div><div class="actions"><span id="budgetSummary" class="money">R$ 200,00</span><button class="primary" id="goFind">Encontrar o que falta →</button></div></section>
+<section id="step2" hidden><div class="panel"><div class="sectionHead"><h2>Garimpo de peças e kits</h2><span id="candidateCount" class="pill"></span></div><p class="muted">Os anúncios históricos são pistas, não ofertas confirmadas. Confira o pacote e a variante antes de incluir.</p><div class="toolbar"><button class="primary" id="crawl">Pesquisar faltas</button><button id="pause">Pausar</button><button id="resume">Retomar</button><button id="retry">Repetir falhas</button><button id="cancel">Cancelar</button><button id="newLot">Cadastrar peça manual</button></div><div id="progressWrap" hidden><progress id="progress" max="1" value="0"></progress><p id="status" role="status"></p></div><div class="toolbar"><label style="flex:1">Busca livre ou filtro de catálogo<input id="filter" placeholder="Ex.: kit CD40106, mixer, capacitor"></label><label>Categoria<select id="groups"><option value="">Todas</option></select></label><label>Tipo<select id="kind"><option value="">Todos</option><option value="kit">Kits</option><option value="single">Peças / equipamentos</option></select></label><button id="freeSearch">Buscar online</button></div><div class="toolbar"><label>Excluir termos<input id="exclude" placeholder="Ex.: SMD, SOIC"></label><label>Preço de vitrine máximo (R$)<input id="maxPrice" type="number" min="0" step=".01" placeholder="Opcional"></label><label class="check"><input id="onlyRead" type="checkbox"> Somente ofertas lidas</label></div><details><summary>Importar anúncios de outra ferramenta (JSON)</summary><p class="muted">Use somente metadados públicos de ofertas. O hub não solicita tokens ou login; itens importados são pistas e nunca entram automaticamente na proposta.</p><label>Arquivo JSON de ofertas<input id="providerImport" type="file" accept=".json,application/json"></label><p id="providerStatus" role="status"></p></details><div id="searchNotice" class="notice" hidden></div><div class="toolbar" aria-label="Visualização do catálogo"><button id="showAll">Todos</button><button id="showProducts">Produtos avulsos</button><button id="showKits">Kits e conjuntos</button></div><div class="summary"><b id="filterCount"></b><small>Imagens: fotografia da oferta lida, ou ilustração identificada.</small></div><div id="list" class="products"></div><button id="more" hidden>Mostrar mais anúncios</button></div>
+<div class="panel"><div class="sectionHead"><h2>Ofertas conferidas <span id="lotCount" class="pill">0</span></h2><button id="manualLot">+ Cadastrar</button></div><div id="lots"></div></div><div class="actions"><button data-step="1">← Voltar</button><button class="primary" id="compare">Comparar carrinhos →</button></div></section>
+<section id="step3" hidden><div class="panel"><div class="sectionHead"><h2>Mais som por real</h2><button id="recalc">Recalcular</button></div><p id="resultNotice" class="notice" role="status"></p><div class="plans" id="plans"></div><details><summary>Matriz e faltas técnicas</summary><div id="missing"></div></details></div><div class="actions"><button data-step="2">← Revisar ofertas</button><a href="https://www.aliexpress.com/p/shoppingcart/index.html" target="_blank" rel="noopener noreferrer">Abrir meu carrinho AliExpress ↗</a></div></section>
+</main><footer>DIYexpress • 2.0.0 | Nenhum pedido, pagamento ou remoção automatizados. Preços e fotos dependem da oferta e da variante. <a href="docs/Circuitos.txt">Circuitos</a> · <a href="docs/pesquisa-sourcing.md">Fontes do hub</a> · <a href="README.md">Início rápido</a></footer>
+<dialog id="lotDialog"><form id="lotForm"><h2>Conferir oferta</h2><p id="lotSource" class="muted"></p><label>Nome da peça ou kit<input id="lotName" required maxlength="180"></label><label>ID do anúncio (opcional)<input id="lotId" pattern="[0-9]{7,20}" inputmode="numeric"></label><label>Variante conferida<input id="variant" required maxlength="120" placeholder="Ex.: DIP14, pacote de 5"></label><div class="row"><label>Peças por pacote (informativo)<input id="packSize" type="number" min="1" max="100000" value="1"></label><label>Pacotes disponíveis para comparar<input id="maxPacks" type="number" min="1" max="20" value="1"></label></div><div class="row"><label>Preço de um pacote (R$)<input id="lotPrice" type="number" min=".01" max="200" step=".01" required></label><label>Frete por pacote (R$; vazio = pendente)<input id="shipping" type="number" min="0" step=".01"></label><label>Impostos por pacote (R$; vazio = pendente)<input id="tax" type="number" min="0" step=".01"></label></div><div class="row"><label>Desconto aplicado por pacote (R$)<input id="discount" type="number" min="0" step=".01" value="0"></label><label>Ou total entregue por pacote (R$)<input id="delivered" type="number" min="0" step=".01"></label></div><details open><summary>Componentes úteis identificados (editáveis)</summary><p class="muted">Informe a quantidade de cada peça no pacote. O nome simples já aparece abaixo; não é preciso saber os códigos.</p><div id="partFields" class="parts"></div></details><label class="check"><input id="confirmed" type="checkbox" required> Conferi a variante, o preço e o conteúdo do pacote.</label><p id="formError" class="warn" role="alert"></p><div class="actions"><button type="button" id="dismiss">Cancelar</button><button class="primary" type="submit">Salvar oferta conferida</button></div></form></dialog>
+<dialog id="reviewDialog"><h2>Revisão assistida do carrinho</h2><p>Abra cada oferta, confirme a variante, quantidade e preço. Nenhum item é adicionado automaticamente.</p><div id="reviewItems"></div><label>Total entregue da seleção, conferido no AliExpress (R$)<input id="reviewTotal" type="number" min="0" step=".01"></label><p id="reviewStatus" role="status"></p><div class="actions"><button id="closeReview">Fechar</button><button id="exportPlan">Exportar JSON avançado</button></div></dialog>
+<script>/* DIYexpress 2 — integer-centavo, inventory-aware basket solver. No network or checkout. */
+(function (root, factory) {
+  const api = factory()
+  if (typeof module === 'object' && module.exports) module.exports = api
+  else root.PatchOptimizer = api
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict'
+  // BB and BAT from v1 are migration aliases, not extra components.
+  const labels = Object.freeze({
+    BOARD:'Protoboard 830 pontos', JUMP:'Conjunto de jumpers', P:'Potenciômetro B100K linear com fios',
+    J:'Jack P10 TS fêmea com fios', HOLDER:'Suporte para 3 AAA com chave e fios', CELL:'Pilha AAA',
+    OSC:'CD40106BE DIP14', SEQ:'CD4017BE DIP16', R10:'Resistor 10 kΩ', R100:'Resistor 100 kΩ',
+    C10:'Capacitor 10 nF', C100:'Capacitor 100 nF', C1:'Capacitor 1 µF não polar',
+    E10:'Capacitor 10 µF radial', D:'Diodo 1N4148 axial'
+  })
+  const keys = Object.keys(labels)
+  const base = {BOARD:1,JUMP:1,P:1,J:1}
+  const osc = {...base,HOLDER:1,CELL:3,OSC:1,C100:1}
+  const beat = {...osc,SEQ:1,C100:2,P:2,E10:1,R10:1,R100:1,D:2,C10:1}
+  const projects = Object.freeze({
+    Synth:{...osc,P:2,R10:1,C10:1,C1:1,R100:1},
+    Drone:{...osc,P:3,R10:2,R100:2,C10:2,C1:1},
+    '8 passos':beat,
+    'Drum gate':{...beat,P:3,R10:2,R100:2,D:3,C1:1},
+    Clipper:{...base,J:2,D:2,C1:1,R10:1},
+    Filtro:{...base,J:2,C10:1,R10:1},
+    'Mixer passivo':{...base,J:3,R100:2},
+    'Tremolo quadrado':{...osc,J:2,P:2,R10:2,R100:2,E10:1,C1:2,D:1},
+    'Sirene de 2 tons':{...osc,P:3,R10:2,R100:3,E10:1,C10:2,C1:1,D:2}
+  })
+  const names = Object.keys(projects)
+  const presets = Object.freeze({
+    'A · FX passivos':['Clipper','Filtro','Mixer passivo'],
+    'B · Drone':['Synth','Drone','Sirene de 2 tons'],
+    'C · Ritmo':['Synth','Drone','8 passos','Drum gate','Sirene de 2 tons'],
+    'D · Bancada reconfigurável':names.slice(),
+    'E · Trio ao vivo':['Drone','Drum gate','Mixer passivo']
+  })
+  Object.values(projects).forEach(Object.freeze)
+  Object.values(presets).forEach(Object.freeze)
+  const safeCode = /^[A-Z][A-Z0-9_-]{0,31}$/
+  function int(n, name, max=100000000) {
+    if (!Number.isSafeInteger(n) || n<0 || n>max) throw new Error(name+' inválido.')
+    return n
+  }
+  function parseBRL(value) {
+    const s = String(value).trim().replace(/^R\$\s*/i,'')
+    const m = /^(\d{1,7})(?:[.,](\d{1,2}))?$/.exec(s)
+    if (!m) throw new Error('Digite um valor em reais, com no máximo dois centavos.')
+    return int(Number(m[1])*100+Number((m[2]||'').padEnd(2,'0')),'Preço')
+  }
+  const formatBRL = n => 'R$ '+(n/100).toFixed(2).replace('.',',')
+  function normaliseParts(parts={}) {
+    if (!parts || typeof parts!=='object' || Array.isArray(parts)) throw new Error('Componentes inválidos.')
+    const out = {}
+    const add=(k,n)=>{if(n)out[k]=int((out[k]||0)+n,'Quantidade',1000000)}
+    for (const [raw,n] of Object.entries(parts)) {
+      const k=raw.toUpperCase()
+      if(!safeCode.test(k))throw new Error('Código de peça inválido: '+raw)
+      int(n,'Quantidade',1000000)
+      if(k==='BB'){add('BOARD',n);add('JUMP',n)}
+      else if(k==='BAT'){add('HOLDER',n);add('CELL',3*n)}
+      else add(k,n)
+    }
+    return out
+  }
+  function validNames(selected) {
+    if(!Array.isArray(selected)||selected.some(n=>!Object.hasOwn(projects,n))) throw new Error('Projeto inválido.')
+    return [...new Set(selected)]
+  }
+  function needFor(selected,mode='serial',requiredExtras={}) {
+    selected=validNames(selected)
+    if(!['serial','simultaneous'].includes(mode))throw new Error('Modo inválido.')
+    const result={}
+    for(const name of selected) for(const [k,v] of Object.entries(projects[name]))
+      result[k]=mode==='serial'?Math.max(result[k]||0,v):(result[k]||0)+v
+    // Global mandatory equipment consumes its quantity once in every basket.
+    if(selected.length) for(const [k,v] of Object.entries(normaliseParts(requiredExtras)))result[k]=(result[k]||0)+v
+    return result
+  }
+  function gap(needs,stock) {
+    return Object.fromEntries(Object.entries(needs).filter(([k,n])=>n>(stock[k]||0)).map(([k,n])=>[k,n-(stock[k]||0)]))
+  }
+  function prepareLot(row,i) {
+    if(!row || typeof row!=='object') throw new Error('Lote inválido.')
+    if(row.priceCents==null || row.priceCents==='') return null
+    const price=int(row.priceCents,'Preço do pacote')
+    if(!price&&!row.confirmedFree) return null // Missing offers must never become free stock.
+    const discount=row.discountApplied===true?int(row.discountCents??0,'Desconto'):0
+    // Discounts may apply to merchandise; full delivered quotes can override the landed calculation.
+    if(discount>price)throw new Error('Desconto maior que o preço.')
+    const subtotal=price-discount
+    const ship=row.shippingCents==null?null:int(row.shippingCents,'Frete')
+    const tax=row.taxCents==null?null:int(row.taxCents,'Tributos')
+    const delivered=row.deliveredCents==null?null:int(row.deliveredCents,'Total entregue')
+    if(delivered!=null && delivered<subtotal)throw new Error('Total entregue menor que subtotal; confira desconto e preço.')
+    const cost=delivered??(subtotal+(ship??0)+(tax??0))
+    const pending=delivered==null&&(ship==null||tax==null)
+    const maxPacks=int(row.maxPacks??1,'Número de pacotes',1000)
+    return {...row,index:i,parts:normaliseParts(row.parts??{}),unitSubtotalCents:subtotal,
+      unitCostCents:cost,unitDeliveryCents:cost-subtotal,pending,maxPacks}
+  }
+  const maxSum = 2 ** names.length
+  function solve(opts) {
+    const selected=validNames(opts.selected??presets['C · Ritmo'])
+    if(!selected.length)throw new Error('Selecione ao menos um projeto.')
+    const mode=opts.mode??'serial'
+    const budget=int(opts.budgetCents??20000,'Teto',20000)
+    const reserve=int(opts.reserveCents??0,'Reserva',20000)
+    const stock=normaliseParts(opts.stock??{})
+    const extras=normaliseParts(opts.requiredExtras??{})
+    const needs=needFor(selected,mode,extras)
+    const rawLots=opts.lots??[]
+    if(!Array.isArray(rawLots)||rawLots.length>120)throw new Error('Use até 120 ofertas por comparação.')
+    const lots=rawLots.map(prepareLot).filter(Boolean)
+    const ignoredLots=rawLots.length-lots.length
+    const allKeys=[...new Set([...keys,...Object.keys(extras),...Object.keys(stock),...lots.flatMap(l=>Object.keys(l.parts))])]
+    const toVector=obj=>allKeys.map(k=>obj[k]||0)
+    const toObject=a=>Object.fromEntries(allKeys.map((k,i)=>[k,a[i]]).filter(([,v])=>v>0))
+    const fullNeeds=needFor(names,'simultaneous',extras)
+    const cap=toVector(fullNeeds)
+    const initial=toVector(stock)
+    // The search caps inventory only for state identity. Reported stock and leftovers are exact.
+    const rowVectors=lots.map(l=>toVector(l.parts))
+    const bitmask=selected.reduce((a,n)=>a|(1<<names.indexOf(n)),0)
+    const nsByMask=Array.from({length:maxSum},(_,m)=>names.filter((_,i)=>m&(1<<i)))
+    const sumByMask=nsByMask.map(ns=>toVector(needFor(ns,'simultaneous',extras)))
+    const keyOf=s=>s.q.map((n,j)=>Math.min(cap[j],n)).join(',')+'|'+Number(s.pending)+'|'+Math.min(reserve,s.delivery)
+    const fits=(q,need)=>q.every((n,j)=>n>=need[j])
+    const order=nsByMask.map((ns,m)=>m).sort((a,b)=>nsByMask[b].length-nsByMask[a].length||a-b)
+    const singletonMasks=names.map((_,i)=>1<<i)
+    const coverageCache=new Map()
+    function coverage(q) {
+      const k=q.map((n,j)=>Math.min(cap[j],n)).join(',')
+      let result=coverageCache.get(k);if(result)return result
+      let all=0
+      for(const m of singletonMasks)if(fits(q,sumByMask[m]))all|=m
+      const serial=all&bitmask
+      let simultaneous=0
+      for(const m of order){if((m&serial)===m&&fits(q,sumByMask[m])){simultaneous=m;break}}
+      result={all,serial,simultaneous,chosen:mode==='simultaneous'?simultaneous:serial}
+      coverageCache.set(k,result);return result
+    }
+    const count=m=>nsByMask[m].length
+    // Known delivery offsets the global contingency reserve. It is not added twice.
+    const held=s=>s.pending?Math.max(0,reserve-s.delivery):0
+    const effective=s=>s.cost+held(s)
+    const maxStates=int(opts.maxStates??25000,'Limite de busca',100000)
+    if(maxStates<1)throw new Error('Limite de busca inválido.')
+    let exact=true,visited=0
+    // Iterate combinations with one canonical representative for identical capped inventory and
+    // comparable delivery state. Never prune a partial route solely on pending reserve.
+    const addState=(s,i,packs)=>{
+      const lot=lots[i],vec=rowVectors[i]
+      return {q:s.q.map((n,j)=>n+vec[j]*packs), cost:s.cost+lot.unitCostCents*packs,
+        subtotal:s.subtotal+lot.unitSubtotalCents*packs,delivery:s.delivery+lot.unitDeliveryCents*packs,
+        pending:s.pending||lot.pending||packs>1&&lot.repeatDeliveryVerified!==true&&lot.unitDeliveryCents>0,
+        chosen:[...s.chosen,[i,packs]],n:s.n+packs}
+    }
+    function better(a,b) {
+      return !b||effective(a)<effective(b)||effective(a)===effective(b)&&(a.cost<b.cost||a.cost===b.cost&&(a.pending<b.pending||a.pending===b.pending&&a.n<b.n))
+    }
+    function enumerate(start, ceiling, forbid={}) {
+      let states=new Map([[keyOf(start),start]])
+      for(let i=0;i<lots.length;i++) {
+        const l=lots[i],v=rowVectors[i]
+        const next=new Map(states)
+        for(const s of states.values()) {
+          const useful=Math.max(0,...v.map((n,j)=>n?Math.ceil((cap[j]-s.q[j])/n):0))
+          const limit=Math.min(useful,l.maxPacks-(forbid[i]||0),l.unitCostCents?Math.floor((ceiling-s.cost)/l.unitCostCents):l.maxPacks)
+          for(let n=1;n<=limit;n++) {
+            const t=addState(s,i,n)
+            visited++
+            const k=keyOf(t),prior=next.get(k)
+            if(better(t,prior))next.set(k,t)
+          }
+        }
+        if(next.size>maxStates){
+          exact=false
+          // Bounded fallback prioritizes viable project coverage, then partial required coverage.
+          const ranking=[...next.values()].map(s=>[s,count(coverage(s.q).chosen),s.q.reduce((a,n,j)=>a+Math.min(cap[j],n)/(cap[j]||1),0)])
+          ranking.sort((a,b)=>b[1]-a[1]||b[2]-a[2]||effective(a[0])-effective(b[0]))
+          states=new Map(ranking.slice(0,maxStates).map(([s])=>[keyOf(s),s]))
+        }else states=next
+      }
+      return [...states.values()]
+    }
+    const start={q:initial,cost:0,subtotal:0,delivery:0,pending:false,chosen:[],n:0}
+    const states=enumerate(start,budget)
+    const byCount=new Map()
+    for(const s of states){
+      if(effective(s)>budget)continue
+      const cv=coverage(s.q),n=count(cv.chosen)
+      if(!n)continue
+      const previous=byCount.get(n)
+      if(!previous||better(s,previous)||effective(s)===effective(previous)&&s.cost===previous.cost&&count(cv.all)>count(coverage(previous.q).all))byCount.set(n,s)
+    }
+    const ranked=[...byCount.entries()].sort((a,b)=>a[0]-b[0]).filter(([n,s])=>![...byCount].some(([m,t])=>m>n&&effective(t)<=effective(s)))
+    function makePlan(s) {
+      const cv=coverage(s.q), chosen=selected.filter(n=>cv.chosen&(1<<names.indexOf(n)))
+      const serialProjects=names.filter(n=>cv.all&(1<<names.indexOf(n)))
+      const simultaneousProjects=selected.filter(n=>cv.simultaneous&(1<<names.indexOf(n)))
+      const used=toVector(needFor(chosen,mode,extras))
+      const remaining=toObject(s.q.map((n,j)=>Math.max(0,n-used[j])))
+      const usefulNeed=used.map((n,j)=>Math.max(0,n-initial[j]))
+      const items=s.chosen.map(([i,packs])=>{
+        const lot=lots[i],parts={}
+        let usefulParts=0
+        allKeys.forEach((k,j)=>{
+          const n=Math.min(usefulNeed[j],rowVectors[i][j]*packs)
+          if(n>0){parts[k]=n;usefulParts+=n;usefulNeed[j]-=n}
+        })
+        const costCents=lot.unitCostCents*packs
+        return {...lot,packs,costCents,subtotalCents:lot.unitSubtotalCents*packs,usefulParts,usefulPartCounts:parts,
+          unitUsefulCents:usefulParts?costCents/usefulParts:null}
+      })
+      const inventory=toObject(s.q)
+      const missingByProject={}
+      for(const n of selected.filter(n=>!chosen.includes(n))){
+        const requirement=mode==='simultaneous'?needFor([...chosen,n],mode,extras):needFor([n],mode,extras)
+        missingByProject[n]=gap(requirement,inventory)
+      }
+      return {costCents:s.cost,subtotalCents:s.subtotal,knownDeliveryCents:s.delivery,
+        deliveryPending:s.pending,finalTotalVerified:false,reserveHeldCents:held(s),
+        remainingBudgetCents:budget-effective(s),selectedProjects:chosen,serialProjects,simultaneousProjects,items,
+        stock:{...stock},inventory,remaining,missing:gap(needs,inventory),missingByProject,
+        additionalCents:null,nextProjects:[],nextRequiresReplacement:false,additionalItems:[]}
+    }
+    const plans=ranked.map(([,s])=>makePlan(s))
+    // Find the least-cost *additional* known lots that keep current projects and unlock another.
+    // The search ceiling is the legal R$200 overall limit, not the current lower selected budget.
+    // Relative costs are never inferred from two unrelated baskets.
+    for(let j=0;j<plans.length;j++){
+      const current=ranked[j][1],plan=plans[j],cv=coverage(current.q)
+      if(plan.selectedProjects.length===selected.length||current.cost>20000)continue
+      const currentPacks=Object.fromEntries(current.chosen)
+      let candidate=null,addedMask=0
+      const extensionStart={...current,chosen:[],n:0}
+      const extension=enumerate(extensionStart,20000,currentPacks)
+      for(const t of extension){
+        if(t.cost===current.cost&&t.chosen.length===0)continue
+        if(effective(t)>20000)continue
+        const individual=coverage(t.q).serial
+        // In simultaneous mode find a feasible superset, not merely another arbitrary max-size set.
+        let mask=individual
+        if(mode==='simultaneous')mask=order.find(m=>(m&individual)===m&&(m&cv.chosen)===cv.chosen&&fits(t.q,sumByMask[m]))??0
+        if((mask&cv.chosen)!==cv.chosen||count(mask)<=count(cv.chosen))continue
+        if(!candidate||t.cost<candidate.cost||t.cost===candidate.cost&&count(mask)>count(addedMask)){candidate=t;addedMask=mask}
+      }
+      if(candidate){
+        plan.additionalCents=candidate.cost-current.cost
+        plan.nextProjects=selected.filter(n=>(addedMask&~cv.chosen)&(1<<names.indexOf(n)))
+        plan.additionalItems=candidate.chosen.map(([i,packs])=>({...lots[i],packs,costCents:lots[i].unitCostCents*packs}))
+        plan.expansionWithinBudget=effective(candidate)<=budget
+      }
+    }
+    const cheapest=plans[0]??null,best=plans.at(-1)??null,next=plans.length>2?plans[1]:null
+    return {plans,cheapest,best,next,missing:gap(needs,stock),needs,exact,visited,ignoredLots}
+  }
+  // A landed checkout quote belongs to the exact current basket. Suggest reductions, but
+  // shipping/tax/coupon recalculation means the resulting total can only be estimated.
+  function proposeCuts(plan,opts) {
+    if(!plan||!Array.isArray(plan.items))throw new Error('Escolha um carrinho.')
+    const budget=int(opts.budgetCents,'Teto',20000)
+    const verified=int(opts.verifiedTotalCents,'Total entregue')
+    if(verified<=budget)return {removed:[],lostProjects:[],estimatedFinalCents:verified,requiresRequote:false,withinEstimate:true,exact:true}
+    const overshoot=verified-budget
+    const trim=plan.items.map((l,i)=>({...l,maxPacks:l.packs,cutKey:i}))
+    const comparison=solve({selected:opts.selected??plan.selectedProjects,mode:opts.mode??'serial',
+      stock:plan.stock,requiredExtras:opts.requiredExtras??{},budgetCents:Math.max(0,plan.costCents-overshoot),
+      reserveCents:0,lots:trim,maxStates:opts.maxStates??4000})
+    const chosen=comparison.best, kept=Object.fromEntries((chosen?.items??[]).map(l=>[l.cutKey,l.packs]))
+    const removed=trim.filter(l=>l.packs>(kept[l.cutKey]||0)).map(l=>{
+      const packs=l.packs-(kept[l.cutKey]||0)
+      return {...l,packs,estimatedSavingsCents:l.unitCostCents*packs}
+    })
+    const estimatedFinalCents=Math.max(0,verified-removed.reduce((s,l)=>s+l.estimatedSavingsCents,0))
+    const lostProjects=plan.selectedProjects.filter(n=>!chosen?.selectedProjects.includes(n))
+    return {removed,lostProjects,estimatedFinalCents,requiresRequote:true,withinEstimate:estimatedFinalCents<=budget,exact:comparison.exact}
+  }
+  return Object.freeze({labels,keys,projects,presets,normaliseParts,needFor,solve,proposeCuts,parseBRL,formatBRL})
+})
+</script><script>/* DIYexpress — local parts list interchange, compatible with Circuit2DSP's documented CSV. */
+;(function (root,factory) {
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('./optimizer.js'))
+  else root.PatchBOM=factory(root.PatchOptimizer)
+})(typeof globalThis!=='undefined'?globalThis:this,function (optimizer) {
+  'use strict'
+  const definitions={
+    R10:['R','10k','Confira a resistência, tolerância e potência do resistor.'],
+    R100:['R','100k','Confira a resistência, tolerância e potência do resistor.'],
+    C10:['C','10nF','Confira tensão, tipo e valor nominal.'],
+    C100:['C','100nF','Confira tensão, tipo e valor nominal.'],
+    C1:['C','1uF','Confirme capacitor não polar e tensão adequada.'],
+    E10:['C','10uF','Confirme capacitor radial, polaridade e tensão.'],
+    P:['VR','100k','Confirme potenciômetro linear B100K, terminais e fios.'],
+    OSC:['IC','CD40106BE','Confirme o sufixo BE, encapsulamento DIP14 e pinagem.'],
+    SEQ:['IC','CD4017BE','Confirme o sufixo BE, encapsulamento DIP16 e pinagem.'],
+    D:['D','1N4148','Confirme tipo e encapsulamento axial.'],
+    BOARD:['BOARD','830pt','Confirme protoboard e contatos.'],
+    JUMP:['JUMP','set','Confirme conjunto de jumpers suficiente por placa.'],
+    HOLDER:['HOLDER','3AAA','Confirme suporte 3 AAA com chave e fios.'],
+    CELL:['CELL','AAA','Confirme pilhas AAA adequadas.'],
+    J:['JACK','P10-TS','Confirme jack fêmea TS mono com fios/adaptação.']
+  }
+  const circuitTypes=new Set(['R','C','VR','IC','D'])
+  function parseRows(text) {
+    if(typeof text!=='string'||text.length>500000)throw Error('CSV muito grande ou inválido.')
+    text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n')
+    const first=text.split('\n').find(x=>x.trim())||''
+    const delim=first.includes(',')?',':first.includes(';')?';':null
+    if(!delim)return text.split('\n').map((v,i)=>({line:i+1,cells:v.trim().split(/\s+/)})).filter(x=>x.cells[0])
+    let line=1,cells=[],field='',rows=[],quoted=false,afterQuote=false,start=1
+    const finishField=()=>{cells.push(field.trim());field='';afterQuote=false}
+    const finishRow=()=>{finishField();if(cells.some(Boolean))rows.push({line:start,cells});cells=[];start=line+1}
+    for(let i=0;i<text.length;i++){
+      const c=text[i]
+      if(quoted){
+        if(c==='"'){if(text[i+1]==='"'){field+='"';i++}else{quoted=false;afterQuote=true}}
+        else {field+=c;if(c==='\n')line++}
+      }else if(c===delim)finishField()
+      else if(c==='\n'){finishRow();line++}
+      else if(c==='"'){if(field.trim()||afterQuote)throw Error('CSV inválido na linha '+line+'.');quoted=true}
+      else if(afterQuote&&!/\s/.test(c))throw Error('CSV inválido após aspas na linha '+line+'.')
+      else field+=c
+    }
+    if(quoted)throw Error('CSV com aspas abertas na linha '+start+'.')
+    if(field||cells.length)finishRow()
+    return rows
+  }
+  // Preserve uppercase M/m distinction; don't mistake 10 megaohms for 10 milliohms.
+  function resistance(v) {
+    const s=v.trim().replace(/Ω|ohms?/gi,'').trim()
+    const m=/^(\d+(?:\.\d+)?)([kKmM]|meg)?$/i.exec(s)
+    if(!m)return null
+    const u=m[2]||''
+    const factor=u==='M'||u.toLowerCase()==='meg'?1e6:u==='m'?1e-3:u.toLowerCase()==='k'?1e3:1
+    return Number(m[1])*factor
+  }
+  function capacitance(v){
+    const s=v.trim().replace(/[μµ]/g,'u')
+    const m=/^(\d+(?:\.\d+)?)(p|n|u|m)?(?:F)?$/i.exec(s)
+    if(!m)return null
+    // Nominal values are measured as picofarads. No guessing resistor-like codes (104).
+    const scale={p:1,n:1000,u:1000000,m:1000000000}
+    if(!m[2])return /f$/i.test(s)?Number(m[1])*1e12:null
+    return Number(m[1])*scale[m[2].toLowerCase()]
+  }
+  function codeFor(type,value) {
+    const t=type.toUpperCase(),v=value.trim()
+    if(t==='R')return ({10000:'R10',100000:'R100'})[resistance(v)]||null
+    if(t==='VR')return resistance(v)===100000||v.toUpperCase()==='B100K'?'P':null
+    if(t==='C')return ({10000:'C10',100000:'C100',1000000:'C1',10000000:'E10'})[capacitance(v)]||null
+    if(t==='IC')return ({CD40106BE:'OSC',CD4017BE:'SEQ'})[v.toUpperCase()]||null
+    if(t==='D')return v.toUpperCase()==='1N4148'?'D':null
+    for(const [code,[kind,val]]of Object.entries(definitions))if(!circuitTypes.has(kind)&&t===kind&&v.toUpperCase()===val.toUpperCase())return code
+    return null
+  }
+  function importCSV(text){
+    let entries=parseRows(text)
+    if(entries[0]?.cells.map(x=>x.toLowerCase()).join(',')==='type,value,qty')entries=entries.slice(1)
+    if(entries.length>10000)throw Error('CSV tem mais de 10.000 linhas.')
+    const rows=[],parts={},unmapped=[],reviewRequired=[]
+    for(const {line,cells}of entries){
+      const [type,value,qty]=cells
+      if(cells.length!==3||!type||!value||type.length>32||value.length>256||/[\p{Cc}\p{Cf}]/u.test(type+value))throw Error('CSV inválido na linha '+line+'.')
+      if(!/^[1-9]\d{0,5}$/.test(qty))throw Error('Quantidade inválida na linha '+line+'.')
+      const n=Number(qty),code=codeFor(type,value),row={type,value,qty:n,line,code}
+      rows.push(row)
+      if(!code){unmapped.push({...row,reason:'Sem correspondência nominal exata na matriz DIYexpress.'});continue}
+      const sum=(parts[code]||0)+n
+      if(sum>999999)throw Error('Quantidade acumulada inválida na linha '+line+'.')
+      parts[code]=sum
+      reviewRequired.push({...row,note:definitions[code][2]})
+    }
+    return {parts,unmapped,rows,reviewRequired}
+  }
+  function exportReport(parts,opts={}){
+    if(!optimizer)throw Error('Carregue o otimizador antes da troca CSV.')
+    parts=optimizer.normaliseParts(parts)
+    const lines=['type,value,qty'],omitted={}
+    for(const [code,n] of Object.entries(parts)){
+      const spec=definitions[code]
+      if(n>999999)throw Error('Quantidade grande demais para CSV: '+code)
+      if(!spec||(!opts.includeExtras&&!circuitTypes.has(spec[0]))){omitted[code]=n;continue}
+      lines.push([spec[0],spec[1],n].join(','))
+    }
+    return {csv:lines.join('\r\n')+'\r\n',omitted,requiresReview:true}
+  }
+  const exportCSV=(parts,opts)=>exportReport(parts,opts).csv
+  return Object.freeze({importCSV,exportCSV,exportReport})
+})
+</script><script>/* DIYexpress native local sourcing normalization.
+ * MIT helper fragments adapted from:
+ *  - Electronic Parts Finder MCP, copyright 2026 Parts Finder Contributors
+ *    src/search/ranking.ts @ bd7cf9505856d60710009671357ae0c086b9ed99
+ *  - AliSearcher, copyright 2019 Yegor
+ *    src/entities/product.ts @ 08587c07906461799abfa46c36ef803e55f10b45
+ * Complete notices: docs/licenses/parts-finder-mcp.txt and docs/licenses/AliSearcher.txt.
+ */
+;(function(root,factory){
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('./optimizer.js'))
+  else root.PatchSourcing=factory(root.PatchOptimizer)
+})(typeof globalThis!=='undefined'?globalThis:this,function(optimizer){
+  'use strict'
+  // Parts Finder MCP's exact part-number normalization, translated from TypeScript.
+  function normalizePartNumber(value) {
+    return (value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+  // AliSearcher's original min-per-title lot parser, expanded to Portuguese and
+  // all displayed alternatives. A title remains a lead; this does not verify quantity.
+  const regLotByDesc=/\b(?:(\d+)\s*[-–]\s*)?(\d+)\s*(?:pcs?\b|pieces?\b|unidades?\b|peças?\b|pçs?\b)/gi
+  function packHint(text){
+    const counts=[]
+    for(const m of String(text).matchAll(regLotByDesc)){
+      if(m[1])counts.push(Number(m[1]))
+      counts.push(Number(m[2]))
+    }
+    if(!counts.length||counts.some(n=>!Number.isInteger(n)||n<1||n>999999))return null
+    const min=Math.min(...counts),max=Math.max(...counts)
+    return {min,max,ambiguous:min!==max}
+  }
+  const clean=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+  function recognise(title){
+    const text=clean(title).replace(/[μµ]/g,'u')
+    const hints=[]
+    const add=(code,re)=>{const m=text.match(re);if(m)hints.push({code,evidence:m[0].trim()})}
+    add('OSC',/\bcd[ -]?40106[ -]?be\b/)
+    add('SEQ',/\bcd[ -]?4017[ -]?be\b/)
+    add('D',/\b1n[ -]?4148\b/)
+    if(/\b(?:resist(?:or|ores|ors|encia)|ohm|[rR]\d+)\b|Ω/i.test(text)){
+      add('R10',/(?<![\d.,])\b(?:10\s*k(?:ohms?)?|10000\s*(?:ohms?|Ω))\b/)
+      add('R100',/(?<![\d.,])\b(?:100\s*k(?:ohms?)?|100000\s*(?:ohms?|Ω))\b/)
+    }
+    if(/\b(?:capacitor(?:es|s)?|condensador)\b|\d\s*[nup]f\b/.test(text)){
+      add('C10',/(?<![\d.,])\b(?:10\s*nf|0[.,]01\s*uf|10000\s*pf)\b/)
+      add('C100',/(?<![\d.,])\b(?:100\s*nf|0[.,]1\s*uf|100000\s*pf)\b/)
+      add('C1',/(?<![\d.,])\b(?:1\s*uf|1000\s*nf)\b/)
+      add('E10',/(?<![\d.,])\b(?:10\s*uf|10000\s*nf)\b/)
+    }
+    add('P',/\bb\s*100\s*k\b/)
+    if(/\b(?:breadboard|protoboard)\b/.test(text))add('BOARD',/\b830\b/)
+    add('JUMP',/\b(?:jumper wires?|jumpers?|fios jumper)\b/)
+    if(/\b(?:holder|suporte|case|caixa)\b/.test(text))add('HOLDER',/\b3\s*aaa\b/)
+    // Never infer individual batteries from holders that are sold separately.
+    if(!/\b(?:holder|suporte|case|caixa)\b/.test(text)&&/\b(?:battery|batteries|pilhas?)\b/.test(text))add('CELL',/\baaa\b/)
+    if(/\b(?:jack|femea|female)\b/.test(text))add('J',/\b(?:p10|6[.,]35\s*mm)\b.*\b(?:mono|ts)\b/)
+    return {hints,pack:packHint(title),reviewRequired:true}
+  }
+  const aliases={
+    resistor:['resistor','resistors','resistores','resistencia'],capacitor:['capacitor','capacitors','capacitores','condensador'],
+    board:['breadboard','protoboard'],diode:['diode','diodes','diodo','diodos'],pot:['potentiometer','potenciometro','pot'],
+    wire:['jumper','jumpers','fio','fios','wire','wires'],kit:['kit','set','conjunto'],
+    holder:['holder','suporte'],battery:['battery','batteries','pilha','pilhas']
+  }
+  const stop=new Set(['a','an','and','by','for','in','of','on','or','the','to','with','de','da','do','dos','das','para','com','e']) // Adapted from Parts Finder stopWords.
+  const groups=new Map(Object.entries(aliases).flatMap(([k,a])=>a.map(x=>[x,k])))
+  function tokens(s){return clean(s).replace(/[^a-z0-9]+/g,' ').trim().split(/\s+/).filter(v=>v&&!stop.has(v)).map(x=>groups.get(x)||x)}
+  function priceOf(row){
+    const value=row.deliveredCents??row.priceCents
+    return Number.isSafeInteger(value)&&value>0?value:null
+  }
+  function usefulUnit(row,wanted,price){
+    if(!row.parts||price==null||!optimizer)return null
+    const p=optimizer.normaliseParts(row.parts)
+    const n=Object.entries(wanted).reduce((sum,[k,q])=>sum+Math.min(q,p[k]||0),0)
+    // Native adaptation of AliSearcher's unitPriceRaw: count only useful confirmed quantities.
+    return n?price/n:null
+  }
+  function rankOffers(rows,query='',opts={}){
+    if(!Array.isArray(rows))throw Error('Lista inválida.')
+    const target=new Set(tokens(query)),exclude=tokens(opts.exclude||'')
+    const wanted=optimizer?optimizer.normaliseParts(opts.wantedParts??{}):{}
+    const wantedKeys=Object.keys(wanted),targetMpn=normalizePartNumber(String(query))
+    const queryLooksMpn=/^(?:cd\s?\d+[a-z]+|1n\s?\d+)$/i.test(String(query).trim())
+    return rows.map((row,index)=>{
+      const title=[row.name??row.title??'',row.variant??'',row.group??''].join(' ')
+      const available=new Set(tokens(title))
+      const r=recognise(title)
+      const matched=[...target].filter(t=>available.has(t)).length
+      const useful=new Set([...r.hints.map(x=>x.code),...Object.keys(row.parts??{})].filter(k=>wantedKeys.includes(k))).size
+      // Exact known package/suffix first, then normalized search tokens and wanted families.
+      const exact=queryLooksMpn&&r.hints.some(x=>normalizePartNumber(x.evidence)===targetMpn)
+      const score=(exact?100:0)+matched*12+useful*18+(priceOf(row)!=null?2:0)
+      const price=priceOf(row)
+      const unitUsefulCents=usefulUnit(row,wanted,price)
+      const checklist=['Confirme variante, fabricante e encapsulamento.', 'Confirme o conteúdo do pacote e quantidade de cada valor.', 'Confira preço entregue; frete, tributos e desconto podem variar.']
+      if(r.pack?.ambiguous)checklist.unshift('Título exibe mais de uma quantidade; escolha a variante real.')
+      if(r.hints.length)checklist.unshift('Correspondência nominal é uma hipótese de busca, não compatibilidade verificada.')
+      return {row,index,available,sourcing:{...r,score,priceKnown:price!=null,priceCents:price,unitUsefulCents,checklist}}
+    }).filter(x=>!exclude.some(t=>x.available.has(t))&&!(Number.isInteger(opts.maxPriceCents)&&x.sourcing.priceKnown&&x.sourcing.priceCents>opts.maxPriceCents))
+      .sort((a,b)=>b.sourcing.score-a.sourcing.score||(a.sourcing.unitUsefulCents??Infinity)-(b.sourcing.unitUsefulCents??Infinity)||a.index-b.index)
+      .map(x=>({...x.row,sourcing:x.sourcing}))
+  }
+  return Object.freeze({recognise,rankOffers,normalizePartNumber,packHint})
+})
+</script><script>/* Local import gateway for public offer metadata. No provider API, credentials or checkout. */
+;(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.PatchProviders=factory()})(typeof globalThis!=='undefined'?globalThis:this,function(){
+'use strict'
+const ids=/^\d{7,20}$/,clean=(v,n=250)=>typeof v==='string'?v.replace(/[\p{Cc}\p{Cf}]/gu,' ').trim().slice(0,n):''
+function productId(x){
+ const explicit=String(x.id??x.product_id??x.productId??'')
+ if(ids.test(explicit))return explicit
+ try{const u=new URL(x.url??x.product_url??x.productUrl??'');if(u.protocol==='https:'&&/(^|\.)aliexpress\.com$/.test(u.hostname))return u.pathname.match(/^\/item\/(\d{7,20})\.html$/)?.[1]}catch{}
+}
+function image(v){
+ try{const u=new URL(v);if(u.protocol==='https:'&&!u.username&&!u.password&&/(^|\.)(alicdn\.com|aliexpress-media\.com)$/.test(u.hostname)){u.search='';u.hash='';return u.href}}catch{}return null
+}
+function importOffers(json){
+ const payload=typeof json==='string'?JSON.parse(json):json
+ const rows=Array.isArray(payload)?payload:payload?.products??payload?.items??payload?.results??payload?.data?.products??payload?.data
+ if(!Array.isArray(rows)||rows.length>500)throw Error('Use um array de até 500 anúncios públicos.')
+ let rejected=0
+ const out=[]
+ for(const x of rows){
+  if(!x||typeof x!=='object'||Array.isArray(x)){rejected++;continue}
+  const id=productId(x),title=clean(x.title??x.name??x.product_title,450)
+  if(!id||!title){rejected++;continue}
+  const variant=clean(x.variant??x.sku_name,120),currency=clean(x.currency??x.price_currency,6).toUpperCase(),raw=x.priceCents??x.price_cents
+  // Only explicit integer centavos with BRL. No conversion or inferred price range.
+  const cents=currency==='BRL'&&Number.isSafeInteger(raw)&&raw>0?raw:null
+  const date=clean(x.date??x.observed_at,50)
+  out.push({id,title,variant,group:'Importados • dados públicos',image:image(x.image??x.image_url??x.imageUrl??x.product_image),priceCents:cents,price:cents?'R$ '+(cents/100).toFixed(2).replace('.',',')+' (importado)':'',imported:true,date:date&&Number.isFinite(Date.parse(date))?new Date(date).toISOString():undefined,source:'arquivo do usuário; não conferido'})
+ }
+ const unique=[...new Map(out.map(x=>[x.id+'|'+x.variant,x])).values()]
+ return {rows:unique,rejected,duplicates:out.length-unique.length}
+}
+return Object.freeze({importOffers})
+})
+</script>
 <script>
-const rows=[{"title":"Kit de ferro de solda elétrico de 60 W com temperatura ajustável, pontas de solda, bomba de dessolda e suporte para ferro para reparo de circuitos eletrônicos","group":"v5","id":"1005013377911092"},{"title":"Ferro solda Ferro de solda usb mini pequeno conjunto de ferro de solda portátil doméstico tipo-c interface 600mah bateria temperatura ajustável","group":"v5","id":"1005007474070926"},{"title":"Fnirsi DWS-200 estação de solda 200w c210 c245 alça de ferro de solda com solda ajudando mão estação de retrabalho de soldagem eletrônica","group":"v5","id":"1005007327187617"},{"title":"Yihua 926led-iii kit de ferro de solda elétrica digital com mãos ajudando 960i temperatura ajustável estação de solda portátil","group":"v5","id":"4001283051045"},{"title":"Suporte Aoifn, conjunto de 2 a 20 peças: suporte magnético para soldagem, com pinças tipo jacaré e caixa de armazenamento, ideal para reparos eletrónicos e projetos de bricolage.","group":"v5","id":"1005013235690605"},{"title":"Kit de Ferro de Solda 220V 60W com 15 Peças 450 ° Conjunto de Ferramentas de Soldagem com Temperatura Ajustável e Sugador de Solda, Fio de Estanho, Plugue EU","group":"v5","id":"1005011567943893"},{"title":"Kit de Ferro de Solda 220V 60W com 15 Peças 450 ° Conjunto de Ferramentas de Soldagem com Temperatura Ajustável e Sugador de Solda, Fio de Estanho, Plugue EU","group":"v5","id":"1005012038600219"},{"title":"Suporte para ferro de solda elétrico com almofadas de esponja para limpeza suporte universal resistente a altas temperaturas","group":"v5","id":"1005013877526322"},{"title":"Kit ferro solda Kit de ferro de solda elétrico digital sem fio USB Temperatura ajustável sem fio 300-450 ℃ Ferramenta de solda de soldagem inteligente","group":"v5","id":"1005009465242650"},{"title":"15 pçs/lote CD40106BCN CD40106BE Brand-new DIP-14","group":"v5","id":"1005009559595532"},{"title":"5-100PCS LNK305GN LNK305 CD40106BE CD40106 AR9331-AL3A AR9331 SR5100 S9014 MMBT9014 W39V040FBP W39V040","group":"v5","id":"1005012549086001"},{"title":"50pcs CD40106BE CD4511BE CD4518BE CD4528BE CD4538BE CD40106 CD4511 CD4518 CD4528 CD4538","group":"v5","id":"1005010456146329"},{"title":"CD40106BE CD40109BE (10 peças) 100% Novo CD40106BE CD40109BE CD40110BE CD40174BE CD40175BE DIP","group":"v5","id":"1005008158925858"},{"title":"10 unidades/lote CD4011BE CD4013BE CD4001BE CD40106BE CD4069UBE CD4066BE CD4093BE CD4541BE CD4081BE CD4070BE CD4071BE CD4007UBE","group":"v5","id":"1005013299545771"},{"title":"10pcs CD4093BE CD4094BE CD4511BE DIP CD4520BE CD4541BE CD4543BE CD40106BE","group":"v5","id":"1005009610848291"},{"title":"1PCS-50PCS OPA340PA OPA340 ALC271 271 MB10F MB10 IRLML5203TRPBF H CD40106BE CD40106 AT91SAM7S256B-AU AT91SAM7S256-AU","group":"v5","id":"1005012202186718"},{"title":"CD40106BE DIP 10/PCS Novo CD4015BE CD4019BE CD4060BE CD4066BE CD4069BE CD4070BE CD4071BE CD4093BE CD4094BE CD40106BE DIP Em Estoque","group":"v5","id":"1005009624775842"},{"title":"PCF7947AT PCF7947 CD40106BE AM26LS32ACCDR AM26LS32C TDA15063H1/N1C81 TDA15063H1 LM2907N LM2907 IRF7103TRPBF IRF7103 F7103","group":"v5","id":"1005012415568713"},{"title":"PCA9555PW PCA9555 LM380N-8 LM380 CD40106BE H27U1G8F2BTR-BC H27U1G8F2BTR SIL9023CTU SIL9023 ISL6265AHRTZ ISL6265AHRT 6265AHRTZ","group":"v5","id":"1005012185253002"},{"title":"5-100 unidades LM2576T-5.0 LM2576T CXA2069Q CXA2069 CSC2313F CSC2313 FDC606P 606 LA78145 78145 CD40106BE CD40106","group":"v5","id":"1005012636685993"},{"title":"CD40106BE (10 peças) 100% Novo CD40109BE CD40106BE CD40110BE CD40174BE CD40175BE DIP","group":"v5","id":"1005013591559723"},{"title":"MERGULHO, 10PCS, CD4042BE CD4044BE CD4049BE CD4050BE CD4068BE CD4081BE CD4011BE CD4013BE CD4015BE MERGULHO","group":"v5","id":"1005007018122063"},{"title":"5-25 Peças CD4017BE CD4001 CD4007 CD4011 CD4012 CD4013 CD4017 CD4027 CD4046 CD4047 CD4049 CD4050 CD4051 CD4052 DIP16 DIP14 Circuito Integrado","group":"v5","id":"1005012962613072"},{"title":"Navio grátis AD7705BNZ AD7705BN AD7705B AD7705 CD4014BE CD4014 CD4017 CD4017B CD4017BE 4017 CD40192BE CD40192 CD4021BE CD4021 4021","group":"v5","id":"1005009145455106"},{"title":"CD4017BE 10Pcs DIP16 10Pcs CD4017BE CD4001 CD4007 CD4011 CD4012 CD4013 CD4017 CD4027 CD4046 CD4047 CD4049 CD4050 CD4051 CD4052 DIP16 DIP14 Chip IC","group":"v5","id":"1005004935378753"},{"title":"CD4017 DIP-16 CD4017BE","group":"v5","id":"1005012594816706"},{"title":"CD4022BE CD4022 CD4021BE CD4021 CD4020BE CD4020 CD4017BE CD4017 CD40174BE CD40174 CD4015BE CD4015BE DIP-16","group":"v5","id":"1005012212658954"},{"title":"(1-10 peças) ULN2003APG ULN2003AP ULN2003 ULN2004APG ULN2004AN ULN2004 CD4017BE CD4017 CD4046BE CD4046 DIP-16","group":"v5","id":"1005012305124706"},{"title":"CD4017BE CD4013BE CD4020BE CD4001BE CD4013BE CD4011BE CD4015BE CD4016BE CD4017BE CD4018BE CD4020BE CD4021BE CD4023BE CD4024BE CD4026BE CD4027BE CD4007UBE","group":"v5","id":"1005012602511923"},{"title":"10 PÇS/LOTE CD4017 CD4017B CD4017BE 4017 DECADE COUNTER DivIDOR IC Circuito Integrado Semicondutor Novo Original Em Estoque","group":"v5","id":"1005002876650475"},{"title":"100PCS Novo e Original CD4053BE CD4017BE CD4060BE CD4046BE CD4052BE DIP16 CD4053 CD4017 CD4060 CD4046 CD4052 CD4511 CD4051","group":"v5","id":"1005009130855759"},{"title":"10PCS 74HC138N 74HC165N 74HC595N 74HC595D SOP SOP16 74LS138N CD4017BE CD4046BE CD4051BE L293D TL494CN DIP DIP16 IC Novo Original","group":"v5","id":"1005002924646544"},{"title":"Cd4017be ic 10 peças novo e original ic cd4017 cd4017b dip-16 cd4017be","group":"v5","id":"1005009739442838"},{"title":"1900 peças kit de componentes eletrônicos to-92 to-220 capacitores monolíticos resistores 3mm 5mm diodos led pcb potenciômetro rm063","group":"v5","id":"1005006480265873"},{"title":"Kit de Componentes Eletrônicos DIY com 1818 Peças: LEDs, PCB, Capacitores, Resistores, Transistores 2N2222 RM063 3296W, Potenciômetros, NE555, IM317, Diodos Monolíticos","group":"v5","id":"1005012022541788"},{"title":"Kit de potenciômetro ajustável multivoltas 3590S 10K, resistor bobinado 2W 3590S-2-103L 500 1K 2K 5K 20K 50K 100K ohm + tampa de botão","group":"v5","id":"1005013228843829"},{"title":"Kit Potenciômetros Kit Sortido de Potenciômetros de Áudio Simples e Duplos com Botões 3 Pinos 5 Pinos 6 Pinos B1K 2K 5K 10K 20K 50K 100K 250K 500K 1M","group":"v5","id":"1005010048112983"},{"title":"Potenciômetro de 3296w com 13 valores * 2 peças = 26 peças., conjunto de resistores variáveis de 100 w 100r 200r 500r 1k 2k 5k 10k 20k 50k 200k 500k 1m.","group":"v5","id":"1005002323998740"},{"title":"10 unidades de potenciômetro vertical único ajustável RV09 3 pinos 8 mm 18 mm 23 mm 28 mm B1K B2K B5K B10K B20K B50K comprimento do eixo em formato de flor","group":"v5","id":"1005013867958016"},{"title":"50 unidades/caixa, kit de potenciômetro de ajuste múltiplo 3296W, alta precisão, resistor variável 3296, com caixa gratuita, kit eletrônico para projetos DIY.","group":"v5","id":"1005009305618289"},{"title":"Kit componentes eletrônicos resistores 122 valores 0,33-10M Ohm 1/2W 5% kit de sortimento de resistores de filme de carbono componentes eletrônicos","group":"v5","id":"1005003724528712"},{"title":"Kit de Potenciômetros Verticais RV09 com 10 Valores, Eixo de 12,5mm, B1K/B2K/B5K/B10K/B20K/B50K/B100K/B200K/B500K/B1M, Total de 40 Peças","group":"v5","id":"1005012724207817"},{"title":"10pcs RM063 RM 063 Trimpot Trimmer Potenciômetro 100 200 500 1K 2K 5K 10K 20K 50K 100K 200K 500K 1M Ohm Resistor Variável","group":"v5","id":"1005006083888818"},{"title":"Potenciômetros de aparamento multivoltas 50 tamanhos 3362p 501 1k 2k 5k 10k 20k 50k 100k 200k 1m 10 valor * 5 peças kits de potenciômetro com caixa","group":"v5","id":"1005008083166995"},{"title":"Kit 36Value Capacitores Kit Sortido de Capacitores Eletrolíticos de Alumínio 36Value 810 Peças 10V-63V 1uF-1500uF de Alta Frequência e Baixa ESR","group":"v5","id":"1005012459007756"},{"title":"Protótipo de protoboard MB-102 400 pontos 830 pontos protoboard PCB sem solda fios jumper placa de cabos para kit Arduino DIY fio Dupont","group":"v5","id":"1005011692468657"},{"title":"Módulo de alimentação de placa de ensaio 3.3v/5v mb102 + placa de pão protótipo MB-102 830 pontos para kit arduino + 65 fios de ligação atacado","group":"v5","id":"1005006004104002"},{"title":"MB-102 Placa de ensaio (breadboard) 400x830 pontos, PCB sem solda, com fios jumper, placa protótipo DIY para kit Arduino","group":"v5","id":"1005013658805715"},{"title":"Espaçador C3604 de tubo oco em latão maciço, diâmetro interno 1-6 mm, diâmetro externo 2-8 mm, comprimento 1-15 mm, bucha redonda, distanciador para PCB, lâmpada, modelo, DIY, 10 peças","group":"v5","id":"1005013746940606"},{"title":"1 conjunto de micro interruptor kit placa de ensaio 400 pontos sem solda pcb placa de pão jumper fio protótipo placa diy com pinça, para arduino","group":"v5","id":"1005010660908637"},{"title":"Módulo de alimentação para protoboard MB102 3,3 V/5 V com 830 pontos, kit de protótipo MB-102 + 65 fios jumper para Arduino, atacado","group":"v5","id":"1005013854947084"},{"title":"32 peças kit de protótipo de placa pcb dupla face 6 tamanhos placa de protótipo de circuito impresso universal para projeto de solda diy","group":"v5","id":"1005009179664901"},{"title":"Kit placa 1 unidade, braçadeira de plástico para tubos com furo único e parafusos, diâmetro externo (DE) de 48,5–102 mm, kit de presilhas hidráulicas para tubos com placa de base soldada galvanizada","group":"v5","id":"1005013798627415"},{"title":"Protótipo de protoboard MB-102 400/830 pontos PCB sem solda fios jumper placa de cabos fio Dupont DIY para kit Arduino","group":"v5","id":"1005012479682477"},{"title":"20 Placas de Protótipo PCB Dupla Face – Kit Universal de Placas de Circuito Azuis, Tamanhos 2x8/3x7/4x6/5x7cm para Eletrônica DIY","group":"v5","id":"1005010707074043"},{"title":"Jack P10 Aberto mono guitarra violao cor niquel MXP CK 100NI","group":"v5","id":"1005012972249893"},{"title":"Jack Aberto mono P10 guitarra violao niquelado MXP CK100NI","group":"v5","id":"1005012936592280"},{"title":"Cabo de instrumento de 6,35 mm, conector mono de 6,35 mm, cabo TS de 1/4\", cabos de ligação para guitarra/instrumento, macho-macho.","group":"v5","id":"1005013229976390"},{"title":"Mono alto-falante conector 10 peças 1/4 \"6.35mm mono alto-falante banhado a ouro ângulo reto guitarra phono plug panqueca conector","group":"v5","id":"1005007577505553"},{"title":"10 Peças Conector de Áudio Mono 6.35mm (1/4 de Polegada) Prata Metálico para Soldar - Conector Macho 1/4 de Polegada para Projetos de Áudio DIY","group":"v5","id":"1005012397222742"},{"title":"Cabo de áudio para guitarra HiFi TS, 6N OCC Core para amplificador elétrico, 6.5 Mono Jack, 6.5mm","group":"v5","id":"1005006728257661"},{"title":"Plugues de áudio estéreo TRS macho de 3,5 mm com contatos banhados a ouro para reparo de fones de ouvido e cabos AUX DIY, 4/10/20 peças","group":"v5","id":"1005013914124954"},{"title":"YONGWEI-Conector estéreo mono, plugue banhado a ouro, microfone mixer, plugue de áudio para guitarra, 2 polos, 6,35mm, 1 \", 4\"","group":"v5","id":"1005006883573910"},{"title":"100 Peças Novíssimo Plugue Mono Profissional Banhado a Ouro 2 Polos 6.35mm 6.5mm Plugue Jack Estéreo Neutrik 6.35mm Jack Preto","group":"v5","id":"1005012327501537"},{"title":"Ângulo reto 6.35mm mono ts 1/4 Polegada trs jack cabo de instrumento estéreo macho para fêmea cabo de áudio de extensão para guitarra baixo misturador","group":"v5","id":"1005006131355001"},{"title":"P10 Mono Niquelado 6.35mm 1/5/10 Peças Conector de Áudio P10 (6.35mm) Mono Niquelado para Solda, Adaptador de Áudio DIY, Plugue Macho de 6.3mm para Guitarra","group":"v5","id":"1005012510922160"},{"title":"Kit de 5 potenciômetros lineares WH148 B1K B2K B5K B10K B20K B50K B100K B250K B500K B1M eixo de 15 mm 3 pinos com porcas e arruelas","group":"v5","id":"1005013813202355"},{"title":"Potenciômetro motorizado tipo RK168 com potenciômetro motorizado B100K, acoplamento duplo, comprimento h 20MM, tipo de acionamento do motor RK168 B100K","group":"v5","id":"1005013550721572"},{"title":"5 peças rd901f link único b10k b20k b50k b100k potenciômetro preciso 15mm meio alça alça de flor","group":"v5","id":"1005009835115804"},{"title":"Jogo potenciômetro aparador Jogo misturado do potenciômetro do aparador, caixa variável do resistor, 100Ohm, 200Ohm, 500Ohm, 1K, 2K, 5K, 10K, 20K, 50K, 100K, 200K, 500K, 1M","group":"v5","id":"1005006961665210"},{"title":"[BELLA] Potenciômetro Duplo TOCOS RV24YG 20S do Japão B1K B2K B5K B10k B50K B100K B250K B500K B1M--5PCS/LOT","group":"v5","id":"1005011575503896"},{"title":"5 unidades de potenciômetros RK097N de 3 pinos B100K B1K B5K B50K B500K B10K B20K para amplificador de áudio selados","group":"v5","id":"1005013886358195"},{"title":"10 PCS Interruptor de aquecedor de água elétrico B100K de alta potência com ajuste do botão do potenciômetro","group":"v5","id":"1005009829019321"},{"title":"Kit 100 ohm - Kit sortido de potenciômetro de aparador de resistor variável de ajuste de 1M","group":"v5","id":"1005010151771758"},{"title":"[bella] Potenciômetros deslizantes duplos ALPHA de Taiwan 7,3 cm B100K B100KX2 com eixo dividido de 20MM - 10 PEÇAS/LOTE","group":"v5","id":"1005011575482905"},{"title":"[BELLA] Novos potenciômetros deslizantes retos TAIWAN ALPHA ALPHA RA45K2F importados B100K * 2 B100K originais em estoque -- 5 PEÇAS/LOTE","group":"v5","id":"1005011575651422"},{"title":"B100k b50k potenciômetro linear 20 peças potenciômetro linear wh148 pés curvados 2k 5k 10k 50k 100k 500k b5k b10k b50k b100k b250k b500k ohm 15mm eixo com interruptor","group":"v5","id":"1005009467601125"},{"group":"Histórico • Ferro","title":"jcd 60w/80w ferro de solda elétrica temperatura ajustável display digital ferramentas de reparo de soldagem eletrônica com ferro de estanho de solda 1k+ vendido(s) 4.8 (423) r$46,19 r$46,19 em breve r$41,71 12 parcelas de r$4,23 2% off extra com moedas frete grátis frete grátis","id":"1005007959407616"},{"group":"Histórico • Ferro","title":"ferro de solda de 60w, ferramenta de reparo com solda e temperatura ajustável, 220v / 110v, pontas de solda. 149 vendido(s) 4.5 (27) r$20,31 r$20,31 1% off extra com moedas frete grátis acima de r$99,00 frete grátis acima de r$99,00","id":"1005010741584188"},{"group":"Histórico • Ferro","title":"ferro de solda elétrico com temperatura ajustável, 60w/80w, estação de retrabalho, mini alça, lápis de calor, ferramentas de reparo de soldagem 59 vendido(s) 4.5 (8) r$27,99 r$27,99 1% off extra com moedas frete grátis acima de r$99,00 frete grátis acima de r$99,00","id":"1005005398497501"},{"group":"Histórico • Ferro","title":"aneng 60w display digital sl106 ferro de solda elétrica 110v/220v temperatura ajustável profissional conjunto ferramentas 132 vendido(s) 4.6 (36) r$43,59 r$43,59 12 parcelas de r$3,99 1% off extra com moedas frete grátis acima de r$99,00 frete grátis acima de r$99,00","id":"1005009057363170"},{"group":"Histórico • Ferro","title":"aneng sl106 ferro de solda elétrico com temperatura ajustável, 110v/220v, universal, aquecimento interno, aquecimento rápido, especial para soldagem 2 vendido(s) r$59,49 r$59,49 em breve r$54,69 12 parcelas de r$5,45 5% off extra com moedas","id":"1005013700085257"},{"group":"Histórico • Ferro","title":"ferro de solda eu/us para reparos, ferramenta elétrica 220v/110v, 60w, ponta de aquecimento ajustável, soldagem de estanho com temperatura ajustável/fio de solda 41 vendido(s) 4.4 (9) r$23,19 r$23,19 r$22,03 cada, ≥ 2 peças 1% off extra com moedas frete grátis acima de r$99,00 frete grátis acima de r$99,00","id":"1005007184869547"},{"group":"Histórico • Ferro","title":"jcd 110v 220v 60w eua/ue/reino unido plug ferro de solda elétrico 908 temperatura ajustável ferro de solda com qualidade suporte de ferro de solda 24 vendido(s) r$33,69 r$33,69 em breve r$31,39 r$30,59 cada, ≥ 10 peças 2% off extra com moedas frete grátis frete grátis","id":"32957631021"},{"group":"Histórico • Ferro","title":"estação de ferro de solda termostática, mini estação de ferro de solda elétrica, pontas, pinças de arame, ferramentas de reparação de solda, 60w, 110v, 220v 295 vendido(s) 4.8 (48) r$17,25 r$17,25 economize r$2,35, 24h frete grátis acima de r$99,00 frete grátis acima de r$99,00","id":"32420539096"},{"group":"Histórico • Ferro","title":"jcd 908s 80w ferro de solda com pontas kit display digital temperatura ajustável 220v/110v estação de solda ferramenta de reparo de soldagem 44 vendido(s) 4.1 (10) r$59,59 r$59,59 em breve r$55,17 12 parcelas de r$5,46 r$58,91 cada, ≥ 5 peças frete grátis acima de r$99,00 frete grátis acima de r$99,00","id":"1005004217099921"},{"group":"Histórico • Suporte","title":"1 conjunto de suporte metálico para caneta de solda com função de suspensão, esponja, cabo dc, suporte para cabo de ferro de solda c210/c245/115 2 vendido(s) r$39,99 r$39,99 2% off extra com moedas","id":"1005013083091031"},{"group":"Histórico • Suporte","title":"mecânico-multi funcional soldagem ferro titular, ferro ponta colocação, furo esponja pad, estanho fio colocação rack, rs5 12 vendido(s) r$257,89 r$257,89 12 parcelas de r$23,63 r$247,33 cada, ≥ 3 peças frete grátis frete grátis","id":"1005007879578087"},{"group":"Histórico • Suporte","title":"ferro de solda elétrico stand holder, caneta de solda a gás, base de suporte com almofadas de esponja de limpeza, ferramentas de solda 20 vendido(s) r$12,02 r$12,02 r$9,6 cada, ≥ 10 peças frete grátis acima de r$99,00 frete grátis acima de r$99,00","id":"1005003096352501"},{"group":"Histórico • Suporte","title":"yihua universal suporte de ferro de solda substituição suporte de solda resistência de alta temperatura com almofadas de esponja de limpeza de soldagem 485 vendido(s) 4.7 (80) r$102,69 r$102,69 em breve r$93,8 12 parcelas de r$9,41 r$101,73 cada, ≥ 5 peças frete grátis frete grátis","id":"1005006923068108"},{"group":"Histórico • Suporte","title":"aneng universal suporte de ferro de solda com esponja de limpeza suporte ponta estações de solda base estável diy acessórios ferramenta 614 vendido(s) 4.4 (128) r$16,79 r$16,79 1% off extra com moedas frete grátis acima de r$99,00 frete grátis acima de r$99,00","id":"1005010205778104"},{"group":"Histórico • Suporte","title":"suporte de ferro de solda de mola de tubo duplo com 5 esponjas para acessórios de soldagem elétrica de resistência de alta temperatura 148 vendido(s) 4.6 (24) r$32,09 r$32,09 r$29,43 cada, ≥ 10 peças frete grátis acima de r$99,00 frete grátis acima de r$99,00","id":"1005005244582807"},{"group":"Histórico • Suporte","title":"suporte multifuncional para ferro de solda geeboon ssd01 sdc02, compatível com bola de latão e esponja de limpeza 10 vendido(s) r$59,59 r$59,59 12 parcelas de r$5,46","id":"1005012939986436"}], $=s=>document.getElementById(s)
-const labels={BB:'Protoboard 830 + jumpers',P:'B100K linear com fios',J:'P10 TS fêmea com fios',BAT:'3 AAA + suporte com chave e fios',OSC:'CD40106BE DIP14',SEQ:'CD4017BE DIP16',R10:'10 kΩ',R100:'100 kΩ',C10:'10 nF',C100:'100 nF',C1:'1 µF não polar',E10:'10 µF radial',D:'1N4148 axial'}
-const base={BB:1,P:1,J:1},osc={...base,BAT:1,OSC:1,C100:1},beat={...osc,SEQ:1,C100:2,P:2,E10:1,R10:1,R100:1,D:2,C10:1}
-const projects={Synth:{...osc,P:2,R10:1,C10:1,C1:1,R100:1},Drone:{...osc,P:3,R10:2,R100:2,C10:2,C1:1},'8 passos':beat,'Drum gate':{...beat,P:3,R10:2,R100:2,D:3,C1:1},Clipper:{...base,J:2,D:2,C1:1,R10:1},Filtro:{...base,J:2,C10:1,R10:1},'Mixer passivo':{...base,J:3,R100:2},'Tremolo quadrado':{...osc,J:2,P:2,R10:1,R100:2,E10:1,C1:2,D:1},'Sirene de 2 tons':{...osc,P:3,R10:2,R100:2,E10:1,C10:1,C1:1}}
-const keys=Object.keys(labels)
-let need
-const presets={'A · FX passivos':[4,5,6],'B · Drone':[0,1,8],'C · Ritmo':[0,1,2,3,8],'D · Tudo em uma placa':[0,1,2,3,4,5,6,7,8],'E · Trio ao vivo':[1,3,6]}
-for(const [n,ids] of Object.entries(presets)){
- const b=document.createElement('button');b.textContent=n;b.onclick=()=>{
- document.querySelectorAll('#checks input').forEach((x,i)=>x.checked=ids.includes(i))
- $('mode').selectedIndex=n.startsWith('E')?1:0;update()
- };$('presets').append(b)
-}
-function resetPlans(){$('exports').replaceChildren();$('out').textContent=''}
-function download(lots,cap){
- const items=lots.filter(l=>l.c).map(l=>{
- const m=l.name.match(/^(\d{7,20})\s+(.+)$/)
- if(!m)throw Error('Use ID e variante no nome do lote pago, por exemplo 1005012594816706 CD4017BE DIP16.')
- return {id:m[1],name:m[2],c:l.c}
- })
- if(!items.length)throw Error('Sem lotes pagos.')
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({items,cap},null,2)],{type:'application/json'}));a.download='plano.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
-}
-for(const k in projects)$('checks').insertAdjacentHTML('beforeend','<label><input checked type=checkbox>'+k+'</label>')
-function update(){
- need={};resetPlans();$('total').value=''
- const boxes=[...document.querySelectorAll('input[type=checkbox]')]
- $('matrix').innerHTML='<table><tr><th>Peça</th>'+Object.keys(projects).map(x=>'<th>'+x+'</th>').join('')+'<th>Comprar</th></tr>'+keys.map(k=>{
- const a=Object.values(projects).map(p=>p[k]||0),b=a.filter((v,i)=>boxes[i].checked)
- need[k]=$('mode').selectedIndex?b.reduce((s,v)=>s+v,0):Math.max(0,...b)
- return '<tr><td><b>'+k+'</b>　'+labels[k]+'</td>'+a.map(v=>'<td>'+(v||'·')+'</td>').join('')+'<td><b>'+need[k]+'</b></td></tr>'
- }).join('')+'</table>'
- $('goal').textContent='Meta • '+keys.filter(k=>need[k]).map(k=>k+'='+need[k]).join('　')
-}
-$('checks').onchange=$('mode').onchange=update;update()
-const cash=n=>'R$ '+(n/100).toFixed(2).replace('.',',')
-function price(s){if(!/^\d{1,6}([.,]\d\d?)?$/.test(s))throw Error('Confira o preço em reais.');return Math.round(Number(s.replace(',','.'))*100)}
-function solve(manual=false){
- resetPlans()
- const lots=$('lots').value.trim().split(/\n/).filter(x=>x.trim()).map((x,i)=>{
- const [name,s,v,more]=x.split('|').map(s=>s.trim())
- if(!name||!v||more!==undefined)throw Error('Confira a linha '+(i+1))
- const q=keys.map(()=>0)
- if(v!=="EXTRA")for(const entry of v.split(/\s+/)){
- const [k,n]=entry.toUpperCase().split('='),j=keys.indexOf(k)
- if(j<0||!/^\w+=[1-9]\d{0,5}$/.test(entry)||q[j])throw Error('Confira '+entry)
- q[j]=+n
- }
- return {name,c:price(s),q}
- })
- if(!lots.length||lots.length>18)throw Error('Informe de 1 a 18 lotes.')
- const cap=price($('cap').value),reserve=price($('reserve').value)
- if(cap>20000||reserve>20000)throw Error('Use valores de 0 a 200.')
- if(manual){
- if(lots.reduce((s,l)=>s+l.c,0)+reserve>cap)throw Error('Lotes e reserva ultrapassam o teto.')
- download(lots,cap);return 'Plano de todos os lotes pagos exportado. Arraste o JSON sobre INICIAR.cmd.'
- }
- const names=Object.keys(projects),boxes=[...document.querySelectorAll('input[type=checkbox]')]
- const selected=boxes.reduce((a,x,i)=>a+(x.checked?1<<i:0),0)
- if(!selected)throw Error('Marque pelo menos um projeto.')
- const masks=Array.from({length:1<<names.length},(_,m)=>names.filter((_,i)=>m>>i&1))
- const sums=masks.map(ns=>keys.map(k=>ns.reduce((s,n)=>s+(projects[n][k]||0),0)))
- const order=masks.map((_,i)=>i).sort((a,b)=>masks[b].length-masks[a].length)
- const stock=lots.filter(l=>!l.c),paid=lots.filter(l=>l.c),a=keys.map((k,j)=>stock.reduce((v,l)=>v+l.q[j],0))
- const both=$('mode').selectedIndex,front=[]
- function fits(m){for(let j=0;j<a.length;j++)if(a[j]<sums[m][j])return false;return true}
- const subsets=new Map();function parallel(m){if(!subsets.has(m))subsets.set(m,order.filter(x=>(m&x)===x));return subsets.get(m).find(fits)}
- function visit(i,c,b){
- if(c&&c+reserve>cap)return
- if(i<paid.length){
- visit(i+1,c,b)
- const l=paid[i]
- if(c+l.c+reserve<=cap){
- for(let j=0;j<a.length;j++)a[j]+=l.q[j]
- visit(i+1,c+l.c,b|(1<<i))
- for(let j=0;j<a.length;j++)a[j]-=l.q[j]
- }
- return
- }
- let all=0
- for(let j=0;j<names.length;j++)if(fits(1<<j))all|=1<<j
- const m=both?parallel(all&selected):all&selected,n=masks[m].length
- if(!n)return
- const prev=front[n]
- if(!prev||c<prev.c||c===prev.c&&masks[all].length>masks[prev.all].length)front[n]={c,m,all,b,q:a.slice()}
- }
- visit(0,0,0)
- const plans=front.filter((x,i)=>!front.slice(i+1).some(y=>y.c<=x.c))
- const lines=[]
- let prior=0
- for(const [i,x] of plans.entries()){
- const chosen=stock.concat(paid.filter((_,j)=>x.b>>j&1))
- if(x.c){
- const btn=document.createElement('button');btn.textContent='Exportar proposta '+(i+1)
- btn.onclick=()=>{try{download(chosen,cap)}catch(e){alert(e.message)}}
- $('exports').append(btn)
- }
- const left=keys.map((k,j)=>both?sums[x.m][j]:Math.max(...masks[x.m].map(n=>projects[n][k]||0)))
- const sim=both?x.m:order.find(m=>(m&x.m)===m&&sums[m].every((v,j)=>v<=x.q[j]))
- lines.push('PROPOSTA '+(i+1)+'  •  '+(x.c?cash(x.c)+' em itens':'Só estoque')+(i?'  •  diferença de '+cash(x.c-prior):''),
- 'Remontando ('+masks[x.all].length+') • '+masks[x.all].join(', '),
- 'Juntos entre os marcados ('+masks[sim].length+') • '+masks[sim].join(' + '))
- prior=x.c
- for(const l of chosen){
- const used=l.q.reduce((s,n,j)=>{let u=Math.min(n,Math.max(0,left[j]));left[j]-=n;return s+u},0)
- if(l.c||used)lines.push('• '+l.name+' / '+(l.c?cash(l.c):'estoque')+' / '+used+' úteis'+(used&&l.c?' / média '+cash(l.c/used)+'/útil':''))
- }
- lines.push('Sobra na seleção • '+(keys.map((k,j)=>left[j]<0?k+' × '+(-left[j]):'').filter(Boolean).join(', ')||'nenhuma'))
- for(const n of masks[selected&~x.all])lines.push('Para '+n+' falta '+keys.map((k,j)=>(projects[n][k]||0)>x.q[j]?k+' × '+(projects[n][k]-x.q[j]):'').filter(Boolean).join(', '))
- if(x.c)lines.push('Margem após reserva • '+cash(cap-x.c-reserve))
- lines.push('')
- }
- if(!plans.length){
- lines.push('Nenhum projeto marcado completo dentro do teto. Faltas a partir do estoque:')
- for(const n of masks[selected])lines.push(n+' • '+keys.map((k,j)=>projects[n][k]>a[j]?k+' × '+(projects[n][k]-a[j]):'').filter(Boolean).join(', '))
- }
- const t=$('total').value.trim()
- if(t&&plans.at(-1)?.c){
- if(!price(t))throw Error('Informe um total positivo.')
- const diff=cap-price(t)
- lines.push('Última proposta • total informado '+cash(price(t))+' • '+(diff<0?'excede em ':'margem de ')+cash(Math.abs(diff)))
- }
- return lines.join('\n')
-}
-$('manual').onclick=()=>{try{$('out').textContent=solve(true)}catch(e){$('out').textContent=e.message}}
-$('calc').onclick=()=>{try{$('out').textContent=solve()}catch(e){$('out').textContent=e.message}}
-$('lots').oninput=()=>{$('total').value='';resetPlans();try{localStorage.diy6=$('lots').value}catch{}}
-$('cap').oninput=$('reserve').oninput=()=>{$('total').value='';resetPlans()}
-$('total').oninput=resetPlans
-try{$('lots').value=localStorage.diy6||''}catch{}
-for(const g of new Set(rows.map(x=>x.group)))$('groups').add(new Option(g,g))
-function show(){
- const a=rows.filter(x=>(!$('groups').value||x.group===$('groups').value)&&JSON.stringify(x).toLowerCase().includes($('filter').value.toLowerCase()))
- $('count').textContent=a.length+' anúncios';$('list').replaceChildren()
- for(const x of a){
- const d=document.createElement('article'),link=document.createElement('a')
- link.href='https://pt.aliexpress.com/item/'+x.id+'.html';link.target='_blank';link.rel='noopener';link.textContent=x.group+' • '+x.id
- d.append(link,document.createElement('br'),[x.name||x.title,x.shop,x.price,x.options?.join(' / '),x.date].filter(Boolean).join(' · '));const btn=document.createElement('button');btn.textContent='+ Lote'
- btn.onclick=()=>{
- const variant=prompt('Qual variante e quantidade você conferiu?',x.group)
- if(!variant)return
- const cost=prompt('Preço do lote em reais, sem frete')
- if(!cost)return
- const codes=prompt('Peças úteis do pacote, como R10=5 R100=5. Use EXTRA para equipamento livre.','EXTRA')
- if(!codes)return
- try{if(!price(cost)||/[|\r\n]/.test(variant+codes))throw Error('Confira os campos.');$('lots').value=($('lots').value.trim()+'\n'+x.id+' '+variant+' | '+cost+' | '+codes).trim();$('lots').oninput();btn.textContent='Incluído ✓'}catch(e){alert(e.message)}
- }
- d.prepend(btn);$('list').append(d)
- }
-}
-$('groups').onchange=$('filter').oninput=show;show()
-</script></html>
+'use strict';
+let rows=[{"title":"Kit de ferro de solda elétrico de 60 W com temperatura ajustável, pontas de solda, bomba de dessolda e suporte para ferro para reparo de circuitos eletrônicos","group":"Histórico","status":"historical","image":null,"id":"1005013377911092","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Ferro solda Ferro de solda usb mini pequeno conjunto de ferro de solda portátil doméstico tipo-c interface 600mah bateria temperatura ajustável","group":"Histórico","status":"historical","image":null,"id":"1005007474070926","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Fnirsi DWS-200 estação de solda 200w c210 c245 alça de ferro de solda com solda ajudando mão estação de retrabalho de soldagem eletrônica","group":"Histórico","status":"historical","image":null,"id":"1005007327187617","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Yihua 926led-iii kit de ferro de solda elétrica digital com mãos ajudando 960i temperatura ajustável estação de solda portátil","group":"Histórico","status":"historical","image":null,"id":"4001283051045","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Suporte Aoifn, conjunto de 2 a 20 peças: suporte magnético para soldagem, com pinças tipo jacaré e caixa de armazenamento, ideal para reparos eletrónicos e projetos de bricolage.","group":"Histórico","status":"historical","image":null,"id":"1005013235690605","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Kit de Ferro de Solda 220V 60W com 15 Peças 450 ° Conjunto de Ferramentas de Soldagem com Temperatura Ajustável e Sugador de Solda, Fio de Estanho, Plugue EU","group":"Histórico","status":"historical","image":null,"id":"1005011567943893","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Kit de Ferro de Solda 220V 60W com 15 Peças 450 ° Conjunto de Ferramentas de Soldagem com Temperatura Ajustável e Sugador de Solda, Fio de Estanho, Plugue EU","group":"Histórico","status":"historical","image":null,"id":"1005012038600219","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Suporte para ferro de solda elétrico com almofadas de esponja para limpeza suporte universal resistente a altas temperaturas","group":"Histórico","status":"historical","image":null,"id":"1005013877526322","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Kit ferro solda Kit de ferro de solda elétrico digital sem fio USB Temperatura ajustável sem fio 300-450 ℃ Ferramenta de solda de soldagem inteligente","group":"Histórico","status":"historical","image":null,"id":"1005009465242650","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"15 pçs/lote CD40106BCN CD40106BE Brand-new DIP-14","group":"Histórico","status":"historical","image":null,"id":"1005009559595532","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"5-100PCS LNK305GN LNK305 CD40106BE CD40106 AR9331-AL3A AR9331 SR5100 S9014 MMBT9014 W39V040FBP W39V040","group":"Histórico","status":"historical","image":null,"id":"1005012549086001","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"50pcs CD40106BE CD4511BE CD4518BE CD4528BE CD4538BE CD40106 CD4511 CD4518 CD4528 CD4538","group":"Histórico","status":"historical","image":null,"id":"1005010456146329","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"CD40106BE CD40109BE (10 peças) 100% Novo CD40106BE CD40109BE CD40110BE CD40174BE CD40175BE DIP","group":"Histórico","status":"historical","image":null,"id":"1005008158925858","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"10 unidades/lote CD4011BE CD4013BE CD4001BE CD40106BE CD4069UBE CD4066BE CD4093BE CD4541BE CD4081BE CD4070BE CD4071BE CD4007UBE","group":"Histórico","status":"historical","image":null,"id":"1005013299545771","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"10pcs CD4093BE CD4094BE CD4511BE DIP CD4520BE CD4541BE CD4543BE CD40106BE","group":"Histórico","status":"historical","image":null,"id":"1005009610848291","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"1PCS-50PCS OPA340PA OPA340 ALC271 271 MB10F MB10 IRLML5203TRPBF H CD40106BE CD40106 AT91SAM7S256B-AU AT91SAM7S256-AU","group":"Histórico","status":"historical","image":null,"id":"1005012202186718","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"CD40106BE DIP 10/PCS Novo CD4015BE CD4019BE CD4060BE CD4066BE CD4069BE CD4070BE CD4071BE CD4093BE CD4094BE CD40106BE DIP Em Estoque","group":"Histórico","status":"historical","image":null,"id":"1005009624775842","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"PCF7947AT PCF7947 CD40106BE AM26LS32ACCDR AM26LS32C TDA15063H1/N1C81 TDA15063H1 LM2907N LM2907 IRF7103TRPBF IRF7103 F7103","group":"Histórico","status":"historical","image":null,"id":"1005012415568713","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"PCA9555PW PCA9555 LM380N-8 LM380 CD40106BE H27U1G8F2BTR-BC H27U1G8F2BTR SIL9023CTU SIL9023 ISL6265AHRTZ ISL6265AHRT 6265AHRTZ","group":"Histórico","status":"historical","image":null,"id":"1005012185253002","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"5-100 unidades LM2576T-5.0 LM2576T CXA2069Q CXA2069 CSC2313F CSC2313 FDC606P 606 LA78145 78145 CD40106BE CD40106","group":"Histórico","status":"historical","image":null,"id":"1005012636685993","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"CD40106BE (10 peças) 100% Novo CD40109BE CD40106BE CD40110BE CD40174BE CD40175BE DIP","group":"Histórico","status":"historical","image":null,"id":"1005013591559723","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"MERGULHO, 10PCS, CD4042BE CD4044BE CD4049BE CD4050BE CD4068BE CD4081BE CD4011BE CD4013BE CD4015BE MERGULHO","group":"Histórico","status":"historical","image":null,"id":"1005007018122063","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"5-25 Peças CD4017BE CD4001 CD4007 CD4011 CD4012 CD4013 CD4017 CD4027 CD4046 CD4047 CD4049 CD4050 CD4051 CD4052 DIP16 DIP14 Circuito Integrado","group":"Histórico","status":"historical","image":null,"id":"1005012962613072","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Navio grátis AD7705BNZ AD7705BN AD7705B AD7705 CD4014BE CD4014 CD4017 CD4017B CD4017BE 4017 CD40192BE CD40192 CD4021BE CD4021 4021","group":"Histórico","status":"historical","image":null,"id":"1005009145455106","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"CD4017BE 10Pcs DIP16 10Pcs CD4017BE CD4001 CD4007 CD4011 CD4012 CD4013 CD4017 CD4027 CD4046 CD4047 CD4049 CD4050 CD4051 CD4052 DIP16 DIP14 Chip IC","group":"Histórico","status":"historical","image":null,"id":"1005004935378753","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"CD4017 DIP-16 CD4017BE","group":"Histórico","status":"historical","image":null,"id":"1005012594816706","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"CD4022BE CD4022 CD4021BE CD4021 CD4020BE CD4020 CD4017BE CD4017 CD40174BE CD40174 CD4015BE CD4015BE DIP-16","group":"Histórico","status":"historical","image":null,"id":"1005012212658954","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"(1-10 peças) ULN2003APG ULN2003AP ULN2003 ULN2004APG ULN2004AN ULN2004 CD4017BE CD4017 CD4046BE CD4046 DIP-16","group":"Histórico","status":"historical","image":null,"id":"1005012305124706","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"CD4017BE CD4013BE CD4020BE CD4001BE CD4013BE CD4011BE CD4015BE CD4016BE CD4017BE CD4018BE CD4020BE CD4021BE CD4023BE CD4024BE CD4026BE CD4027BE CD4007UBE","group":"Histórico","status":"historical","image":null,"id":"1005012602511923","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"10 PÇS/LOTE CD4017 CD4017B CD4017BE 4017 DECADE COUNTER DivIDOR IC Circuito Integrado Semicondutor Novo Original Em Estoque","group":"Histórico","status":"historical","image":null,"id":"1005002876650475","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"100PCS Novo e Original CD4053BE CD4017BE CD4060BE CD4046BE CD4052BE DIP16 CD4053 CD4017 CD4060 CD4046 CD4052 CD4511 CD4051","group":"Histórico","status":"historical","image":null,"id":"1005009130855759","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"10PCS 74HC138N 74HC165N 74HC595N 74HC595D SOP SOP16 74LS138N CD4017BE CD4046BE CD4051BE L293D TL494CN DIP DIP16 IC Novo Original","group":"Histórico","status":"historical","image":null,"id":"1005002924646544","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Cd4017be ic 10 peças novo e original ic cd4017 cd4017b dip-16 cd4017be","group":"Histórico","status":"historical","image":null,"id":"1005009739442838","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"1900 peças kit de componentes eletrônicos to-92 to-220 capacitores monolíticos resistores 3mm 5mm diodos led pcb potenciômetro rm063","group":"Histórico","status":"historical","image":null,"id":"1005006480265873","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Kit de Componentes Eletrônicos DIY com 1818 Peças: LEDs, PCB, Capacitores, Resistores, Transistores 2N2222 RM063 3296W, Potenciômetros, NE555, IM317, Diodos Monolíticos","group":"Histórico","status":"historical","image":null,"id":"1005012022541788","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Kit de potenciômetro ajustável multivoltas 3590S 10K, resistor bobinado 2W 3590S-2-103L 500 1K 2K 5K 20K 50K 100K ohm + tampa de botão","group":"Histórico","status":"historical","image":null,"id":"1005013228843829","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Kit Potenciômetros Kit Sortido de Potenciômetros de Áudio Simples e Duplos com Botões 3 Pinos 5 Pinos 6 Pinos B1K 2K 5K 10K 20K 50K 100K 250K 500K 1M","group":"Histórico","status":"historical","image":null,"id":"1005010048112983","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Potenciômetro de 3296w com 13 valores * 2 peças = 26 peças., conjunto de resistores variáveis de 100 w 100r 200r 500r 1k 2k 5k 10k 20k 50k 200k 500k 1m.","group":"Histórico","status":"historical","image":null,"id":"1005002323998740","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"10 unidades de potenciômetro vertical único ajustável RV09 3 pinos 8 mm 18 mm 23 mm 28 mm B1K B2K B5K B10K B20K B50K comprimento do eixo em formato de flor","group":"Histórico","status":"historical","image":null,"id":"1005013867958016","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"50 unidades/caixa, kit de potenciômetro de ajuste múltiplo 3296W, alta precisão, resistor variável 3296, com caixa gratuita, kit eletrônico para projetos DIY.","group":"Histórico","status":"historical","image":null,"id":"1005009305618289","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Kit componentes eletrônicos resistores 122 valores 0,33-10M Ohm 1/2W 5% kit de sortimento de resistores de filme de carbono componentes eletrônicos","group":"Histórico","status":"historical","image":null,"id":"1005003724528712","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Kit de Potenciômetros Verticais RV09 com 10 Valores, Eixo de 12,5mm, B1K/B2K/B5K/B10K/B20K/B50K/B100K/B200K/B500K/B1M, Total de 40 Peças","group":"Histórico","status":"historical","image":null,"id":"1005012724207817","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"10pcs RM063 RM 063 Trimpot Trimmer Potenciômetro 100 200 500 1K 2K 5K 10K 20K 50K 100K 200K 500K 1M Ohm Resistor Variável","group":"Histórico","status":"historical","image":null,"id":"1005006083888818","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Potenciômetros de aparamento multivoltas 50 tamanhos 3362p 501 1k 2k 5k 10k 20k 50k 100k 200k 1m 10 valor * 5 peças kits de potenciômetro com caixa","group":"Histórico","status":"historical","image":null,"id":"1005008083166995","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Kit 36Value Capacitores Kit Sortido de Capacitores Eletrolíticos de Alumínio 36Value 810 Peças 10V-63V 1uF-1500uF de Alta Frequência e Baixa ESR","group":"Histórico","status":"historical","image":null,"id":"1005012459007756","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Protótipo de protoboard MB-102 400 pontos 830 pontos protoboard PCB sem solda fios jumper placa de cabos para kit Arduino DIY fio Dupont","group":"Histórico","status":"historical","image":null,"id":"1005011692468657","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Módulo de alimentação de placa de ensaio 3.3v/5v mb102 + placa de pão protótipo MB-102 830 pontos para kit arduino + 65 fios de ligação atacado","group":"Histórico","status":"historical","image":null,"id":"1005006004104002","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"MB-102 Placa de ensaio (breadboard) 400x830 pontos, PCB sem solda, com fios jumper, placa protótipo DIY para kit Arduino","group":"Histórico","status":"historical","image":null,"id":"1005013658805715","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Espaçador C3604 de tubo oco em latão maciço, diâmetro interno 1-6 mm, diâmetro externo 2-8 mm, comprimento 1-15 mm, bucha redonda, distanciador para PCB, lâmpada, modelo, DIY, 10 peças","group":"Histórico","status":"historical","image":null,"id":"1005013746940606","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"1 conjunto de micro interruptor kit placa de ensaio 400 pontos sem solda pcb placa de pão jumper fio protótipo placa diy com pinça, para arduino","group":"Histórico","status":"historical","image":null,"id":"1005010660908637","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Módulo de alimentação para protoboard MB102 3,3 V/5 V com 830 pontos, kit de protótipo MB-102 + 65 fios jumper para Arduino, atacado","group":"Histórico","status":"historical","image":null,"id":"1005013854947084","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"32 peças kit de protótipo de placa pcb dupla face 6 tamanhos placa de protótipo de circuito impresso universal para projeto de solda diy","group":"Histórico","status":"historical","image":null,"id":"1005009179664901","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Kit placa 1 unidade, braçadeira de plástico para tubos com furo único e parafusos, diâmetro externo (DE) de 48,5–102 mm, kit de presilhas hidráulicas para tubos com placa de base soldada galvanizada","group":"Histórico","status":"historical","image":null,"id":"1005013798627415","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Protótipo de protoboard MB-102 400/830 pontos PCB sem solda fios jumper placa de cabos fio Dupont DIY para kit Arduino","group":"Histórico","status":"historical","image":null,"id":"1005012479682477","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"20 Placas de Protótipo PCB Dupla Face – Kit Universal de Placas de Circuito Azuis, Tamanhos 2x8/3x7/4x6/5x7cm para Eletrônica DIY","group":"Histórico","status":"historical","image":null,"id":"1005010707074043","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Jack P10 Aberto mono guitarra violao cor niquel MXP CK 100NI","group":"Histórico","status":"historical","image":null,"id":"1005012972249893","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Jack Aberto mono P10 guitarra violao niquelado MXP CK100NI","group":"Histórico","status":"historical","image":null,"id":"1005012936592280","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Cabo de instrumento de 6,35 mm, conector mono de 6,35 mm, cabo TS de 1/4\", cabos de ligação para guitarra/instrumento, macho-macho.","group":"Histórico","status":"historical","image":null,"id":"1005013229976390","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Mono alto-falante conector 10 peças 1/4 \"6.35mm mono alto-falante banhado a ouro ângulo reto guitarra phono plug panqueca conector","group":"Histórico","status":"historical","image":null,"id":"1005007577505553","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"10 Peças Conector de Áudio Mono 6.35mm (1/4 de Polegada) Prata Metálico para Soldar - Conector Macho 1/4 de Polegada para Projetos de Áudio DIY","group":"Histórico","status":"historical","image":null,"id":"1005012397222742","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Cabo de áudio para guitarra HiFi TS, 6N OCC Core para amplificador elétrico, 6.5 Mono Jack, 6.5mm","group":"Histórico","status":"historical","image":null,"id":"1005006728257661","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Plugues de áudio estéreo TRS macho de 3,5 mm com contatos banhados a ouro para reparo de fones de ouvido e cabos AUX DIY, 4/10/20 peças","group":"Histórico","status":"historical","image":null,"id":"1005013914124954","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"YONGWEI-Conector estéreo mono, plugue banhado a ouro, microfone mixer, plugue de áudio para guitarra, 2 polos, 6,35mm, 1 \", 4\"","group":"Histórico","status":"historical","image":null,"id":"1005006883573910","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"100 Peças Novíssimo Plugue Mono Profissional Banhado a Ouro 2 Polos 6.35mm 6.5mm Plugue Jack Estéreo Neutrik 6.35mm Jack Preto","group":"Histórico","status":"historical","image":null,"id":"1005012327501537","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Ângulo reto 6.35mm mono ts 1/4 Polegada trs jack cabo de instrumento estéreo macho para fêmea cabo de áudio de extensão para guitarra baixo misturador","group":"Histórico","status":"historical","image":null,"id":"1005006131355001","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"P10 Mono Niquelado 6.35mm 1/5/10 Peças Conector de Áudio P10 (6.35mm) Mono Niquelado para Solda, Adaptador de Áudio DIY, Plugue Macho de 6.3mm para Guitarra","group":"Histórico","status":"historical","image":null,"id":"1005012510922160","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Kit de 5 potenciômetros lineares WH148 B1K B2K B5K B10K B20K B50K B100K B250K B500K B1M eixo de 15 mm 3 pinos com porcas e arruelas","group":"Histórico","status":"historical","image":null,"id":"1005013813202355","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Potenciômetro motorizado tipo RK168 com potenciômetro motorizado B100K, acoplamento duplo, comprimento h 20MM, tipo de acionamento do motor RK168 B100K","group":"Histórico","status":"historical","image":null,"id":"1005013550721572","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"5 peças rd901f link único b10k b20k b50k b100k potenciômetro preciso 15mm meio alça alça de flor","group":"Histórico","status":"historical","image":null,"id":"1005009835115804","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Jogo potenciômetro aparador Jogo misturado do potenciômetro do aparador, caixa variável do resistor, 100Ohm, 200Ohm, 500Ohm, 1K, 2K, 5K, 10K, 20K, 50K, 100K, 200K, 500K, 1M","group":"Histórico","status":"historical","image":null,"id":"1005006961665210","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"[BELLA] Potenciômetro Duplo TOCOS RV24YG 20S do Japão B1K B2K B5K B10k B50K B100K B250K B500K B1M--5PCS/LOT","group":"Histórico","status":"historical","image":null,"id":"1005011575503896","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"5 unidades de potenciômetros RK097N de 3 pinos B100K B1K B5K B50K B500K B10K B20K para amplificador de áudio selados","group":"Histórico","status":"historical","image":null,"id":"1005013886358195","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"10 PCS Interruptor de aquecedor de água elétrico B100K de alta potência com ajuste do botão do potenciômetro","group":"Histórico","status":"historical","image":null,"id":"1005009829019321","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"Kit 100 ohm - Kit sortido de potenciômetro de aparador de resistor variável de ajuste de 1M","group":"Histórico","status":"historical","image":null,"id":"1005010151771758","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"[bella] Potenciômetros deslizantes duplos ALPHA de Taiwan 7,3 cm B100K B100KX2 com eixo dividido de 20MM - 10 PEÇAS/LOTE","group":"Histórico","status":"historical","image":null,"id":"1005011575482905","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"[BELLA] Novos potenciômetros deslizantes retos TAIWAN ALPHA ALPHA RA45K2F importados B100K * 2 B100K originais em estoque -- 5 PEÇAS/LOTE","group":"Histórico","status":"historical","image":null,"id":"1005011575651422","variantStatus":"unverified","priceSource":null,"variants":[]},{"title":"B100k b50k potenciômetro linear 20 peças potenciômetro linear wh148 pés curvados 2k 5k 10k 50k 100k 500k b5k b10k b50k b100k b250k b500k ohm 15mm eixo com interruptor","group":"Histórico","status":"historical","image":null,"id":"1005009467601125","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Ferro","title":"jcd 60w/80w ferro de solda elétrica temperatura ajustável display digital ferramentas de reparo de soldagem eletrônica com ferro de estanho de solda 1k+ vendido(s) 4.8 (423) r$46,19 r$46,19 em breve r$41,71 12 parcelas de r$4,23 2% off extra com moedas frete grátis frete grátis","status":"historical","image":null,"id":"1005007959407616","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Ferro","title":"ferro de solda de 60w, ferramenta de reparo com solda e temperatura ajustável, 220v / 110v, pontas de solda. 149 vendido(s) 4.5 (27) r$20,31 r$20,31 1% off extra com moedas frete grátis acima de r$99,00 frete grátis acima de r$99,00","status":"historical","image":null,"id":"1005010741584188","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Ferro","title":"ferro de solda elétrico com temperatura ajustável, 60w/80w, estação de retrabalho, mini alça, lápis de calor, ferramentas de reparo de soldagem 59 vendido(s) 4.5 (8) r$27,99 r$27,99 1% off extra com moedas frete grátis acima de r$99,00 frete grátis acima de r$99,00","status":"historical","image":null,"id":"1005005398497501","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Ferro","title":"aneng 60w display digital sl106 ferro de solda elétrica 110v/220v temperatura ajustável profissional conjunto ferramentas 132 vendido(s) 4.6 (36) r$43,59 r$43,59 12 parcelas de r$3,99 1% off extra com moedas frete grátis acima de r$99,00 frete grátis acima de r$99,00","status":"historical","image":null,"id":"1005009057363170","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Ferro","title":"aneng sl106 ferro de solda elétrico com temperatura ajustável, 110v/220v, universal, aquecimento interno, aquecimento rápido, especial para soldagem 2 vendido(s) r$59,49 r$59,49 em breve r$54,69 12 parcelas de r$5,45 5% off extra com moedas","status":"historical","image":null,"id":"1005013700085257","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Ferro","title":"ferro de solda eu/us para reparos, ferramenta elétrica 220v/110v, 60w, ponta de aquecimento ajustável, soldagem de estanho com temperatura ajustável/fio de solda 41 vendido(s) 4.4 (9) r$23,19 r$23,19 r$22,03 cada, ≥ 2 peças 1% off extra com moedas frete grátis acima de r$99,00 frete grátis acima de r$99,00","status":"historical","image":null,"id":"1005007184869547","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Ferro","title":"jcd 110v 220v 60w eua/ue/reino unido plug ferro de solda elétrico 908 temperatura ajustável ferro de solda com qualidade suporte de ferro de solda 24 vendido(s) r$33,69 r$33,69 em breve r$31,39 r$30,59 cada, ≥ 10 peças 2% off extra com moedas frete grátis frete grátis","status":"historical","image":null,"id":"32957631021","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Ferro","title":"estação de ferro de solda termostática, mini estação de ferro de solda elétrica, pontas, pinças de arame, ferramentas de reparação de solda, 60w, 110v, 220v 295 vendido(s) 4.8 (48) r$17,25 r$17,25 economize r$2,35, 24h frete grátis acima de r$99,00 frete grátis acima de r$99,00","status":"historical","image":null,"id":"32420539096","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Ferro","title":"jcd 908s 80w ferro de solda com pontas kit display digital temperatura ajustável 220v/110v estação de solda ferramenta de reparo de soldagem 44 vendido(s) 4.1 (10) r$59,59 r$59,59 em breve r$55,17 12 parcelas de r$5,46 r$58,91 cada, ≥ 5 peças frete grátis acima de r$99,00 frete grátis acima de r$99,00","status":"historical","image":null,"id":"1005004217099921","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Suporte","title":"1 conjunto de suporte metálico para caneta de solda com função de suspensão, esponja, cabo dc, suporte para cabo de ferro de solda c210/c245/115 2 vendido(s) r$39,99 r$39,99 2% off extra com moedas","status":"historical","image":null,"id":"1005013083091031","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Suporte","title":"mecânico-multi funcional soldagem ferro titular, ferro ponta colocação, furo esponja pad, estanho fio colocação rack, rs5 12 vendido(s) r$257,89 r$257,89 12 parcelas de r$23,63 r$247,33 cada, ≥ 3 peças frete grátis frete grátis","status":"historical","image":null,"id":"1005007879578087","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Suporte","title":"ferro de solda elétrico stand holder, caneta de solda a gás, base de suporte com almofadas de esponja de limpeza, ferramentas de solda 20 vendido(s) r$12,02 r$12,02 r$9,6 cada, ≥ 10 peças frete grátis acima de r$99,00 frete grátis acima de r$99,00","status":"historical","image":null,"id":"1005003096352501","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Suporte","title":"yihua universal suporte de ferro de solda substituição suporte de solda resistência de alta temperatura com almofadas de esponja de limpeza de soldagem 485 vendido(s) 4.7 (80) r$102,69 r$102,69 em breve r$93,8 12 parcelas de r$9,41 r$101,73 cada, ≥ 5 peças frete grátis frete grátis","status":"historical","image":null,"id":"1005006923068108","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Suporte","title":"aneng universal suporte de ferro de solda com esponja de limpeza suporte ponta estações de solda base estável diy acessórios ferramenta 614 vendido(s) 4.4 (128) r$16,79 r$16,79 1% off extra com moedas frete grátis acima de r$99,00 frete grátis acima de r$99,00","status":"historical","image":null,"id":"1005010205778104","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Suporte","title":"suporte de ferro de solda de mola de tubo duplo com 5 esponjas para acessórios de soldagem elétrica de resistência de alta temperatura 148 vendido(s) 4.6 (24) r$32,09 r$32,09 r$29,43 cada, ≥ 10 peças frete grátis acima de r$99,00 frete grátis acima de r$99,00","status":"historical","image":null,"id":"1005005244582807","variantStatus":"unverified","priceSource":null,"variants":[]},{"group":"Histórico • Suporte","title":"suporte multifuncional para ferro de solda geeboon ssd01 sdc02, compatível com bola de latão e esponja de limpeza 10 vendido(s) r$59,59 r$59,59 12 parcelas de r$5,46","status":"historical","image":null,"id":"1005012939986436","variantStatus":"unverified","priceSource":null,"variants":[]}], importedRows=[];
+const O=window.PatchOptimizer,$=id=>document.getElementById(id),el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e},money=c=>O.formatBRL(c),brl=i=>O.parseBRL(String(i)),value=id=>$(id).value,opt=id=>value(id)===''?undefined:brl(value(id));let chosen=Object.keys(O.presets).find(x=>x.includes('Ritmo')),step=1,session='',lots=[],editing=-1,selected=[],result=null,reviewPlan=null,limit=24;
+const descriptions=[['≈','FX passivos','Filtre, misture e corte o sinal sem bateria.','Requer fonte de linha e monitor.'],['∿','Drone','Tons contínuos, sirenes e texturas CMOS.','Alimentação de 3 AAA e monitor de linha.'],['▥','Ritmo','Cliques e pulsos de tom, clock e sequência de oito passos.','Alimentação de 3 AAA; saída de linha.'],['⟲','Bancada','Nove experiências, desmontando e reutilizando peças.','Uma base reconfigurável; não são nove placas.'],['⊕','Trio ao vivo','Drone + gate rítmico + mixer passivo simultâneos.','Três montagens e cabos para interligar.']];
+function localRead(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
+function persist(){const data={lots,importedRows,stock:stock(),cap:value('cap'),reserve:value('reserve'),extra:value('extra'),externalOk:$('externalOk').checked,chosen,mode:value('mode'),selected};try{localStorage.setItem('diyexpress.v2',JSON.stringify(data))}catch{}if(session)api('state',data).catch(e=>notifySearch(e.message))}
+function downloadCSV(parts,name){const report=PatchBOM.exportReport(parts,{includeExtras:true});const a=el('a');a.href=URL.createObjectURL(new Blob([report.csv],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);$('bomNotice').textContent='CSV exportado. Confira valores nominais, encapsulamento e acessórios.'}
+$('bomExport').onclick=()=>downloadCSV(stock(),'diyexpress-estoque.csv');$('bomNeed').onclick=()=>downloadCSV(refreshNeed(),'diyexpress-faltas.csv');
+$('bomImport').onchange=async()=>{try{let file=$('bomImport').files[0];if(!file)return;if(file.size>1000000)throw Error('Limite de importação: 1 MB.');const r=PatchBOM.importCSV(await file.text());$('bomNotice').textContent='Reconhecidos: '+labels(r.parts)+'; não mapeados: '+r.unmapped.length+'. Confira os valores nominais, polaridade, encapsulamento e quantidades.';if(confirm('Somar as peças reconhecidas ao estoque local? Confira peça física, valor e encapsulamento.')){for(const i of $('stock').querySelectorAll('input'))i.value=Number(i.value||0)+(r.parts[i.dataset.part]||0);refreshNeed();persist()}}catch(e){$('bomNotice').textContent=e.message}$('bomImport').value=''};
+function stock(){return Object.fromEntries([...$('stock').querySelectorAll('input')].map(x=>[x.dataset.part,Number(x.value)||0]))}
+function labels(parts){return Object.entries(parts||{}).filter(([,v])=>v>0).map(([k,v])=>v+' × '+(O.labels[k]||k)).join(' · ')||'Nenhuma'}
+function selectPreset(k){chosen=k;selected=[...O.presets[k]];$('mode').value=k.startsWith('E')?'simultaneous':'serial';drawSounds();drawChecks();refreshNeed();persist()}
+function drawSounds(){$('soundCards').replaceChildren();Object.keys(O.presets).forEach((k,i)=>{const [icon,title,desc,extra]=descriptions[i],b=el('button',undefined,'sound');b.type='button';b.setAttribute('aria-pressed',String(k===chosen));b.append(el('span',icon,'icon'),el('strong',title),el('small',desc),el('small',O.presets[k].length+' experiências'));b.onclick=()=>selectPreset(k);$('soundCards').append(b)});let i=Object.keys(O.presets).indexOf(chosen);$('soundDetail').textContent=descriptions[i][2]+' '+descriptions[i][3]}
+function drawChecks(){$('checks').replaceChildren();for(const name of Object.keys(O.projects)){const l=el('label',undefined,'check'),i=document.createElement('input');i.type='checkbox';i.checked=selected.includes(name);i.onchange=()=>{selected=[...$('checks').querySelectorAll('input:checked')].map(x=>x.value);refreshNeed();persist()};i.value=name;l.append(i,name);$('checks').append(l)}}
+function refreshNeed(){try{let n=O.needFor(selected,value('mode')),s=stock(),missing={};for(const [k,v] of Object.entries(n))if(v>s[k])missing[k]=v-(s[k]||0);$('need').textContent='Meta: '+labels(n)+' | Faltas: '+labels(missing);$('budgetSummary').textContent=money(Math.max(0,brl(value('cap'))-brl(value('reserve'))-brl(value('extra'))))+' disponíveis';return missing}catch(e){$('need').textContent=e.message;return {}}}
+function showStep(n){step=n;for(let i=1;i<=3;i++)$('step'+i).hidden=i!==n;for(const b of document.querySelectorAll('.nav button'))b.dataset.step==n?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current');if(n===2)renderProducts();if(n===3)compare();document.querySelector('.nav').scrollIntoView({block:'start',behavior:'smooth'})}
+document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>showStep(Number(b.dataset.step)));$('goFind').onclick=()=>showStep(2);$('compare').onclick=()=>showStep(3);$('recalc').onclick=compare;
+for(const [k,n] of Object.entries(O.labels)){const l=el('label',n),i=document.createElement('input');i.type='number';i.min='0';i.max='100000';i.value='0';i.dataset.part=k;i.oninput=()=>{refreshNeed();persist()};l.append(i);$('stock').append(l);const ln=el('label',n),inp=document.createElement('input');inp.type='number';inp.min='0';inp.max='100000';inp.value='0';inp.dataset.part=k;ln.htmlFor='part-'+k;inp.id='part-'+k;$('partFields').append(ln,inp)}
+for(const id of ['cap','reserve','extra','mode','externalOk'])$(id).onchange=()=>{refreshNeed();persist()};
+function typeOf(x){return /kit|assortment|conjunto|set\b|pacote/i.test(x.title||x.name||'')?'kit':'single'}
+function visual(x){const wrap=el('div',undefined,'visual'),isKit=typeOf(x)==='kit',name=(x.name||x.title||'').toLowerCase(),chip=/\b(?:cd40|lm\d|ne55|tl07|ic\b|dip)/i.test(name),parts=/resistor|capacitor|diodo|diode/i.test(name),kind=/solda|solder|ferro/i.test(name)?'solder':/protoboard|breadboard/i.test(name)?'bread':/potenci[oô]metr|potentiometer|wh148/i.test(name)?'pot':/pilha|battery|bateria/i.test(name)?'battery':/jack|conector p10|6.35mm/i.test(name)?'jack':chip?'chip':parts?'parts':isKit?'kit':'board';const shapes={solder:'<g transform="rotate(-19 100 58)"><rect x="28" y="49" width="75" height="19" rx="9" fill="#5d865f" stroke="#a9d9a0"/><rect x="100" y="53" width="51" height="11" rx="3" fill="#bbc9be"/><path d="M151 53l25 5-25 6z" fill="#e1e7db"/><path d="M28 58c-20 0-24 22-9 32" fill="none" stroke="#a2aaa3" stroke-width="4"/></g><rect x="28" y="92" width="138" height="10" rx="3" fill="#354b3c" stroke="#91aa96"/>',bread:'<rect x="14" y="21" width="172" height="75" rx="6" fill="#ced8c4" stroke="#85a78a"/><defs><pattern id="holes" width="9" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.6" fill="#42544a"/></pattern></defs><rect x="22" y="29" width="156" height="59" fill="url(#holes)"/><path d="M22 37h156M22 81h156" stroke="#c26c68" stroke-width="2"/><rect x="22" y="55" width="156" height="5" fill="#92a595"/>',pot:'<circle cx="100" cy="64" r="34" fill="#829c83" stroke="#c8f5a4" stroke-width="2"/><circle cx="100" cy="64" r="25" fill="#172d22"/><rect x="91" y="11" width="18" height="49" rx="3" fill="#b8c3b6"/><path d="M79 88v15m21-10v15m21-20v15" stroke="#c4d5bc" stroke-width="5"/><path d="M94 15h12M94 20h12M94 25h12" stroke="#5e7864"/>',battery:'<rect x="35" y="20" width="130" height="76" rx="9" fill="#15231b" stroke="#90ab94"/><g fill="#93bb79" stroke="#d8e9c7"><rect x="45" y="28" width="32" height="60" rx="7"/><rect x="84" y="28" width="32" height="60" rx="7"/><rect x="123" y="28" width="32" height="60" rx="7"/></g><path d="M61 36v10m-5-5h10m34-5v10m-5-5h10m34-5v10m-5-5h10" stroke="#25382a" stroke-width="2"/>',jack:'<rect x="46" y="38" width="78" height="38" rx="4" fill="#47594a" stroke="#b7c9b7"/><rect x="124" y="46" width="32" height="22" fill="#a9b9a8"/><ellipse cx="156" cy="57" rx="13" ry="20" fill="#c1cebd" stroke="#899987"/><ellipse cx="157" cy="57" rx="7" ry="12" fill="#142119"/><path d="M58 75v20m45-20v20" stroke="#b9c9b6" stroke-width="5"/>',kit:'<rect x="15" y="13" width="170" height="90" rx="7" fill="#29433a" stroke="#9bc9a5"/><path d="M15 43H185M15 72H185M72 13V103M128 13V103" stroke="#8ab49b"/><g fill="#ccff68" opacity=".86"><rect x="24" y="23" width="35" height="7" rx="3"/><rect x="83" y="18" width="31" height="20" rx="2"/><circle cx="153" cy="28" r="10"/><rect x="31" y="49" width="24" height="15" rx="3"/><path d="M84 54h30v8H84zM140 53h32v6h-32z"/><circle cx="41" cy="88" r="7"/><rect x="85" y="80" width="30" height="17"/><path d="M141 82h30v13h-30z"/></g>',chip:'<rect x="53" y="22" width="94" height="72" rx="6" fill="#101714" stroke="#94c0a2" stroke-width="2"/><g stroke="#b7c7bc" stroke-width="5"><path d="M43 30h10m-10 10h10m-10 10h10m-10 10h10m-10 10h10m-10 10h10m94-50h10m-10 10h10m-10 10h10m-10 10h10m-10 10h10m-10 10h10"/></g><text x="100" y="64" text-anchor="middle" fill="#ccff68" font-size="12" font-family="monospace">DIP / IC</text>',parts:'<g stroke="#b6c7b7" stroke-width="3"><path d="M25 30h40m65 0h43M25 58h40m65 0h43M25 87h40m65 0h43"/></g><g fill="#b0b57b"><rect x="65" y="22" width="65" height="16" rx="7"/><rect x="65" y="50" width="65" height="16" rx="7"/><rect x="65" y="79" width="65" height="16" rx="7"/></g><path d="M80 22v16m16-16v16m14-16v16M80 50v16m16-16v16m14-16v16M80 79v16m16-16v16m14-16v16" stroke="#3d533e" stroke-width="5"/>',board:'<rect x="24" y="16" width="152" height="85" rx="6" fill="#365c47" stroke="#9bc9a5"/><rect x="39" y="29" width="44" height="28" rx="2" fill="#101714"/><circle cx="133" cy="42" r="16" fill="#151e19" stroke="#ccff68"/><path d="M83 43h33m-53 14v23h69V59M42 79h20m70 0h22" stroke="#ccff68" fill="none" stroke-width="2"/><g fill="#b6c7b7"><circle cx="31" cy="23" r="3"/><circle cx="169" cy="23" r="3"/><circle cx="31" cy="94" r="3"/><circle cx="169" cy="94" r="3"/></g>'};wrap.innerHTML='<svg viewBox="0 0 200 115" aria-hidden="true">'+shapes[kind]+'</svg>';const cap=el('span','Ilustração','caption');wrap.append(cap);if(typeof x.image==='string'){try{let u=new URL(x.image);if(u.protocol==='https:'&&/(^|\.)(alicdn\.com|aliexpress-media\.com|aliexpress\.com)$/.test(u.hostname)){const img=document.createElement('img');img.loading='lazy';img.referrerPolicy='no-referrer';img.alt='Imagem fornecida pelo anúncio';img.src=u.href;img.onload=()=>cap.textContent='Imagem da oferta';img.onerror=()=>img.remove();wrap.prepend(img)}}catch{}}return wrap}
+function renderProducts(){const filter=value('filter').toLowerCase().trim(),g=value('groups'),k=value('kind');const combined=[...rows,...importedRows],pool=combined.filter(x=>(!g||x.group===g)&&(!k||typeOf(x)===k)&&(!$('onlyRead').checked||x.date));let queryMatched=new Set(filter?PatchSourcing.rankOffers(pool,filter).filter(x=>x.sourcing.score>2||[x.name,x.title,x.group,x.id].join(' ').toLowerCase().includes(filter)).map(x=>x.id):pool.map(x=>x.id));const a=PatchSourcing.rankOffers(pool.filter(x=>queryMatched.has(x.id)),filter,{wantedParts:refreshNeed(),exclude:value('exclude'),maxPriceCents:opt('maxPrice')});$('candidateCount').textContent=combined.length+' candidatos';$('filterCount').textContent=a.length+' no catálogo • '+a.filter(x=>typeOf(x)==='kit').length+' kits';$('list').replaceChildren();for(const x of a.slice(0,limit)){const art=el('article',undefined,'product');art.append(visual(x));const chips=el('div');chips.append(el('span',typeOf(x)==='kit'?'KIT':'PEÇA / EQUIP.','pill'),el('span',x.imported?'IMPORTADO':x.date?'OFERTA LIDA':'HISTÓRICO','pill'));art.append(chips,el('h3',x.name||x.title||'Anúncio'),el('small',x.group||'Busca livre'),el('b',x.price||'Preço não conferido',x.price?'':'warn'),el('small',x.date?'Visto em '+new Date(x.date).toLocaleDateString('pt-BR'):'Sem data de oferta'));if(x.sourcing?.hints?.length)art.append(el('small','Possíveis peças: '+x.sourcing.hints.map(h=>O.labels[h.code]||h.code).join(', ')+' (confira)','muted'));if(x.sourcing?.pack)art.append(el('span','Lote no título: '+x.sourcing.pack.min+(x.sourcing.pack.ambiguous?'–'+x.sourcing.pack.max:'')+' • não confirmado','pill'));const bar=el('div',undefined,'toolbar'),a=el('a','Abrir anúncio ↗');if(/^\d{7,20}$/.test(x.id)){a.href='https://pt.aliexpress.com/item/'+x.id+'.html';a.target='_blank';a.rel='noopener noreferrer';bar.append(a)}const b=el('button','Conferir oferta');b.onclick=()=>openLot(x);bar.append(b);art.append(bar);$('list').append(art)}$('more').hidden=a.length<=limit;if(!a.length)$('list').append(el('p','Nenhum resultado nesse filtro. Experimente busca livre ou outra categoria.','muted'))}
+function setGroups(){let g=value('groups');$('groups').replaceChildren(new Option('Todas',''));for(const x of [...new Set([...rows,...importedRows].map(r=>r.group).filter(Boolean))].sort())$('groups').add(new Option(x,x));$('groups').value=g}
+for(const [id,k] of [['showAll',''],['showProducts','single'],['showKits','kit']])$(id).onclick=()=>{$('kind').value=k;limit=24;renderProducts()};for(const id of ['filter','groups','kind','exclude','maxPrice','onlyRead'])$(id).oninput=()=>{limit=24;renderProducts()};$('more').onclick=()=>{limit+=24;renderProducts()};
+function openLot(x={},ix=-1){editing=ix;$('lotForm').reset();$('formError').textContent='';$('lotSource').textContent=(x.date?'Origem: anúncio AliExpress lido em '+new Date(x.date).toLocaleString('pt-BR'):'Cadastre informações conferidas pessoalmente. Histórico não implica preço atual.')+(x.sourcing?.hints?.length?' Sugestões não confirmadas: '+x.sourcing.hints.map(h=>O.labels[h.code]||h.code).join(', '):'')+(x.sourcing?.pack?' Quantidade anunciada no título: '+x.sourcing.pack.min+'–'+x.sourcing.pack.max+'.':'');for(const id of ['lotName','lotId','variant'])$(id).value=id==='lotName'?(x.name||x.title||''):id==='lotId'?(x.id||''):(x.variant||'');for(const [id,field] of Object.entries({lotPrice:'priceCents',shipping:'shippingCents',tax:'taxCents',discount:'discountCents',delivered:'deliveredCents'}))$(id).value=x[field]===undefined?'':(x[field]/100).toFixed(2);$('discount').value||='0';$('maxPacks').value=x.maxPacks||1;$('packSize').value=x.packSize||1;for(const i of $('partFields').querySelectorAll('input'))i.value=x.parts?.[i.dataset.part]||0;$('lotDialog').showModal()}
+$('newLot').onclick=$('manualLot').onclick=()=>openLot();$('dismiss').onclick=()=>$('lotDialog').close();$('lotForm').onsubmit=e=>{e.preventDefault();try{let lot={id:value('lotId'),name:value('lotName').trim(),variant:value('variant').trim(),priceCents:brl(value('lotPrice')),shippingCents:opt('shipping'),taxCents:opt('tax'),discountCents:opt('discount')||0,discountApplied:true,deliveredCents:opt('delivered'),packSize:Number(value('packSize')),maxPacks:Number(value('maxPacks')),parts:Object.fromEntries([...$('partFields').querySelectorAll('input')].filter(x=>Number(x.value)>0).map(x=>[x.dataset.part,Number(x.value)])),date:new Date().toISOString(),source:'conferência do usuário'};if(!lot.name||!lot.variant||!lot.priceCents)throw Error('Preencha nome, variante e preço.');if(lot.discountCents>lot.priceCents)throw Error('Desconto acima do custo.');if(editing<0)lots.push(lot);else lots[editing]=lot;persist();drawLots();$('lotDialog').close();if(session&&lot.id)api('variant',{id:lot.id,name:lot.variant,cents:lot.priceCents,quantity:lot.packSize,confirmed:true}).catch(e=>notifySearch(e.message))}catch(e){$('formError').textContent=e.message}};
+function drawLots(){$('lotCount').textContent=lots.length;$('lots').replaceChildren();if(!lots.length)$('lots').append(el('p','Nenhuma oferta conferida. Você também pode comparar somente com o estoque.','muted'));lots.forEach((x,i)=>{const d=el('div',undefined,'lot'),desc=el('div');desc.append(el('b',x.name+' • '+x.variant),el('p',money(x.priceCents)+' por pacote · '+labels(x.parts),'muted'));const ed=el('button','Editar'),rm=el('button','Remover da proposta');ed.onclick=()=>openLot(x,i);rm.onclick=()=>{if(confirm('Remover esta oferta da proposta local? Nenhum item da loja será alterado.')){lots.splice(i,1);persist();drawLots()}};d.append(desc,ed,rm);$('lots').append(d)})}
+function compare(){try{const budget=brl(value('cap'))-brl(value('extra')),reserve=brl(value('reserve'));if(budget<0)throw Error('Equipamentos obrigatórios excedem o teto.');result=O.solve({selected,mode:value('mode'),budgetCents:budget,reserveCents:reserve,stock:stock(),lots,maxStates:4000});$('plans').replaceChildren();$('resultNotice').textContent=(!$('externalOk').checked?'⚠ Equipamentos externos ainda não confirmados. ':'')+'Totais são estimativas quando a entrega não foi conferida. '+(result.exact===false?'Busca limitada: refine as ofertas para resultado exato.':'');const candidates=[['Mais econômico',result.cheapest],['Mais projetos',result.best],['Próxima expansão',result.next]];const seen=new Set();for(const [title,p] of candidates){if(!p)continue;let signature=JSON.stringify([p.items?.map(x=>[x.id,x.name,x.variant,x.packs]),p.selectedProjects]);if(seen.has(signature))continue;seen.add(signature);const card=el('div',undefined,'plan'+(title==='Mais projetos'?' feature':''));card.append(el('div',title,'eyebrow'),el('div',money(p.costCents),'money'),el('small',p.deliveryPending?'Subtotal/estimativa • entrega pendente':'Custo conhecido'),el('h3','Remontagens: '+(p.serialProjects||[]).length),el('p',(p.serialProjects||[]).join(' · ')||'Nenhuma'),el('h3','Tocam juntos: '+(p.simultaneousProjects||[]).length),el('p',(p.simultaneousProjects||[]).join(' + ')||'Nenhum'));const details=el('details');details.append(el('summary','Itens, sobras e expansão'));for(const item of p.items||[]){const line=el('p',item.packs+'× '+item.name+' / '+item.variant+' • '+money(item.costCents)+(item.unitUsefulCents!=null?' • '+money(item.unitUsefulCents)+'/peça útil':''));if(/^\d{7,20}$/.test(item.id)){const a=el('a',' ↗');a.href='https://pt.aliexpress.com/item/'+item.id+'.html';a.target='_blank';a.rel='noopener noreferrer';line.append(a)}details.append(line)}details.append(el('p','Sobras: '+labels(p.remaining)),el('p','Faltas: '+labels(p.missing)),el('p',p.additionalCents!=null?'Próxima expansão: +'+money(p.additionalCents)+' • '+(p.nextProjects||[]).join(', '):'Próxima expansão ainda sem oferta suficiente.'));card.append(details);const b=el('button','Revisar carrinho','primary');b.onclick=()=>openReview(p);card.append(b);$('plans').append(card)}if(!seen.size)$('plans').append(el('p','Nenhum circuito completo com as ofertas e o estoque nesse limite. Confira as faltas.','notice'));$('missing').textContent=labels(result.missing||result.needs);persist()}catch(e){$('plans').replaceChildren();$('resultNotice').textContent=e.message}}
+function openReview(p){reviewPlan=p;$('reviewItems').replaceChildren();$('reviewTotal').value='';$('reviewStatus').textContent='Confira os pacotes antes de informar o valor entregue.';for(const x of p.items||[]){let d=el('div',undefined,'lot');d.append(el('span',x.packs+' pacote(s) · '+x.name+' • '+x.variant+' • '+money(x.costCents)));if(/^\d{7,20}$/.test(x.id)){let a=el('a','Conferir anúncio ↗');a.href='https://pt.aliexpress.com/item/'+x.id+'.html';a.target='_blank';a.rel='noopener noreferrer';d.append(a)}$('reviewItems').append(d)}$('reviewDialog').showModal()}
+$('reviewTotal').oninput=()=>{try{let total=brl(value('reviewTotal'))+brl(value('extra')),cap=brl(value('cap'));$('reviewStatus').textContent=total>cap?'Acima do teto em '+money(total-cap)+'. Corte a próxima expansão ou revise os lotes.':'Dentro do teto: margem '+money(cap-total);if(total>cap&&reviewPlan){const cuts=O.proposeCuts(reviewPlan,{selected,mode:value('mode'),budgetCents:cap-brl(value('extra')),verifiedTotalCents:total-brl(value('extra'))});if(cuts?.removed?.length)$('reviewStatus').textContent+=' Sugestão estimada: retirar '+cuts.removed.map(x=>x.packs+'× '+x.name).join(', ')+'; recote a entrega.'}}catch{$('reviewStatus').textContent='Total pendente.'}};$('closeReview').onclick=()=>$('reviewDialog').close();$('exportPlan').onclick=()=>{const data={version:2,cap:brl(value('cap')),items:(reviewPlan.items||[]).map(x=>({id:x.id,name:x.name+' / '+x.variant,c:x.priceCents,packs:x.packs})),deliveredCents:opt('reviewTotal'),plan:reviewPlan};const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='diyexpress-plano.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)};
+async function api(path,data){const res=await fetch('/api/'+path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-DIYexpress-Session':session},body:JSON.stringify(data)});const j=await res.json();if(!res.ok)throw Error(j.error||'Falha local');return j}
+$('providerImport').onchange=async()=>{try{const f=$('providerImport').files[0];if(!f)return;if(f.size>1000000)throw Error('Limite: 1 MB.');const r=PatchProviders.importOffers(await f.text());importedRows=[...new Map([...importedRows,...r.rows].map(x=>[x.id+'|'+x.variant,x])).values()].slice(0,500);$('providerStatus').textContent=r.rows.length+' candidatos importados, '+r.rejected+' inválidos, '+r.duplicates+' duplicados; confira cada oferta.';setGroups();renderProducts();persist()}catch(e){$('providerStatus').textContent=e.message}$('providerImport').value=''};
+const groupByPart={BOARD:'Montagem',JUMP:'Fios',P:'Controles',J:'Áudio',HOLDER:'Energia',CELL:'Pilhas',OSC:'Oscilador',SEQ:'Ritmo',R10:'Resistores',R100:'Resistores',C10:'Capacitores',C100:'Desacoplamento',C1:'Capacitores',E10:'Tempo',D:'Diodos'};
+function notifySearch(msg){$('searchNotice').hidden=false;$('searchNotice').textContent=msg}
+async function command(action,data={}){if(!session){notifySearch('Modo offline: abra INICIAR.cmd para pesquisar com Chrome. Você ainda pode conferir anúncios manualmente.');return}try{await api('command',{action,...data});await poll()}catch(e){notifySearch(e.message)}}
+$('crawl').onclick=()=>{const groups=[...new Set(Object.keys(refreshNeed()).map(k=>groupByPart[k]).filter(Boolean))];if(!groups.length){notifySearch('Seu estoque cobre a meta. Não há faltas para pesquisar.');return}command('start',{groups})};$('freeSearch').onclick=()=>{if(!value('filter').trim())return notifySearch('Digite o que deseja encontrar.');command('start',{term:value('filter').trim()})};for(const id of ['pause','resume','retry','cancel'])$(id).onclick=()=>command(id);
+async function poll(){if(!session)return;try{let s=await api('status');$('progressWrap').hidden=false;$('progress').max=Math.max(1,s.total||0);$('progress').value=s.done||0;$('status').textContent=(s.state||'')+' • '+(s.phase||'')+' • '+(s.done||0)+'/'+(s.total||0)+' • falhas: '+(Array.isArray(s.failed)?s.failed.length:s.failed||0)+(s.error?' • '+s.error:'')+(s.current?' • '+(typeof s.current==='string'?s.current:JSON.stringify(s.current)):'');let active=['running','paused','verification','cancelling'].includes(s.state);$('crawl').disabled=active;$('freeSearch').disabled=active;$('pause').disabled=s.state!=='running';$('resume').disabled=!['paused','verification'].includes(s.state);$('cancel').disabled=!active;if(step===2){const fresh=await api('catalog');if(JSON.stringify(fresh)!==JSON.stringify(rows)){rows=fresh;setGroups();renderProducts()}}}catch(e){notifySearch('Servidor local indisponível. O painel offline continua funcionando.');session='';$('connection').textContent='OFFLINE'}}
+function restore(saved){if(saved){importedRows=Array.isArray(saved.importedRows)?saved.importedRows:[];lots=Array.isArray(saved.lots)?saved.lots:[];for(const id of ['cap','reserve','extra'])if(saved[id]!=null)$(id).value=saved[id];$('externalOk').checked=!!saved.externalOk;for(const i of $('stock').querySelectorAll('input'))i.value=saved.stock?.[i.dataset.part]||0;if(O.presets[saved.chosen])chosen=saved.chosen;selected=Array.isArray(saved.selected)?saved.selected:O.presets[chosen];$('mode').value=saved.mode==='simultaneous'?'simultaneous':'serial';drawSounds();drawChecks();refreshNeed();drawLots()}}let saved=localRead('diyexpress.v2');selectPreset(chosen);restore(saved);setGroups();drawLots();renderProducts();
+if(location.protocol==='http:'&&location.hostname==='127.0.0.1')api('session').then(async s=>{session=s.token;const stored=await api('state');restore(stored.data);setGroups();renderProducts();$('connection').textContent='LOCAL • CONECTADO';$('exit').hidden=false;$('exit').onclick=async()=>{await command('exit');session='';$('exit').hidden=true;$('connection').textContent='OFFLINE'};poll();setInterval(poll,2000)}).catch(()=>{});
+</script></body></html>
