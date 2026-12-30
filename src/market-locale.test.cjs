@@ -35,3 +35,13 @@ test('DOM de anúncio controlado coleta apenas imagens CDN, variante, frete e to
   assert.equal(data.offers[0].shippingCents,200);assert.equal(data.offers[0].totalCents,1500)
  })
 })
+
+test('destination accepts selectable country then applies international postal code only to verified country',{skip:!chromium},async()=>{
+ const {applyDestination}=require('./market-locale.cjs')
+ const html='<button id="switcher-info">Brazil BRL</button><dialog open><label for="country">Country</label><select id="country"><option value="BR">Brazil</option><option value="US">United States</option></select><label for="zip">Postal code</label><input id="zip"><button id="apply">Apply</button></dialog><script>document.querySelector("#apply").onclick=()=>{document.querySelector("#switcher-info").textContent=document.querySelector("#country").selectedOptions[0].textContent+" BRL "+document.querySelector("#zip").value}</script>'
+ await fixture(html,async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'US',postalCode:'90210'});assert.equal(r.countryVerified,true);assert.equal(r.postal,'applied')})
+})
+test('destination never types a postal code for an unverified country',{skip:!chromium},async()=>{
+ const {applyDestination}=require('./market-locale.cjs')
+ await fixture('<div id="switcher-info">Brasil</div><label for="zip">Postal code</label><input id="zip"><button>Apply</button>',async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'CA',postalCode:'H2B 1A0'});assert.equal(r.countryVerified,false);assert.equal(r.postal,'not_applied');assert.equal(await p.locator('#zip').inputValue(),'')})
+})

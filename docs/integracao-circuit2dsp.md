@@ -1,46 +1,44 @@
-# DIYexpress · Circuit2DSP
+# DIYexpress · Circuit2DSP integration
 
-A integração converte uma **lista nominal de componentes** de um circuito do
-[Circuit2DSP](https://github.com/mdmarinato/circuit-to-dsp) em peças de estoque,
-lista de compra, buscas no DIYexpress e um projeto personalizado com custo
-calculável. Ela não converte áudio em circuito, não executa SPICE, não
-certifica conexões e não afirma que o circuito físico irá funcionar.
+The integration converts a **nominal bill of materials** from
+[Circuit2DSP](https://github.com/mdmarinato/circuit-to-dsp) into inventory
+parts, a shopping list, search suggestions and a costable custom DIYexpress
+project. It does not convert audio to circuits, run SPICE, certify connections
+or establish that a physical circuit will work.
 
-Compatibilidade conferida na release
+Compatibility checked against
 [v0.10.1](https://github.com/mdmarinato/circuit-to-dsp/releases/tag/v0.10.1)
-(sem copiar o runtime nem modificar o repositório de origem).
+without copying the runtime or modifying the upstream repository.
 
-## Como usar
+## Workflow
 
-1. No Circuit2DSP, abra um projeto, use uma netlist existente, ou importe seu
-   esquema e confira o reconhecimento dos componentes. Para projeto privado,
-   prefira o [Studio local](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/docs/install.md#run-locally).
-2. Use uma netlist textual verificada (`.cir`, `.netlist`, `.spice`, `.sp`,
-   `.net`, `.txt`), um grafo reconhecido JSON baixado do Studio, ou a lista CSV/TXT
-   do Parts planner. No DIYexpress, escolha a importação de circuito/estoque e
-   revise tipo, valor, quantidade e identificação.
-3. **Projeto**: a quantidade é a necessidade total nominal, não a quantidade
-   disponível; cadastre como projeto e pesquise as faltas subtraindo o estoque
-   existente. **Estoque**: use apenas uma lista das peças que realmente possui.
-   Importar a mesma lista duas vezes como estoque pode dobrar os itens.
-4. Confira sufixos, valores, tolerâncias, impactos de alimentação, potência,
-   encapsulamento, contatos e extras (placas, jumpers, ferramentas, fonte,
-   cabos, conectores). Valores sem confirmação continuam pendentes. Só cadastre
-   preço após conferir oferta, variante e quantidade por pacote; nenhuma
-   recomendação de busca representa oferta ou garantia de disponibilidade.
-5. Se o projeto tiver entradas sem identificação física, corrija a origem
-   ou complete uma BOM revisada em CSV antes de usar como projeto de custo.
-   A importação parcial ajuda a pesquisar as peças conhecidas, mas **não**
-   é classificada como projeto completo.
+1. In Circuit2DSP, open a project or import a schematic and review component
+   recognition. For private designs, prefer
+   [local Studio](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/docs/install.md#run-locally).
+2. Use a verified text netlist (`.cir`, `.netlist`, `.spice`, `.sp`, `.net`,
+   `.txt`), recognized JSON graph downloaded from Studio, or Parts planner
+   CSV/TXT. Import it in DIYexpress and review type, value, quantity and identity.
+3. **Project:** the quantities are total nominal requirements, not available
+   inventory. Add a project and search for shortages after subtracting actual
+   stock. **Stock:** import only parts you truly own. Importing the same list
+   twice as inventory can double the quantities.
+4. Verify suffixes, nominal values, tolerances, power, packages, connections,
+   ratings and extras (boards, jumpers, tools, supply, cables and connectors).
+   Unconfirmed values stay pending. Record a price only after checking the offer,
+   variant and pack quantity. Search suggestions are not offers or availability guarantees.
+5. If the project includes entries without physical identification, correct
+   the source or complete a reviewed CSV BOM before using it as a costable
+   project. Partial import can help find known parts, but does **not**
+   count as a complete project.
 
-## Formatos aceitos
+## Accepted formats
 
-### CSV e TXT de estoque/BOM
+### CSV and TXT inventory/BOM
 
-Exatamente o cabeçalho opcional `type,value,qty` do
-[guia de estoque](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/docs/stock.md).
-Campos também podem ser separados por ponto e vírgula ou espaços. Quantidade
-inteira de 1 a 999999 por valor acumulado. Exemplo:
+Optional `type,value,qty` header from the
+[stock guide](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/docs/stock.md).
+Comma, semicolon or whitespace separators are accepted. Quantities are
+integers from 1 to 999999 per accumulated value. Example:
 
 ```csv
 type,value,qty
@@ -51,19 +49,18 @@ IC,TL074,1
 D,1N4148,2
 ```
 
-O resistor 10 kΩ e o capacitor 100 nF se unem aos códigos da matriz
-DIYexpress; 4,7 kΩ e TL074 recebem identificadores novos e estáveis para
-serem pesquisados, orçados e reutilizados como valores iguais em outras
-listas. O identificador de TL074 não substitui um sufixo de fabricação ou
-encapsulamento específico; a variante continua sujeita à revisão.
+The 10 kΩ resistor and 100 nF capacitor map to DIYexpress matrix codes.
+4.7 kΩ and TL074 receive stable identifiers for search, quotes and reuse in
+other lists. TL074 identification does not imply a particular manufacturer
+suffix or package; review the actual variant.
 
-Para listas DIYexpress, os tipos extras `BOARD,830pt`, `JUMP,set`,
-`HOLDER,3AAA`, `CELL,AAA`, `JACK,P10-TS` também são aceitos; são convenções
-locais, não tipos nativos de importação de estoque do Circuit2DSP.
+DIYexpress-only extras `BOARD,830pt`, `JUMP,set`, `HOLDER,3AAA`,
+`CELL,AAA`, `JACK,P10-TS` are also accepted. These are local conventions,
+not native Circuit2DSP stock import types.
 
-### Netlist SPICE plana ou Markdown
+### Flat SPICE or Markdown netlists
 
-Exemplo local inspirado nos exemplos RC oficiais:
+Local example inspired by the official RC examples:
 
 ```spice
 .netlist
@@ -72,95 +69,115 @@ C1 out 0 100nF
 .end
 ```
 
-Cada designador representa uma peça nominal. Para o filtro acima, a lista
-contém um resistor de 10 kΩ e um capacitor de 100 nF. Fios e conectores
-não aparecem na netlist e devem ser avaliados separadamente.
+Each designator represents one nominal part. This filter requires a 10 kΩ
+resistor and a 100 nF capacitor. Wires and connectors do not appear in the
+netlist and must be assessed separately.
 
-- R, C, L e VR com valores literais positivos, inclusive `4k7`, `4R7`,
-  `2M2`, `0.1uF`, `10mH`, `1e3` e `1E-8`. Valores com expoente e
-  sufixo simultâneos, fórmulas e parâmetros variáveis não são resolvidos.
-- Em SPICE, `M` sem unidade significa **mili**, não mega; use `meg` ou
-  `MΩ` para megaohms. Em CSV, o `M` isolado é considerado ambíguo. `104`
-  como valor de capacitor sem unidade é literal SI (farads), **não** a
-  marcação SMD automaticamente reconhecida de 100 nF.
-- D, Q, J e M com modelo físico reconhecível pelo número da peça são
-  preservados como candidatos nominais exatos, sem substituição de modelos.
-  Modelos genéricos (DSI/DGE/DSCHOTTKY, chaves ideais), fontes matemáticas,
-  op-amps sem número de modelo ou dispositivos virtuais permanecem pendentes.
-- Markdown: um único bloco cercado `spice`, `netlist`, `cir`, `net`
-  ou um bloco explícito `.netlist … .end`; diretrizes e linhas originais são
-  reportadas. Não se aceitam múltiplos circuitos num mesmo arquivo.
-- Diretivas de inclusão de arquivos, parâmetros, condicionais e subcircuitos
-  são bloqueadas (não se leem arquivos externos nem se resolvem variantes).
-  Exporte primeiro uma netlist plana. Diretivas de simulação como `.tran`
-  e `.ac` não integram o custo: são ignoradas com aviso. Não é um importador
-  SPICE geral ou validador de conectividade.
+- R, C, L and VR with positive literal values, including `4k7`, `4R7`,
+  `2M2`, `0.1uF`, `10mH`, `1e3` and `1E-8`. Combined exponents and
+  suffixes, formulas and variable parameters are unresolved.
+- In SPICE, bare `M` means **milli**, not mega; use `meg` or `MΩ` for
+  megaohms. In CSV, bare uppercase `M` is ambiguous. Capacitor value
+  `104` without a unit is an SI literal (farads), **not** automatically
+  interpreted as a 100 nF SMD marking.
+- D, Q, J and M with recognizable physical part numbers are preserved as
+  exact nominal candidates without substitutions. Generic models
+  (DSI/DGE/DSCHOTTKY, ideal switches), mathematical sources, op-amps without
+  a model number and virtual devices remain pending.
+- Markdown: one fenced `spice`, `netlist`, `cir` or `net` block, or one
+  explicit `.netlist … .end` block. Directives and original line numbers
+  are reported. Multiple circuits in one file are not accepted.
+- File inclusion, parameters, conditionals and subcircuit directives are
+  blocked; external files are not read or alternate variants resolved.
+  Export a flat netlist first. Simulation directives such as `.tran`
+  and `.ac` are ignored with a warning and do not contribute to cost.
+  This is not a general-purpose SPICE importer or connectivity validator.
 
-### Grafo reconhecido JSON
+### Recognized JSON graph
 
-Aceita o grafo de conectividade versão 1 definido em
+Accepts the version 1 connectivity graph defined in
 [`circuit2dsp/circuit_graph.py`](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/circuit2dsp/circuit_graph.py):
-`version:1`, `components`, `nodes`; cada componente tem `id`, `kind`,
-`pins`, `value` numérico em SI (passivos), `literal` e `origin`.
-Também aceita o envelope `{graph: {...}}` do servidor oficial
-[`app.py`](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/app.py).
+`version:1`, `components` and `nodes`. Each component contains `id`,
+`kind`, `pins`, numeric SI `value` (passives), `literal` and `origin`.
+The `{graph: {...}}` envelope from official
+[`app.py`](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/app.py)
+is also accepted.
 
-A quantidade vem de instâncias únicas; valor numérico e literal são
-comparados nos passivos para impedir uma conversão silenciosamente divergente.
-O grafo de reconhecimento **provisório** de imagem não é aceito como uma
-BOM revisada. Para fotos, KiCad XML, esquemas CAD ou PDF, use o reconhecimento
-e revisão do Circuit2DSP primeiro, exporte um grafo reconhecido versão 1 ou
-uma netlist plana, e só então importe aqui. Não há OCR ou leitura direta
-desses formatos neste módulo.
+Quantities come from unique instances. Numeric and literal passive values
+are compared to prevent silent discrepancies. Provisional image-recognition
+graphs are not accepted as reviewed BOMs. For photos, KiCad XML, CAD
+schematics or PDFs, first use Circuit2DSP recognition and review, export a
+version 1 recognized graph or flat netlist, then import here. This module
+does not directly perform OCR or read these formats.
 
-## Exportar a lista de volta
+## Export the list back
 
-O módulo retorna CSV normalizado `type,value,qty` compatível com os
-tipos R/C/L/VR/IC/D do Parts planner. Ele preserva valores equivalentes
-sem confundir mili com mega. Peças locais extras, Q/J/M e entradas não
-resolvidas não são exportadas para um formato que o planejador oficial
-não aceita; a lista de omitidos acompanha o resultado.
+The module produces normalized `type,value,qty` CSV compatible with Parts
+planner types R/C/L/VR/IC/D. Equivalent values are preserved without confusing
+milli and mega. Local physical extras, Q/J/M and unresolved entries are not
+exported into a format the official planner cannot accept; the omitted list
+accompanies the result.
 
-Em **Circuit library → Parts planner** do Circuit2DSP, importe o CSV
-como estoque somente se representar peças que possui; caso contrário,
-mantenha-o como lista de necessidade para compra.
+In **Circuit library → Parts planner**, import the CSV as inventory only if
+it represents parts you own; otherwise keep it as a shopping requirements list.
 
-## Testes e código
+## Tests and code
 
 ```sh
 node --test src/circuit.test.cjs
 ```
 
-Os testes verificam os exemplos reais da versão v0.10.1 e a estrutura do
-grafo reconhecido, sem chamadas de rede no runtime:
+Tests check real v0.10.1 examples and the recognized graph structure without
+network calls at runtime:
 
 - [loaded_rc.cir](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/examples/loaded_rc.cir):
-  blob Git `f0633cb865a98b7719c13ef2a717e19369d50e44`; cinco instâncias,
-  incluindo valores novos.
+  Git blob `f0633cb865a98b7719c13ef2a717e19369d50e44`; five instances,
+  including new values.
 - [bridge_rc.cir](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/examples/bridge_rc.cir):
-  blob `3971735121e41cd402c9ed0a737f532c162efdd1`; seis instâncias.
+  blob `3971735121e41cd402c9ed0a737f532c162efdd1`; six instances.
 - [schmitt-oscillator.cir](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/fixtures/factory/schmitt-oscillator.cir):
-  blob `5a64ffd11a6d6cbfaa76cd473d8824b029816d5c`; passivos extraídos,
-  alimentação virtual/chave ficam pendentes.
-- O formato de JSON foi testado com documento reproduzido da estrutura
-  produzida por `circuit_graph.py` (blob `9297d247d9970b9d9a62df3fc489b660e810d07a`),
-  não com uma sessão ou conversão real de imagem no Studio.
+  blob `5a64ffd11a6d6cbfaa76cd473d8824b029816d5c`; passives extracted;
+  virtual supply and switch remain pending.
+- JSON format was tested with a document reproducing the structure produced
+  by `circuit_graph.py` (blob `9297d247d9970b9d9a62df3fc489b660e810d07a`),
+  not with a real hosted Studio image conversion or session.
 
-API local para integrações: `PatchCircuit.parse(text,{filename,name,format})`,
-onde `format` pode ser automático, CSV, SPICE, Markdown ou graph. Retorna
-`rows`, `parts`, `labels`, `suggestions`, `unresolved`, `warnings`,
-`project`, `customProjects` e indicadores `completeNominal` e
-`requiresReview`. `customProjects` só contém a BOM quando não há registros
-pendentes; qualquer colisão com nome já utilizado deve ser tratada antes
-de cadastrar. `PatchCircuit.exportReport(report)` entrega CSV e omitidos.
-Entrada limitada a 500.000 caracteres e 10.000 linhas; sem execução de
-comandos, carregamento de arquivos referenciados ou acesso externo.
+Local API: `PatchCircuit.parse(text,{filename,name,format})`, where format
+may be automatic, CSV, SPICE, Markdown or graph. Returns `rows`, `parts`,
+`labels`, `suggestions`, `unresolved`, `warnings`, `project`,
+`customProjects`, `completeNominal` and `requiresReview`.
+`customProjects` contains a BOM only if there are no pending records;
+resolve name collisions before adding a project.
+`PatchCircuit.exportReport(report)` returns CSV and omitted entries.
+Input limited to 500,000 characters and 10,000 records; no command execution,
+loading of referenced files or external access.
 
-### Referências e licença
+### References and licensing
 
-- [Guia de importação v0.10.1](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/docs/import.md)
-  e [guia de estoque v0.10.1](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/docs/stock.md).
-- [Circuit2DSP: código upstream](https://github.com/mdmarinato/circuit-to-dsp/tree/v0.10.1)
-  licenciado MIT. As pequenas entradas de teste upstream têm origem
-  registrada neste documento; [licença preservada](licenses/Circuit2DSP.txt).
-  O módulo JavaScript DIYexpress é independente e local.
+- [v0.10.1 import guide](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/docs/import.md)
+  and [v0.10.1 stock guide](https://github.com/mdmarinato/circuit-to-dsp/blob/v0.10.1/docs/stock.md).
+- [Circuit2DSP upstream code](https://github.com/mdmarinato/circuit-to-dsp/tree/v0.10.1)
+  is MIT-licensed. Short upstream test inputs are attributed here;
+  [original license preserved](licenses/Circuit2DSP.txt). DIYexpress's
+  JavaScript module is independent and local.
+
+## Roadmap: bidirectional Studio handoff (not implemented)
+
+- **Open in Circuit2DSP:** hand off a reviewed, supported circuit topology
+  (not a BOM-derived or invented schematic). A local `.cir` file is the
+  existing interchange option; one-click import into the hosted
+  [Studio](https://circuit2dsp.mdmarinato.dpdns.org/) would need a compatible
+  receiver and explicit confirmation before loading or submitting a design.
+- **Open in DIYexpress:** export the active, verified circuit netlist or
+  reviewed BOM from Circuit2DSP. File import remains the current workflow.
+  A one-click reverse transfer would require a user-configured, reachable
+  DIYexpress address; it must not enable public hosting automatically.
+- Define a versioned, bounded topology/BOM transfer contract, preserve
+  component identities and unresolved entries, and validate both receivers
+  against real supported fixtures. Do not transfer credentials, inventory,
+  prices, postal codes or private circuit data without the user's knowledge.
+  Keep simulated models, physical parts and verified hardware evidence
+  distinct.
+
+These buttons and URL-based transfers are roadmap items, not current
+features. No Circuit2DSP code or hosting changes have been made for them.

@@ -1,151 +1,152 @@
-DIYEXPRESS • 2.0 | NOVE CIRCUITOS DE BANCADA
+DIYEXPRESS • 2.0 | NINE BENCH CIRCUITS
 
-PROTÓTIPOS DE BAIXA TENSÃO, não produtos acabados. Ligações revistas na literatura
-técnica e em modelos matemáticos simplificados; ainda NÃO verificadas em bancada
-nem em simulador SPICE. Não conecte à rede elétrica, a saídas de potência ou a fones
-diretamente. Não prometa afinação, nível de saída ou timbre específicos.
+LOW-VOLTAGE PROTOTYPES, not finished products. Connections were reviewed
+against technical literature and simplified mathematical models; they have
+NOT been verified on a physical bench or with a SPICE simulator. Do not
+connect to mains, power outputs or headphones directly. No particular tuning,
+output level or sound is guaranteed.
 
-ANTES DE CONECTAR
-• Use protoboard de 830 pontos e jumpers, controles/jacks com adaptação para
-  protoboard (ou ferramentas e materiais de soldagem apropriados). As linhas de
-  alimentação de certas placas são interrompidas no meio: confira continuidade.
-• Alimentação nominal de 4,5 V por 3 AAA alcalinas em suporte com chave.
-  Confira polaridade e tensão com multímetro antes de inserir os CIs. Não use
-  bateria de lítio, USB, pilha recarregável ou fonte de bancada como substituição
-  sem avaliar tensão, corrente e margens dos limiares da lógica.
-• Use CD40106BE (DIP14, inversor Schmitt) e CD4017BE (DIP16, contador). Não
-  substitua o primeiro por CD4069, 74HC14 etc. sem rever o circuito.
-• Vista superior, entalhe para cima: pino 1 à esquerda. CD40106: 14 = +V, 7 = 0 V;
-  pares entrada/saída 1/2, 3/4, 5/6, 9/8, 11/10, 13/12. CD4017: 16 = +V, 8 = 0 V.
-  Um capacitor cerâmico de 100 nF POR CI, tão perto desses pinos quanto possível.
-  Aterre entradas CMOS ociosas; deixe saídas ociosas sem ligação. Nunca una
-  diretamente duas saídas lógicas. Desligue antes de mudar ligações.
-• Resistores de 1/4 W; capacitores de 10 nF, 100 nF e 1 µF não polarizados
-  (filme ou cerâmicos apropriados), todos ≥ 10 V. Eletrolítico de 10 µF ≥ 10 V,
-  negativo no terra quando usado nos clocks RC. Diodo 1N4148 axial: faixa = cátodo.
-• Entradas/saídas mono TS (ponta = sinal, manga = terra). Confirme o contato
-  correto com multímetro. Não confunda contato comutado ou anel de TRS.
-  Nunca use uma saída estéreo TRS como duas fontes unidas por cabo Y.
-• B100K = potenciômetro linear de 100 kΩ. Como reostato, una cursor a uma das
-  extremidades; para volume, extremidades ao sinal e terra, cursor à saída.
-• Escute com monitor amplificado ou buffer que aceite sinal de alta impedância
-  (preferencialmente entrada de 1 MΩ e ganho controlável). Muitos equipamentos
-  de linha têm apenas 10 kΩ e podem carregar muito estes circuitos passivos.
-  Comece com volume e ganho no mínimo; confira ausência de offset contínuo na
-  saída em relação à manga. Para passivos, use fonte de linha de baixa impedância,
-  sem componente DC e em nível baixo inicialmente. Adaptadores, cabos, fontes
-  externas e multímetro devem ser possuídos ou orçados. Não use phantom power.
+BEFORE CONNECTING
+• Use an 830-point breadboard and jumpers, controls/jacks with breadboard
+  adapters (or appropriate soldering tools and materials). Some boards have
+  interrupted supply rails: check continuity.
+• Nominal supply: 4.5 V from 3 alkaline AAA cells in a switched holder.
+  Verify polarity and voltage with a multimeter before inserting ICs. Do not
+  substitute lithium batteries, USB, rechargeable cells or a bench supply
+  without evaluating voltage, current and logic-threshold margins.
+• Use CD40106BE (DIP14, Schmitt inverter) and CD4017BE (DIP16, counter).
+  Do not substitute CD4069, 74HC14 or other parts without reviewing the circuit.
+• Top view, notch up: pin 1 on the left. CD40106: pin 14 = +V, 7 = 0 V;
+  input/output pairs 1/2, 3/4, 5/6, 9/8, 11/10, 13/12.
+  CD4017: 16 = +V, 8 = 0 V. Use one 100 nF ceramic capacitor PER IC,
+  as close to those pins as possible. Ground unused CMOS inputs; leave unused
+  outputs disconnected. Never join two logic outputs. Switch off before rewiring.
+• 1/4 W resistors; nonpolarized 10 nF, 100 nF and 1 µF capacitors (suitable
+  film or ceramic), all ≥ 10 V. Electrolytic 10 µF ≥ 10 V, negative to ground
+  in RC clocks. Axial 1N4148 diodes: stripe = cathode.
+• Mono TS audio jacks (tip = signal, sleeve = ground). Verify with a multimeter.
+  Do not confuse switched contacts or TRS rings. Never merge stereo TRS
+  output channels with a Y cable.
+• B100K = linear 100 kΩ potentiometer. As a rheostat, connect the wiper to one
+  end; for volume, connect ends to signal and ground and the wiper to output.
+• Listen via a powered monitor or buffer accepting high-impedance signals
+  (preferably 1 MΩ input with controllable gain). Many line devices are only
+  10 kΩ and may heavily load these passive circuits. Start with volume and
+  gain at minimum; check for no DC offset at the output relative to the sleeve.
+  For passive effects, use a low-impedance, DC-free line source at low level.
+  Adapters, cables, external supplies and a multimeter must be owned or budgeted.
+  Do not use phantom power.
 
-01 / SYNTH — onda quadrada
-No inversor 1/2, entrada 1 recebe 10 nF ao terra e realimentação da saída 2 por
-10 kΩ em série com B100K usado como reostato. Saída 2 via 100 kΩ e 1 µF ao topo
-do segundo B100K (volume); base ao terra, cursor à ponta do jack de saída, manga
-ao terra. Para timbre/altura, varie o controle de frequência. O capacitor não
-polar de 1 µF bloqueia DC; frequências reais variam com limiares, carga e tolerâncias.
+01 / SYNTH — square wave
+On inverter 1/2, connect 10 nF from input 1 to ground and use feedback from
+output 2 through 10 kΩ in series with a B100K rheostat. Output 2 goes through
+100 kΩ and 1 µF to the top of a second B100K volume control; bottom to
+ground, wiper to output jack tip, sleeve to ground. Adjust frequency for
+pitch/timbre. The nonpolarized 1 µF capacitor blocks DC; actual frequencies
+depend on thresholds, loading and tolerances.
 
-02 / DRONE — duas vozes
-Monte dois osciladores iguais ao synth nos pares 1/2 e 3/4, cada um com seu
-10 nF, 10 kΩ e B100K de frequência. Cada saída vai por seu próprio 100 kΩ ao
-ponto de soma. Ponto de soma via 1 µF ao topo do terceiro B100K (volume).
-Saída pelo cursor do volume, manga e base ao terra. Desafine os dois osciladores
-para experimentar batimentos. Não una diretamente as duas saídas CMOS.
+02 / DRONE — two voices
+Build two identical synth oscillators at pairs 1/2 and 3/4, each with its
+own 10 nF, 10 kΩ and B100K frequency control. Each output goes through its
+own 100 kΩ to a summing point. Sum via 1 µF to the top of the third B100K
+volume control. Output from volume wiper, sleeve and bottom to ground.
+Detune the oscillators to explore beating. Never join CMOS outputs directly.
 
-03 / OITO PASSOS — sequência de cliques
-Clock: par 5/6 com realimentação 10 kΩ + B100K e capacitor de 10 µF com
-negativo ao terra. Pino 6 ao clock 14 do 4017; 13 (inibição) ao terra; pino 9
-(Q8) ao reset 15, para reiniciar após Q7. Q0…Q7 são, respectivamente,
-3, 2, 4, 7, 10, 1, 5, 6. O pino 11 é Q9 (não Q8). O circuito pode iniciar
-em um passo arbitrário antes da primeira reinicialização; para sincronizar,
-desligue e teste o início da contagem (não há reset manual na BOM).
-Escolha Q0 e Q4 como primeiro padrão. Cada saída selecionada vai ao ânodo de
-seu 1N4148, cátodos reunidos no barramento, com 100 kΩ ao terra. Barramento
-via 10 nF (acoplamento) ao segundo B100K de volume e jack de saída. Produz
-cliques de subida/descida, não uma bateria acústica; mudar diodos muda o padrão.
-O eletrolítico de timing pode causar instabilidade em baixas correntes.
+03 / EIGHT STEPS — click sequence
+Clock: pair 5/6 with 10 kΩ + B100K feedback and 10 µF capacitor, negative
+to ground. Pin 6 to 4017 clock pin 14; 13 (inhibit) to ground; pin 9 (Q8)
+to reset 15, restarting after Q7. Q0…Q7 are 3, 2, 4, 7, 10, 1, 5, 6.
+Pin 11 is Q9, not Q8. The circuit may start at an arbitrary step before its
+first reset; switch off and check the initial count to synchronize (no
+manual reset in the BOM).
+Choose Q0 and Q4 as the initial pattern. Each selected output connects to
+its 1N4148 anode; join cathodes on a bus with 100 kΩ to ground. Bus via
+10 nF (coupling) to the second B100K volume control and output jack. Produces
+rising/falling clicks, not acoustic drums; change diodes to change the pattern.
+Timing electrolytic leakage can cause instability at low currents.
 
-04 / DRUM GATE — pulsos de tom
-Base: clock, contador, dois diodos e barramento de 100 kΩ do projeto 03.
-Remova SÓ o acoplamento de 10 nF e volume de saída do barramento. Passe o
-barramento por dois inversores em série (9→8, 8 ligado a 11, saída 10).
-Monte o oscilador de áudio 1/2 do projeto 01 usando o 10 nF reaproveitado e
-mais 10 kΩ + B100K. Terceiro diodo: ânodo na entrada 1, cátodo na saída 10.
-Nível baixo em 10 deve manter o nó RC abaixo do limiar inferior; o nível
-alto libera o oscilador. Saída 2 via 100 kΩ, 1 µF e terceiro B100K como volume.
-Ensaio indispensável: com multímetro/osciloscópio confira barramento baixo e
-alto, saída do buffer e se o áudio realmente para nos passos silenciosos.
-A margem de limiar/queda de diodo depende da bateria, CI e temperatura. Se
-não bloquear ou não liberar, NÃO considere o circuito validado. Um gate NAND
-Schmitt CD4093BE com pinagem própria é outra solução de expansão, não uma
-substituição direta. Não há envelope de percussão ou bumbo com ressonância.
+04 / DRUM GATE — tone pulses
+Start with the clock, counter, two diodes and 100 kΩ bus from project 03.
+Remove ONLY the 10 nF coupling capacitor and bus output volume control.
+Pass the bus through two series inverters (9→8, 8 connected to 11, output 10).
+Build the project 01 audio oscillator 1/2 using the reused 10 nF and another
+10 kΩ + B100K. Third diode: anode at input 1, cathode at output 10.
+Low at pin 10 should hold the RC node below the lower threshold; high
+releases the oscillator. Output 2 via 100 kΩ, 1 µF and third B100K volume.
+Essential test: use a multimeter/oscilloscope to check bus low/high, buffer
+output and whether audio actually stops on silent steps.
+Threshold/diode-drop margin depends on battery, IC and temperature. If it
+does not gate or release, do NOT consider the circuit validated. A CD4093BE
+Schmitt NAND gate with different pinout is an expansion alternative, not a
+direct replacement. There is no percussion envelope or resonant kick.
 
-05 / CLIPPER — distorção sem alimentação
-Ponta de entrada via 1 µF não polarizado e 10 kΩ em série ao topo de B100K.
-Dois 1N4148 em antiparalelo entre topo e terra (um ânodo ao topo, outro ao
-terra). Base e mangas ao terra, cursor do volume à ponta da saída. Sinal de
-guitarra passiva pode não atingir o limiar de corte: use fonte de linha
-controlada. A queda nos diodos é curva, não um limiar exato de 0,7 V.
+05 / CLIPPER — unpowered distortion
+Input tip via nonpolarized 1 µF and series 10 kΩ to the top of B100K.
+Two antiparallel 1N4148 diodes between top and ground (one anode to top,
+the other to ground). Bottom and sleeves to ground; wiper to output tip.
+A passive guitar may not reach clipping threshold: use a controlled line
+source. Diode drop follows a curve, not an exact 0.7 V threshold.
 
-06 / FILTRO — corta agudos sem alimentação
-Entrada via 10 kΩ + B100K reostato até a ponta da saída; 10 nF deste ponto
-ao terra; mangas comuns. Fonte de baixa impedância, carga ideal quase
-infinita: fc = 1/(2πRC), de aproximadamente 145 Hz (110 kΩ) a 1592 Hz
-(10 kΩ). A carga real pode reduzir o nível e alterar o corte; não há ganho.
+06 / FILTER — unpowered low-pass
+Input via 10 kΩ + B100K rheostat to output tip; 10 nF from this node to
+ground; common sleeves. Low-impedance source and ideal nearly infinite load:
+fc = 1/(2πRC), about 145 Hz (110 kΩ) to 1592 Hz (10 kΩ). Actual loading may
+reduce level and change cutoff; there is no gain.
 
-07 / MIXER PASSIVO — mistura de duas entradas
-Duas entradas mono de linha sem DC. Cada ponta passa por seu 100 kΩ até o
-topo do B100K, base e mangas ao terra, cursor à ponta do terceiro jack.
-Não ligue duas saídas diretamente. Há perda de nível, especialmente com
-fontes de alta impedância, como 01 e 04; prefira monitor/buffer de 1 MΩ
-com ganho baixo inicialmente. No trio E, conecte as duas saídas AC ao
-mixer com dois cabos TS e o terceiro cabo ao monitor. Não compartilhe
-alimentação entre placas sem planejar as correntes e os retornos.
+07 / PASSIVE MIXER — two inputs
+Two mono DC-free line inputs. Each tip goes through its own 100 kΩ to top
+of B100K; bottom and sleeves to ground, wiper to third jack tip. Never join
+two outputs directly. Level loss is significant with high-impedance sources
+such as 01 and 04; prefer a 1 MΩ monitor/buffer with initial low gain.
+In trio E, connect both AC outputs to the mixer with two TS cables, and the
+third cable to the monitor. Do not share power across boards without planning
+current and return paths.
 
-08 / TREMOLO QUADRADO — modulação experimental por diodo
-Monte LFO no par 5/6 com 10 µF ao terra (negativo ao terra) e realimentação
-10 kΩ + B100K. Saída 6 via 100 kΩ ao ânodo do 1N4148. Entrada de linha baixa
-(comece em dezenas de mV) via 1 µF não polarizado e MAIS 10 kΩ em série ao
-ânodo. Cátodo via 100 kΩ ao terra e por outro 1 µF ao topo do B100K de volume;
-base, mangas ao terra e cursor à saída. O resistor de entrada adicional
-limita correntes e isola a fonte de áudio. Polarização periódica alterna
-atenuação/condução. Ouça ruído de chaveamento, vazamento e distorção;
-não é um tremolo de estúdio. Para modulação limpa, estude outro circuito de
-chave analógica com polarização e alimentação adequadas.
+08 / SQUARE TREMOLO — experimental diode modulation
+Build LFO on pair 5/6 with 10 µF to ground (negative to ground) and feedback
+10 kΩ + B100K. Output 6 via 100 kΩ to 1N4148 anode. Low-level line input
+(start at tens of mV) via nonpolarized 1 µF and ANOTHER 10 kΩ resistor in
+series to anode. Cathode via 100 kΩ to ground and another 1 µF to B100K
+volume top; bottom, sleeves to ground, wiper to output. The additional input
+resistor limits currents and isolates the audio source. Periodic bias alternates
+attenuation/conduction. Listen for switching noise, leakage and distortion;
+this is not a studio-grade tremolo. For clean modulation, study an analog
+switch with appropriate bias and supply.
 
-09 / SIRENE DE DOIS TONS — duas frequências alternadas
-Monte os dois osciladores e a saída do drone (02), com frequências distintas.
-LFO fixo: no par 5/6, realimentação de 100 kΩ e 10 µF eletrolítico ao terra,
-negativo ao terra. Ligue 6 à entrada 9 (inversor de controle). Para alternar:
-diodo 1 com ânodo no nó RC da entrada 1 e cátodo em 6; diodo 2 com ânodo no
-nó RC da entrada 3 e cátodo em 8. As saídas 6 e 8 são complementares.
-Quando uma está baixa, o diodo correspondente deve inibir aquela voz; a
-outra voz oscila. Mantenha os resistores de mistura de 100 kΩ e o volume
-do drone. Não conecte diodo a saída de áudio sem limitação. Esta versão
-adiciona dois diodos, 100 kΩ e o segundo 10 nF em vez de depender da
-injeção resistiva que podia produzir quase a mesma frequência ou travar.
-O estado de inibição depende da margem de limiar e deve ser conferido em
-bancada, como no Drum gate. Não representa notas afinadas.
+09 / TWO-TONE SIREN — alternating frequencies
+Build the two oscillators and mixer output from drone (02), using different
+frequencies. Fixed LFO: on pair 5/6, 100 kΩ feedback and 10 µF electrolytic
+to ground, negative to ground. Connect 6 to input 9 (control inverter).
+To alternate: diode 1 anode at input 1 RC node, cathode at 6; diode 2
+anode at input 3 RC node, cathode at 8. Outputs 6 and 8 are complementary.
+When one is low, its diode should inhibit that voice; the other oscillates.
+Keep the drone's 100 kΩ summing resistors and volume. Do not connect a diode
+to an audio output without current limiting. This version adds two diodes,
+100 kΩ and the second 10 nF rather than relying on resistive injection,
+which could create nearly identical pitches or stall. Inhibition depends on
+threshold margins and must be verified physically, as in Drum gate. These
+are not tuned musical notes.
 
-EXPANSÕES NÃO CONTADAS NA MATRIZ
-CD4093BE permite osciladores com entrada de habilitação e outra pinagem.
-CD4066BE serve para chavear áudio dentro dos trilhos com polarização adequada.
-PT2399 exige alimentação regulada de 5 V no CI, além de filtragem e níveis
-apropriados (módulos completos podem ter regulador diferente). Não use
-3 AAA diretamente nele, nem aplique 9 V diretamente ao CI. PAM8403/MAX9744
-são amplificadores de potência: use pares de saída separados para cada
-alto-falante; não aterre, interligue ou encaminhe seus terminais para fones/
-entrada de linha. Consulte guia de fontes. CIs e kits similares não são
-equivalentes sem confirmar topologia, valor, encapsulamento e documentação.
+EXPANSIONS NOT COUNTED IN THE MATRIX
+CD4093BE enables gated oscillators and uses a different pinout. CD4066BE can
+switch audio within the supply rails with appropriate bias. PT2399 requires
+a regulated 5 V at the IC, filtering and suitable levels (complete modules
+may have different regulators). Do not use 3 AAA directly or apply 9 V to
+the IC. PAM8403/MAX9744 are power amplifiers: use separate output pairs for
+each speaker; do not ground, join or route their terminals to headphones
+or line inputs. See technical sources. Similar ICs and kits are not
+equivalent without checking topology, value, package and documentation.
 
-VERIFICAÇÃO
-1. Desligado: orientação de CIs/diodos/capacitores, continuidade das mangas e
-   trilhos, ausência de curto na alimentação.
-2. Ligado sem áudio externo: tensão correta nos pinos de alimentação, DC
-   próximo de 0 V após capacitores de saída, clock e osciladores funcionando.
-3. Ligue monitor de alta impedância no volume mínimo; fonte de áudio apenas
-   nos FX/mixer. Valide cada controle e cada experiência, uma por vez.
-4. Teste E com três placas, terras via mangas, dois instrumentos em
-   frequências/ritmos distinguíveis e nenhum contato direto entre saídas.
-5. Registre tensão, teste objetivo, estado e resultado. NÃO confunda lista
-   de peças suficiente, modelo ideal, simulação SPICE e bancada física.
+VERIFICATION
+1. Unpowered: orientation of ICs, diodes and capacitors, sleeve/rail continuity,
+   absence of supply short circuits.
+2. Powered without external audio: correct IC supply voltage, DC near 0 V
+   after output capacitors, working clocks and oscillators.
+3. Connect a high-impedance monitor at minimum volume; audio source only
+   for FX/mixer. Validate each control and experiment separately.
+4. Test trio E on three boards, sleeve grounds, distinguishable rhythms/
+   frequencies and no direct connection between outputs.
+5. Record voltage, objective test, status and result. Do NOT confuse an
+   adequate BOM, ideal model, SPICE simulation and physical bench evidence.
 
-Fontes e limites dos modelos: referencias/FONTES.md
+Sources and model limits: referencias/FONTES.md

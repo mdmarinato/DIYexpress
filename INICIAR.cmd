@@ -2,7 +2,7 @@
 setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
-title DIYexpress 3.0.0
+title DIYexpress 3.1.0
 if /I "%~1"=="--verificar" goto verificar
 where node >nul 2>&1
 if errorlevel 1 goto offline
@@ -20,10 +20,10 @@ where node >nul 2>&1
 if errorlevel 1 exit /b 1
 node -e "if(parseInt(process.versions.node)<20)process.exit(1);require('./src/server.cjs');require('./src/optimizer.js');require('./src/circuit.js');require('./src/kit.js')"
 if errorlevel 1 exit /b 1
-echo DIYexpress: inicializador e dependencias verificados.
+echo DIYexpress: launcher and dependencies verified.
 exit /b 0
 :offline
-echo Node.js 20+ ou dependencias ausentes. Abrindo painel offline.
+echo Node.js 20+ or dependencies missing. Opening offline dashboard.
 start "" "%~dp0Painel.html"
 :end
 endlocal

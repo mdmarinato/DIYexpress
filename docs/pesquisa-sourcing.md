@@ -1,22 +1,22 @@
-# Pesquisa de fornecedores (DIYexpress 2.0 e 3.0)
+# Supplier research (DIYexpress 2.0 and 3.0)
 
-Revisão das fontes oficiais GitHub em 30/12/2026. Os links abaixo fixam a revisão consultada. Esta comparação usa documentação e metadados do repositório, **não** mede taxa de sucesso em scraping real. Apenas pequenos helpers MIT atribuídos foram portados; nenhuma API foi chamada, nenhum token foi solicitado e nenhuma extensão foi instalada.
+Official GitHub sources reviewed on 2026-12-30. Links pin the inspected revisions. This comparison uses repository documentation and metadata, **not** real scraping success rates. Only small attributed MIT helpers were ported; no API calls, token requests or extensions were involved.
 
-| Referência e revisão | Licença observada | Decisão para DIYexpress |
+| Reference and revision | Observed license | DIYexpress decision |
 |---|---|---|
-| [Electronic Parts Finder MCP](https://github.com/controlguy-ys/electronic-parts-finder-mcp/tree/bd7cf9505856d60710009671357ae0c086b9ed99) (o endereço `googoles` resolve para `controlguy-ys`) | [MIT](https://github.com/controlguy-ys/electronic-parts-finder-mcp/blob/bd7cf9505856d60710009671357ae0c086b9ed99/LICENSE) | Boa referência para normalização de códigos, deduplicação, cache e checklist de compatibilidade. Suas buscas reais usam APIs de distribuidores com credenciais; não instalar. Helpers de normalização e ranking foram portados para o módulo local; BOM usa correspondência nominal conservadora e registra itens não reconhecidos. |
-| [MilivoltNet-Components-Tool](https://github.com/milivoltnet/MilivoltNet-Components-Tool/tree/13ca2a9570c4a397865f275d14363c49dc8d8dd9) | Não foi localizado arquivo de licença nos caminhos comuns. | O README anuncia busca e cálculo de BOM CSV em serviço web. Adotar somente a ideia de intercâmbio CSV, com implementação própria offline; não copiar código, preços ou chamar serviço. |
-| [InsanelyCheapElectronics](https://github.com/0xjmux/InsanelyCheapElectronics/tree/c95ef313abd42bae32ae7c2925a25bd659b0e98e) | Não foi localizado arquivo de licença nos caminhos comuns. | Catálogo histórico arquivado em USD/EUR com links afiliados. Útil como ideia de categorias, não como preço ou oferta atual. Nenhum link afiliado ou catálogo copiado. |
-| [Omkar Cloud AliExpress Scraper](https://github.com/omkarcloud/aliexpress-scraper/tree/dbffd132907a66a63b649bb22147e317872f47ad) | Não foi localizado arquivo de licença nos caminhos comuns. | O README descreve serviço externo de pesquisa, SKU, imagens e frete, com quota. Não integrar: dependência de conta/serviço externo e limites incompatíveis com a promessa local sem credenciais. Usar apenas a separação conceitual entre produto, variante, entrega e estoque. |
-| [bivex/aliexpress-product-search](https://github.com/bivex/aliexpress-product-search/tree/72b60a189de41d57a582158451bd262d56112db6) | README declara MIT; arquivo LICENSE não localizado nos caminhos comuns. | Usa Open Platform, chave, segredo e OAuth. Não instalar. A extração local de IDs e a separação de pesquisa por país/moeda são ideias úteis, sem integração autenticada. |
-| [AliSearcher](https://github.com/Yegorich555/AliSearcher/tree/08587c07906461799abfa46c36ef803e55f10b45) | [MIT](https://github.com/Yegorich555/AliSearcher/blob/08587c07906461799abfa46c36ef803e55f10b45/LICENSE.md) | Extensão antiga de Chrome baseada em React 16/Webpack 4, sem garantia de funcionar na loja atual. Valor conceitual: comparar preço por peça útil e quantidade do lote. O otimizador próprio faz isso; o parser de quantidade por título e a divisão de custo por quantidade foram adaptados nativamente em sourcing.js, sem extensão. |
-| [Intelligent Electronic Component Search](https://github.com/MarvinTechLab/IntelligentElectronicComponentSearch/tree/b1aa6ee43c4c17847fb9987a30a453f74c1dbd04) | [MIT](https://github.com/MarvinTechLab/IntelligentElectronicComponentSearch/blob/b1aa6ee43c4c17847fb9987a30a453f74c1dbd04/LICENSE) | Compara distribuidores e exporta compras recomendadas. APIs exigem tokens e dependências Python. Adotar somente BOM, recomendações de compra e cobertura de estoque por quantidade; implementação local própria. |
+| [Electronic Parts Finder MCP](https://github.com/controlguy-ys/electronic-parts-finder-mcp/tree/bd7cf9505856d60710009671357ae0c086b9ed99) (the `googoles` address resolves to `controlguy-ys`) | [MIT](https://github.com/controlguy-ys/electronic-parts-finder-mcp/blob/bd7cf9505856d60710009671357ae0c086b9ed99/LICENSE) | Useful reference for code normalization, deduplication, caching and compatibility checklists. Real distributor searches require authenticated APIs; do not install. Normalization and ranking helpers were ported locally; BOM matching remains conservative and reports unknown parts.
+| [MilivoltNet-Components-Tool](https://github.com/milivoltnet/MilivoltNet-Components-Tool/tree/13ca2a9570c4a397865f275d14363c49dc8d8dd9) | No license file located at common paths. | README advertises a web CSV BOM search and quote service. Adopt the CSV interchange idea only, with an independent offline implementation; no source code, prices or service calls.
+| [InsanelyCheapElectronics](https://github.com/0xjmux/InsanelyCheapElectronics/tree/c95ef313abd42bae32ae7c2925a25bd659b0e98e) | No license file located at common paths. | Archived historical USD/EUR catalog with affiliate links. Useful for category ideas, not current quotations or offers. No affiliate links or catalog copied.
+| [Omkar Cloud AliExpress Scraper](https://github.com/omkarcloud/aliexpress-scraper/tree/dbffd132907a66a63b649bb22147e317872f47ad) | No license file located at common paths. | README describes external search, SKU, image and shipping services with quotas. Do not integrate: external account/service dependence and limits conflict with the credential-free local promise. Use only the conceptual separation of product, variant, delivery and inventory.
+| [bivex/aliexpress-product-search](https://github.com/bivex/aliexpress-product-search/tree/72b60a189de41d57a582158451bd262d56112db6) | README declares MIT; LICENSE not located at common paths. | Uses Open Platform keys, secrets and OAuth. Do not install. Local ID extraction and per-country/currency search separation are useful ideas without authenticated integration.
+| [AliSearcher](https://github.com/Yegorich555/AliSearcher/tree/08587c07906461799abfa46c36ef803e55f10b45) | [MIT](https://github.com/Yegorich555/AliSearcher/blob/08587c07906461799abfa46c36ef803e55f10b45/LICENSE.md) | Old Chrome extension based on React 16/Webpack 4; no guarantee it works on the current store. Useful idea: compare useful-part price and pack quantity. The independent optimizer does this; title quantity parsing and per-unit cost were adapted into sourcing.js without an extension.
+| [Intelligent Electronic Component Search](https://github.com/MarvinTechLab/IntelligentElectronicComponentSearch/tree/b1aa6ee43c4c17847fb9987a30a453f74c1dbd04) | [MIT](https://github.com/MarvinTechLab/IntelligentElectronicComponentSearch/blob/b1aa6ee43c4c17847fb9987a30a453f74c1dbd04/LICENSE) | Compares distributors and exports suggested purchases. APIs require tokens and Python dependencies. Adopt only BOM, purchasing suggestions and quantity-based inventory coverage in an independent local implementation.
 
-Também foram examinados os tópicos [aliexpress](https://github.com/topics/aliexpress) e [aliexpress-scraping-api](https://github.com/topics/aliexpress-scraping-api). Neste último, a referência encontrada foi justamente Omkar Cloud. O primeiro inclui [sudheer-ranga/aliexpress-product-scraper](https://github.com/sudheer-ranga/aliexpress-product-scraper/tree/0325666f2dfb256f1c47644c7d55b11b9c9850ce) ([MIT](https://github.com/sudheer-ranga/aliexpress-product-scraper/blob/0325666f2dfb256f1c47644c7d55b11b9c9850ce/LICENSE)), mas a versão documentada exige Node 24, carrega Puppeteer e depende de técnicas de ocultação contra bot detection. Incompatível com Node 20+ e com a política de pausa para CAPTCHA. Não adotar.
+We also examined the [aliexpress](https://github.com/topics/aliexpress) and [aliexpress-scraping-api](https://github.com/topics/aliexpress-scraping-api) topics. The latter led to Omkar Cloud. The former includes [sudheer-ranga/aliexpress-product-scraper](https://github.com/sudheer-ranga/aliexpress-product-scraper/tree/0325666f2dfb256f1c47644c7d55b11b9c9850ce) ([MIT](https://github.com/sudheer-ranga/aliexpress-product-scraper/blob/0325666f2dfb256f1c47644c7d55b11b9c9850ce/LICENSE)); however, its documented version requires Node 24, Puppeteer and bot-detection evasion. This conflicts with Node 20+ and the CAPTCHA pause policy. Not adopted.
 
-## Integração concreta: BOM local e Circuit2DSP
+## Concrete integration: local BOM and Circuit2DSP
 
-O código independente `src/bom.js` implementa o formato de [Parts planner do Circuit2DSP](https://github.com/mdmarinato/circuit-to-dsp/blob/492ff027741891aa1c2c967a2754c5c285f768ad/docs/stock.md) (repositório [MIT](https://github.com/mdmarinato/circuit-to-dsp/blob/492ff027741891aa1c2c967a2754c5c285f768ad/LICENSE)). Exemplo:
+Independent `src/bom.js` supports the [Circuit2DSP Parts planner](https://github.com/mdmarinato/circuit-to-dsp/blob/492ff027741891aa1c2c967a2754c5c285f768ad/docs/stock.md) format ([MIT repository](https://github.com/mdmarinato/circuit-to-dsp/blob/492ff027741891aa1c2c967a2754c5c285f768ad/LICENSE)). Example:
 
 ```csv
 type,value,qty
@@ -27,32 +27,32 @@ VR,100k,1
 D,1N4148,2
 ```
 
-- Importa CSV/TXT com vírgula, ponto e vírgula ou espaços e cabeçalho opcional, consolidando equivalências nominais (10 kΩ = 10000 Ω; 0.1uF = 100nF).
-- Mantém componentes ainda não suportados em uma lista explícita; nunca presume equivalência de sufixos de CIs. Requer revisão humana de cada valor e quantidade antes de considerar estoque.
-- Exporta componentes elétricos compatíveis com a descrição do Circuit2DSP; acessórios físicos sem tipo elétrico compatível aparecem como omitidos. O modo de intercâmbio completo DIYexpress inclui os acessórios conhecidos, sem prometer interpretação desses tipos pelo Circuit2DSP.
-- O CSV não transporta preços, CEP, dados de conta nem fotos. Não valida o estado das peças: polaridade, potência, tensão, encapsulamento, fios e pinagem continuam a exigir conferência.
-- Sem dependência npm adicional, sem serviço externo e sem chamada de rede.
+- Import CSV/TXT with comma, semicolon or whitespace separators and optional header, merging equivalent values (10 kΩ = 10000 Ω; 0.1uF = 100nF).
+- Unsupported parts remain explicit; never assume IC suffix equivalence. Human review of every value and quantity is required before counting inventory.
+- Export compatible electrical components; physical accessories without matching types are reported as omitted. Full DIYexpress exchange includes known accessories without promising Circuit2DSP support.
+- CSV contains no prices, CEP, account details or photos. It does not verify physical condition: polarity, power, voltage, packages, wiring and pinout require review.
+- No additional npm dependency, external service or network call.
 
-Validação reproduzível: `node --test src/bom.test.cjs` a partir da raiz do projeto.
+Reproduce with `node --test src/bom.test.cjs` from the project root.
 
-## Integração concreta: normalização e ranking nativos
+## Concrete integration: local normalization and ranking
 
-`src/sourcing.js` transplanta o helper de normalização de MPN e parte da lógica de seleção de palavras de [Parts Finder MCP, ranking.ts](https://github.com/controlguy-ys/electronic-parts-finder-mcp/blob/bd7cf9505856d60710009671357ae0c086b9ed99/src/search/ranking.ts) e adapta a extração de lotes e cálculo unitário de [AliSearcher, product.ts](https://github.com/Yegorich555/AliSearcher/blob/08587c07906461799abfa46c36ef803e55f10b45/src/entities/product.ts). Licenças completas preservadas em [Parts Finder](licenses/parts-finder-mcp.txt) e [AliSearcher](licenses/AliSearcher.txt).
+`src/sourcing.js` ports the MPN normalization helper and some word-selection logic from [Parts Finder MCP, ranking.ts](https://github.com/controlguy-ys/electronic-parts-finder-mcp/blob/bd7cf9505856d60710009671357ae0c086b9ed99/src/search/ranking.ts), and adapts package extraction and unit-cost calculation from [AliSearcher, product.ts](https://github.com/Yegorich555/AliSearcher/blob/08587c07906461799abfa46c36ef803e55f10b45/src/entities/product.ts). Full licenses are preserved in [Parts Finder](licenses/parts-finder-mcp.txt) and [AliSearcher](licenses/AliSearcher.txt).
 
-A implementação acrescenta português, valores nominais equivalentes, identificação conservadora de sufixos, indicação explícita de intervalos de quantidade e ranking de componentes que faltam. O preço por peça útil é calculado somente com quantidades estruturadas previamente conferidas, e não com a contagem suposta no título. Não usa preços ausentes como zero nem converte a quantidade apontada no anúncio em estoque aprovado. As variantes permanecem separadas. A API local retorna evidências e um checklist de confirmação em vez de uma alegação automática de compatibilidade. Nenhuma dependência, credencial ou rede.
+The implementation adds Portuguese terms, nominal equivalence, conservative suffix identification, explicit quantity ranges and missing-component ranking. Useful-part cost uses previously verified structured quantities, not assumed title counts. It never treats absent prices as zero or turns a listed quantity into approved stock. Variants remain separate. The local API returns evidence and a confirmation checklist, not automatic compatibility claims. No additional dependency, credential or network call.
 
-Validação reproduzível: `node --test src/sourcing.test.cjs`.
+Reproduce with `node --test src/sourcing.test.cjs`.
 
-## Hub de importação de ofertas
+## Offer import hub
 
-`src/providers.js` importa dados públicos exportados de outra ferramenta em array JSON, ou nos campos `products`, `items`, `results` e `data.products`. Exemplo de contrato local (dados fictícios):
+`src/providers.js` imports public exported data as a JSON array or via `products`, `items`, `results` and `data.products`. Local contract example (fictional data):
 
 ```json
 {"products":[{"product_id":"12345678","title":"Kit CD40106BE DIP14","variant":"5 pcs","currency":"BRL","price_cents":1200}]}
 ```
 
-Mantém variantes distintas, descarta dados não utilizados e rejeita URLs externas, preços com moeda incerta e imagens não autorizadas. Não há chamada automática às APIs dos projetos estudados; os dados importados são candidatos não conferidos, nunca estoque ou lote comprado. O módulo permite trabalhar com resultados de exportações sem exigir uma nova conta ou acesso pago.
+Variants remain distinct. Unused data are discarded; external URLs, uncertain-currency prices and unauthorized images are rejected. No automatic calls to the studied APIs: imported data are unreviewed candidates, never inventory or purchased packs. The module uses exported results without requiring a new account or paid access.
 
-## Evolução 3.0
+## 3.0 evolution
 
-A bancada agora consolida quantidades de kit e histórico por variante, permite orçamento configurável e conferência por vendedor. As observações de preços de vitrine e totais entregues não são misturadas. A integração local de Circuit2DSP está em [Importar circuito e lista de materiais](integracao-circuit2dsp.md). Nenhuma nova API paga foi adicionada.
+The workbench consolidates pack quantities and per-variant history, accepts configurable budgets and supports seller-specific review. Listing-price observations and delivered totals stay separate. Local Circuit2DSP integration is described in [Import circuits and BOMs](integracao-circuit2dsp.md). No new paid API was added.

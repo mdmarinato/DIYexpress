@@ -85,7 +85,7 @@
     const latest=matching.at(-1)
     if(!latest)return {direction:'insuficiente',observations:0,metric:null}
     // Compare only one variant and pack quantity. Never compare a display price with landed price.
-    const equal=matching.filter(x=>(latest.variantKey!=null?x.variantKey===latest.variantKey:String(x.variant??'')===String(latest.variant??''))&&(x.quantity??null)===(latest.quantity??null))
+    const equal=matching.filter(x=>(latest.variantKey!=null?x.variantKey===latest.variantKey:String(x.variant??'')===String(latest.variant??''))&&(x.quantity??null)===(latest.quantity??null)&&(x.country??null)===(latest.country??null)&&!!x.countryVerified===!!latest.countryVerified)
     const uniq=xs=>[...new Map(xs.map(x=>[x.date,x])).values()]
     const landed=uniq(equal.filter(x=>Number.isSafeInteger(x.totalCents)&&x.totalCents>=0))
     const display=uniq(equal.filter(x=>Number.isSafeInteger(x.priceCents)&&x.priceCents>0))

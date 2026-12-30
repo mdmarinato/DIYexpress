@@ -186,3 +186,12 @@ test('retomada de refresh interrompido atualiza apenas consultas ainda não conc
  await next.start({resume:true})
  assert.deepEqual(calls,[categories[0].en,'12345678'])
 })
+
+test('changed destination forces fresh observations and does not retain postal code',async()=>{
+ const seen=[]
+ const [c,dir]=make({reader:async(t,ctx)=>{seen.push(ctx.country);if(ctx.country==='CA'){assert.equal(ctx.postalCode,'H2B 1A0');ctx.onMarket({countryVerified:true});ctx.onLocale('applied')}return result(t)}})
+ await c.start({term:'chip',country:'BR'});const n=seen.length
+ await c.start({term:'chip',country:'CA',postalCode:'H2B 1A0'})
+ assert.ok(seen.length>n);assert.equal(c.status().locale.country,'CA');assert.equal(c.status().locale.postal,'applied')
+ const raw=fs.readFileSync(path.join(dir,'progress.json'),'utf8');assert(!raw.includes('H2B 1A0'));assert(!JSON.stringify(c.status()).includes('H2B 1A0'))
+})

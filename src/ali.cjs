@@ -5,8 +5,8 @@ const categories=fs.readFileSync(path.join(__dirname,'buscas.txt'),'utf8').trim(
  const [group,pt,en]=s.split('|');return {group,pt,en}
 })
 const idRE=/^\d{7,20}$/
-const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep}=require('./offer-data.cjs')
-const {applyCep,observeMarket}=require('./market-locale.cjs')
+const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry}=require('./offer-data.cjs')
+const {applyDestination,observeMarket}=require('./market-locale.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 function atomic(file,data){
  fs.mkdirSync(path.dirname(file),{recursive:true})
@@ -20,14 +20,14 @@ function initial(file){
 }
 function tidyProduct(x,group){
  const images=imagesFrom(x),date=clean(x.date,32)||new Date().toISOString(),price=clean(x.price,100)
- return {id:String(x.id),title:clean(x.title||x.name,460),group:clean(group||x.group,100),image:images[0]||null,images,price,priceCents:parsePrice(price),date}
+ return {id:String(x.id),title:clean(x.title||x.name,460),group:clean(group||x.group,100),image:images[0]||null,images,price,priceCents:parsePrice(price),date,country:knownCountry(x.country),countryVerified:x.countryVerified===true&&!!knownCountry(x.country)}
 }
 function tidyDetails(x){
  const date=clean(x.date,32)||new Date().toISOString()
  const price=clean(x.price,100),images=imagesFrom(x)
- const current=normalizeOffer({variant:clean(x.selectedVariant,120)||null,seller:clean(x.shop,100)||null,price,shippingText:x.shippingText,totalText:x.totalText},{date})
- const offers=Array.isArray(x.offers)?x.offers.slice(0,20).map(v=>normalizeOffer(v,{date:v.date||date})): [current]
- return {name:clean(x.name,460),price,priceCents:parsePrice(price),shop:clean(x.shop,100),options:Array.isArray(x.options)?x.options.slice(0,35).map(v=>clean(v,120)).filter(Boolean):[],image:images[0]||null,images,date,offers}
+ const current=normalizeOffer({variant:clean(x.selectedVariant,120)||null,seller:clean(x.shop,100)||null,price,shippingText:x.shippingText,totalText:x.totalText,country:x.country,countryVerified:x.countryVerified},{date})
+ const offers=Array.isArray(x.offers)?x.offers.slice(0,20).map(v=>normalizeOffer({...v,country:v.country||x.country,countryVerified:v.countryVerified===true||x.countryVerified===true},{date:v.date||date})): [current]
+ return {name:clean(x.name,460),price,priceCents:parsePrice(price),shop:clean(x.shop,100),options:Array.isArray(x.options)?x.options.slice(0,35).map(v=>clean(v,120)).filter(Boolean):[],image:images[0]||null,images,date,offers,country:knownCountry(x.country),countryVerified:x.countryVerified===true&&!!knownCountry(x.country)}
 }
 function catalogFrom(db){
  const rows={}
@@ -43,7 +43,7 @@ function catalogFrom(db){
   const d=db.details[id]?tidyDetails(db.details[id]):null
   const variants=Array.isArray(db.variants[id])?db.variants[id]:[]
   const images=imagesFrom({images:[...(d?.images||[]),...(x.images||[])],image:d?.image||x.image})
-  const current=d?.offers||((x.priceCents||null)!==null?[normalizeOffer({price:x.price},{date:x.date})]:[])
+  const current=d?.offers||((x.priceCents||null)!==null?[normalizeOffer({price:x.price,country:x.country,countryVerified:x.countryVerified},{date:x.date})]:[])
   const offers=[...current,...variants.map(v=>normalizeOffer(v,{manual:true,date:v.date}))].filter(o=>o.priceCents!==null||o.shippingCents!==null||o.totalCents!==null)
   const history=Array.isArray(db.history[id])?db.history[id]:[]
   const offer=current.find(x=>x.priceCents!==null)||null
@@ -66,18 +66,22 @@ async function blocked(p, response){
  if(captcha||login)throw Error('VERIFICAR')
  return u
 }
-async function read(p,t,{cep=null,onLocale,onMarket,localeAttempted=false}={}){
+async function read(p,t,{cep=null,country=null,postalCode=null,onLocale,onMarket,localeAttempted=false}={}){
  if(t.id&&!idRE.test(String(t.id)))throw Error('Anúncio inválido')
  const url=t.id?item(t.id):root+'/w/wholesale-'+encodeURIComponent(t.q.replaceAll(' ','-'))+'.html'
  const response=await p.goto(url,{waitUntil:'domcontentloaded',timeout:25000})
  await blocked(p,response)
- if(onMarket)onMarket(await observeMarket(p))
- if(cep&&!localeAttempted){
-  const outcome=await applyCep(p,cep)
-  onLocale?.(outcome)
+ const destination=normalizeCountry(country),postal=normalizePostal(destination,postalCode??cep)
+ let observation=await observeMarket(p,destination)
+ onMarket?.(observation)
+ if((country||postal)&&!localeAttempted){
+  const outcome=await applyDestination(p,{country:destination,postalCode:postal})
+  onLocale?.(outcome.postal)
   await blocked(p)
-  if(onMarket)onMarket(await observeMarket(p))
+  observation=await observeMarket(p,destination)
+  onMarket?.(observation)
  }
+ const locationEvidence=()=>({country:destination,countryVerified:observation.countryVerified===true})
  for(let i=0;i<26;i++){
   await sleep(450)
   const u=await blocked(p)
@@ -94,7 +98,7 @@ async function read(p,t,{cep=null,onLocale,onMarket,localeAttempted=false}={}){
     const totalText=pick('[class*="total"] [class*="price"],[class*="total--price"],[class*="order-total"]').find(x=>/^total\s+/i.test(x))
     return {name:pick('h1')[0],price:pick('[class*="price--current"],[class*="price-default--current"]')[0],options:pick('[class*="sku-item"] [title],[class*="sku-item"] img,[class*="sku-item--text"]'),shop:pick('[class*="store--name"]')[0],image,images:gallery,selectedVariant,shippingText,totalText}
    })
-   if(info.name&&(info.price||i>=8))return tidyDetails(info)
+   if(info.name&&(info.price||i>=8))return tidyDetails({...info,...locationEvidence()})
   }else{
    const a=await p.evaluate(()=>Array.from(document.links,a=>{
     const u=new URL(a.href)
@@ -102,7 +106,7 @@ async function read(p,t,{cep=null,onLocale,onMarket,localeAttempted=false}={}){
     const img=a.querySelector('img'),price=a.querySelector('[class*="price--current"],[class*="price-default--current"]')?.innerText
     return {id:u.pathname.match(/^\/item\/(\d+)\.html$/)?.[1],title:(img?.alt||a.title||a.innerText||'').replace(/\s+/g,' ').slice(0,460),image:img?.currentSrc||img?.src||img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src'),price}
    }).filter(x=>x&&x.id&&x.title.length>8))
-   if(a.length&&(i>=2||a.length>=10))return [...new Map(a.filter(x=>idRE.test(x.id)).map(x=>[x.id,tidyProduct(x,t.group)])).values()]
+   if(a.length&&(i>=2||a.length>=10))return [...new Map(a.filter(x=>idRE.test(x.id)).map(x=>[x.id,tidyProduct({...x,...locationEvidence()},t.group)])).values()]
   }
   // Uma oferta legível tem prioridade sobre convite opcional para login.
   if(i>=6&&await p.locator('input[type=password]:visible,iframe[src*="login" i]:visible').count())throw Error('VERIFICAR')
@@ -122,12 +126,12 @@ function productTasks(db,queries){
 function createCrawler({file=path.join(__dirname,'progresso.json'),render=true,reader,delay=900,onStatus}={}){
  const db=initial(file)
  const emptyMetrics=()=>({requests:0,successes:0,failures:0,retries:0,verification:0,blocked:0,photos:0,offers:0,startedAt:null,endedAt:null})
- const state={state:'idle',phase:'idle',total:0,done:0,failed:0,current:null,error:null,skipped:0,locale:{country:'BR',currency:'BRL',countryVerified:false,currencyObserved:false,cep:'not_provided'},metrics:db.metrics||emptyMetrics()}
+ const state={state:'idle',phase:'idle',total:0,done:0,failed:0,current:null,error:null,skipped:0,locale:{country:'BR',currency:'BRL',countryVerified:false,currencyObserved:false,cep:'not_provided',postal:'not_provided'},metrics:db.metrics||emptyMetrics()}
  let active=false,paused=false,cancelled=false,browser,session,page,waiter=null
  function notify(){onStatus?.(status())}
  function status(){return {...state,locale:{...state.locale},metrics:{...state.metrics}}}
  function metric(k,n=1){state.metrics[k]+=n;db.metrics={...state.metrics}}
- function localeResult(outcome){if(['pending','applied','not_applied','not_provided'].includes(outcome)){state.locale.cep=outcome;notify()}}
+ function localeResult(outcome){if(['pending','applied','not_applied','not_provided'].includes(outcome)){state.locale.cep=outcome;state.locale.postal=outcome;notify()}}
 
  function set(v){Object.assign(state,v);notify()}
  function save(){
@@ -192,15 +196,17 @@ function createCrawler({file=path.join(__dirname,'progresso.json'),render=true,r
  }
  async function start(options={}){
   if(active)throw Error('Uma pesquisa já está em andamento.')
-  const cep=normalizeCep(options.cep)
+  const requestedCountry=normalizeCountry(options.country??(options.resume?db.last?.country:null))
+  const postalCode=normalizePostal(requestedCountry,options.postalCode??options.cep),cep=requestedCountry==='BR'?postalCode:null
   let localeAttempted=false
   const resuming=options.resume===true
   if(resuming){
    if(!db.last)throw Error('Nenhuma pesquisa anterior para retomar.')
-   options={...(db.last.groups?{groups:db.last.groups}:{}),...(db.last.term?{term:db.last.term}:{}),...(db.last.ids?{ids:db.last.ids}:{}),...(db.last.terms?{terms:db.last.terms}:{}),refresh:db.last.refresh===true}
+   options={...(db.last.groups?{groups:db.last.groups}:{}),...(db.last.term?{term:db.last.term}:{}),...(db.last.ids?{ids:db.last.ids}:{}),...(db.last.terms?{terms:db.last.terms}:{}),refresh:db.last.refresh===true,country:requestedCountry}
   }
   let queries=[],details=[]
-  const refresh=options.refresh===true
+  const changedCountry=!!options.country&&normalizeCountry(db.last?.country)!==requestedCountry
+  const refresh=options.refresh===true||changedCountry||!!postalCode
   if(options.retry){
    const tasks=Object.values(db.failures).map(x=>x.task)
    queries=tasks.filter(x=>!x.id)
@@ -213,17 +219,17 @@ function createCrawler({file=path.join(__dirname,'progresso.json'),render=true,r
   const needs=t=>options.retry===true||(refresh?!finished.has(taskKey(t)):pending(t))
   active=true;paused=false;cancelled=false
   let stopped=false
-  if(!options.retry&&!resuming)db.last={groups:options.groups||null,term:clean(options.term,100)||null,ids:options.ids?.map(String)||null,terms:options.terms?.map(x=>clean(x,100))||null,refresh,done:[]}
+  if(!options.retry&&!resuming)db.last={groups:options.groups||null,term:clean(options.term,100)||null,ids:options.ids?.map(String)||null,terms:options.terms?.map(x=>clean(x,100))||null,refresh,country:requestedCountry,done:[]}
   const queriesToRead=queries.filter(needs)
   details=details.filter(needs)
   const startedAt=new Date().toISOString()
-  set({state:'running',phase:'search',total:queriesToRead.length+details.length,done:0,failed:0,skipped:queries.length-queriesToRead.length,current:null,error:null,locale:{country:'BR',currency:'BRL',countryVerified:false,currencyObserved:false,cep:cep?'pending':'not_provided'},metrics:{...emptyMetrics(),startedAt}})
+  set({state:'running',phase:'search',total:queriesToRead.length+details.length,done:0,failed:0,skipped:queries.length-queriesToRead.length,current:null,error:null,locale:{country:requestedCountry,currency:'BRL',countryVerified:false,currencyObserved:false,cep:postalCode?'pending':'not_provided',postal:postalCode?'pending':'not_provided'},metrics:{...emptyMetrics(),startedAt}})
   db.metrics={...state.metrics}
   const observedImages=new Set()
   const evidenceRun=()=>{
    const onLocale=value=>{localeAttempted=true;localeResult(value)}
-   const onMarket=value=>{if(value?.countryVerified)state.locale.countryVerified=true;if(value?.currencyObserved)state.locale.currencyObserved=true}
-   return {cep,localeAttempted,onLocale,onMarket}
+   const onMarket=value=>{if(typeof value?.countryVerified==='boolean')state.locale.countryVerified=value.countryVerified;if(value?.currencyObserved)state.locale.currencyObserved=true}
+   return {cep,country:requestedCountry,postalCode,localeAttempted,onLocale,onMarket}
   }
   const countObservation=(images,offers)=>{
    const fresh=(images||[]).filter(x=>!observedImages.has(x));for(const x of fresh)observedImages.add(x);metric('photos',fresh.length)
@@ -246,17 +252,17 @@ function createCrawler({file=path.join(__dirname,'progresso.json'),render=true,r
        const value=await run(t,evidenceRun())
        if(t.id){
         if(!value?.name)throw Error('Sem dados legíveis')
-        const detail=tidyDetails(value)
+        const detail=tidyDetails({...value,country:requestedCountry,countryVerified:state.locale.countryVerified})
         db.details[t.id]=detail
         countObservation(detail.images,detail.offers)
         for(const offer of detail.offers)remember(t.id,offer)
        }else{
         if(!Array.isArray(value)||!value.length)throw Error('Sem dados legíveis')
-        const listing=value.filter(x=>idRE.test(String(x.id))).map(x=>tidyProduct(x,t.group))
+        const listing=value.filter(x=>idRE.test(String(x.id))).map(x=>tidyProduct({...x,country:requestedCountry,countryVerified:state.locale.countryVerified},t.group))
         if(!listing.length)throw Error('Sem dados legíveis')
         db.search[t.q]=listing
         for(const x of listing){
-         const offers=x.priceCents===null?[]:[normalizeOffer({price:x.price},{date:x.date})]
+         const offers=x.priceCents===null?[]:[normalizeOffer({price:x.price,country:x.country,countryVerified:x.countryVerified},{date:x.date})]
          countObservation(x.images,offers)
          for(const offer of offers)remember(x.id,offer)
         }
@@ -289,9 +295,9 @@ function createCrawler({file=path.join(__dirname,'progresso.json'),render=true,r
     set({total:state.total-details.length+more.length})
     await batch(more,'products')
    }
-   if(cep&&state.locale.cep==='pending')localeResult('not_applied')
+   if(postalCode&&state.locale.cep==='pending')localeResult('not_applied')
    set({state:stopped?'blocked':cancelled?'cancelled':'complete',phase:'idle',current:null})
-  }catch(e){if(cep&&state.locale.cep==='pending')localeResult('not_applied');set({state:'error',phase:'idle',current:null,error:'Falha ao iniciar a pesquisa. Confira se o Chrome está disponível.'});throw e}
+  }catch(e){if(postalCode&&state.locale.cep==='pending')localeResult('not_applied');set({state:'error',phase:'idle',current:null,error:'Falha ao iniciar a pesquisa. Confira se o Chrome está disponível.'});throw e}
   finally{
    active=false;await browser?.close().catch(()=>{});await session?.close?.().catch(()=>{});browser=session=page=null
    state.metrics.endedAt=new Date().toISOString();db.metrics={...state.metrics};save();notify()
@@ -301,9 +307,9 @@ function createCrawler({file=path.join(__dirname,'progresso.json'),render=true,r
  function recordVariant(id,record){
   if(!idRE.test(String(id))||!record||!clean(record.name,120)||!Number.isSafeInteger(record.cents)||record.cents<=0||record.cents>MAX_CENTS||!Number.isSafeInteger(record.quantity)||record.quantity<1||record.quantity>100000)throw Error('Confira anúncio, variante, quantidade e preço.')
   for(const key of ['shippingCents','totalCents'])if(record[key]!==null&&record[key]!==undefined&&(!Number.isSafeInteger(record[key])||record[key]<(key==='totalCents'?1:0)||record[key]>MAX_CENTS))throw Error('Confira o frete e o total entregue.')
-  const variant={name:clean(record.name,120),cents:record.cents,quantity:record.quantity,seller:clean(record.seller,100)||null,shippingCents:record.shippingCents??null,totalCents:record.totalCents??null,date:new Date().toISOString(),source:'conferência manual'}
+  const variant={name:clean(record.name,120),cents:record.cents,quantity:record.quantity,seller:clean(record.seller,100)||null,shippingCents:record.shippingCents??null,totalCents:record.totalCents??null,date:new Date().toISOString(),source:'conferência manual',country:knownCountry(record.country),countryVerified:record.countryVerified===true&&!!knownCountry(record.country)}
   const list=db.variants[id]||[]
-  db.variants[id]=[...list.filter(x=>x.name!==variant.name||x.quantity!==variant.quantity),variant].slice(-50)
+  db.variants[id]=[...list.filter(x=>x.name!==variant.name||x.quantity!==variant.quantity||(x.country??null)!==variant.country),variant].slice(-50)
   appendHistory(db.history,id,normalizeOffer(variant,{manual:true,date:variant.date}));save();return variant
  }
  return {db,start,status,pause,resume,cancel,catalog,save,recordVariant,getFailures:()=>Object.values(db.failures).map(x=>({...x})),getMetrics:()=>({...state.metrics})}

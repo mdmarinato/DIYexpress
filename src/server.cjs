@@ -1,6 +1,7 @@
 'use strict'
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{spawn}=require('node:child_process')
 const {createCrawler,categories}=require('./ali.cjs')
+const {normalizeCountry,normalizePostal}=require('./offer-data.cjs')
 function makeServer({crawler=createCrawler(),root=path.resolve(__dirname,'..'),launch=false}={}){
  const token=crypto.randomBytes(32).toString('hex')
  let active=null, closing=false, lastSeen=Date.now(),server
@@ -33,17 +34,17 @@ function makeServer({crawler=createCrawler(),root=path.resolve(__dirname,'..'),l
    let data;try{data=JSON.parse(raw)}catch{return send(res,400,{error:'JSON inválido.'})}
    if(!data||typeof data!=='object'||Array.isArray(data))return send(res,400,{error:'Dados inválidos.'})
    if(url.pathname==='/api/state'){
-    const state={lots:data.lots,importedRows:Array.isArray(data.importedRows)?data.importedRows.slice(0,500):[],customProjects:data.customProjects||{},customLabels:data.customLabels||{},customInfo:data.customInfo||{},customPartRows:data.customPartRows||{},priceLedger:data.priceLedger||{},stock:data.stock,cap:data.cap,reserve:data.reserve,extra:data.extra,externalOk:data.externalOk,chosen:data.chosen,mode:data.mode,selected:data.selected}
+    const state={lots:data.lots,importedRows:Array.isArray(data.importedRows)?data.importedRows.slice(0,500):[],customProjects:data.customProjects||{},customLabels:data.customLabels||{},customInfo:data.customInfo||{},customPartRows:data.customPartRows||{},priceLedger:data.priceLedger||{},stock:data.stock,cap:data.cap,reserve:data.reserve,extra:data.extra,externalOk:data.externalOk,chosen:data.chosen,country:normalizeCountry(data.country),singleMode:typeof data.singleMode==='boolean'?data.singleMode:undefined,mode:data.mode,selected:data.selected}
     if(Object.keys(state.customProjects).length>50||Object.keys(state.customLabels).length>300||Object.keys(state.customInfo).length>50||Object.keys(state.customPartRows).length>300||Object.keys(state.priceLedger).length>200)return send(res,400,{error:'Estado local excede o limite técnico.'})
     if(!Array.isArray(state.lots)||state.lots.length>120||!state.stock||typeof state.stock!=='object'||!Array.isArray(state.selected))return send(res,400,{error:'Estado inválido.'})
     fs.writeFileSync(localState+'.tmp',JSON.stringify(state));fs.renameSync(localState+'.tmp',localState);return send(res,200,{ok:true})
    }
    if(url.pathname==='/api/variant'){
     if(data.confirmed!==true)return send(res,400,{error:'Confirme a oferta.'})
-    crawler.recordVariant(String(data.id),{name:data.name,cents:data.cents,quantity:data.quantity,shippingCents:data.shippingCents,totalCents:data.deliveredCents??data.totalCents,seller:data.seller});return send(res,200,{ok:true})
+    crawler.recordVariant(String(data.id),{name:data.name,cents:data.cents,quantity:data.quantity,shippingCents:data.shippingCents,totalCents:data.deliveredCents??data.totalCents,seller:data.seller,country:data.country,countryVerified:data.countryVerified===true});return send(res,200,{ok:true})
    }
    if(url.pathname!=='/api/command')return send(res,404,{error:'Comando não encontrado.'})
-   const cep=data.cep==null?undefined:String(data.cep);if(cep!==undefined&&!/^\d{8}$/.test(cep))return send(res,400,{error:'CEP deve conter oito dígitos.'});const sessionOpt=cep?{cep}:{}
+   const country=normalizeCountry(data.country),postalCode=normalizePostal(country,data.postalCode??data.cep);const sessionOpt={country,...(postalCode?{postalCode}:{})}
    switch(data.action){
     case 'start':{
      const opt={...sessionOpt}

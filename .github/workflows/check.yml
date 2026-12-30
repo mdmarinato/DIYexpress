@@ -1,4 +1,4 @@
-name: Compilação e testes
+name: Build and tests
 on:
   push:
     branches: [main]
@@ -27,7 +27,7 @@ jobs:
       - run: bash scripts/check-local.sh
       - working-directory: src
         run: npm ci --ignore-scripts
-      - name: Caminho do Chrome e testes do produto
+      - name: Chrome path and product tests
         shell: bash
         working-directory: src
         run: |
@@ -36,14 +36,14 @@ jobs:
           export CHROME_PATH
           npm run build
           npm test
-      - name: Empacotar, extrair e testar
+      - name: Package, extract and test
         shell: bash
         run: |
           python scripts/package.py dist
-          python -m zipfile -e dist/DIYexpress-3.0.0.zip "Bancada com espaços e acentuação"
+          python -m zipfile -e dist/DIYexpress-3.1.0.zip "Bancada com espaços e acentuação"
           cd "Bancada com espaços e acentuação/src"
           node ali.cjs --offline
-      - name: Verificar inicializador Windows no pacote extraído
+      - name: Verify Windows launcher in extracted package
         if: runner.os == 'Windows'
         shell: pwsh
         run: |

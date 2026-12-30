@@ -1,17 +1,17 @@
-# Instalar e verificar
+# Install and verify
 
 ## Windows
 
-- Extraia todos os arquivos para uma pasta, inclusive `src/node_modules`.
-- Abra `INICIAR.cmd`. Node.js 20+ e Chrome são necessários para o coletor, mas o painel offline funciona sem eles.
-- O servidor abre em uma porta aleatória de 127.0.0.1. Clique em **Sair** para encerrá-lo; a ausência de atividade também encerra a sessão. A pesquisa abre um perfil Chrome temporário. O histórico local distingue preço de vitrine, variante, frete e entrega; não inventa preços ou disponibilidade. Resolva uma eventual verificação na própria janela e clique Retomar.
-- Nenhuma senha, cookie, token, endereço ou CEP é incluído nos relatórios. Brasil e real (BRL) são o padrão solicitado. Se marcar a opção de usar CEP, os oito dígitos serão enviados somente ao coletor local durante a pesquisa para tentar preencher controles visíveis do marketplace. O CEP não é persistido, não é enviado ao GitHub e não é registrado nos relatórios. Se a loja não aplicar o CEP, confirme no próprio Chrome. Estado de ofertas e estoque fica em `src/estado-local.json`, progresso em `src/progresso.json`. Faça backup local se desejar. Não compartilhe esses arquivos.
-- Abra Painel.html diretamente quando quiser trabalhar sem servidor. O estoque do modo offline fica no armazenamento local do navegador quando disponível; exporte CSV para guardar.
-- Para revisão assistida, o aplicativo fornece os links por variante e quantidade e solicita o total final. Não altera a loja automaticamente. Compare valores por vendedor e confirme os itens de cada cotação. O CLI legado permanece em `src/carrinho.cjs`; não repete cliques para lotes múltiplos.
+- Extract all files into a folder, including `src/node_modules`.
+- Open `INICIAR.cmd`. The collector requires Node.js 20+ and Chrome, but the offline dashboard works without them.
+- The server opens on a random 127.0.0.1 port. Choose the exit control to stop it; inactivity also ends the session. Search opens a temporary Chrome profile. Local history distinguishes listing price, variant, shipping and delivery; it does not invent prices or availability. Resolve any verification in Chrome itself, then resume.
+- No password, cookie, token, address or postal code is included in reports. Brazil is the default destination country, but you may edit the country globally. Brazilian real (BRL) remains the requested display currency; prices in other currencies remain unresolved rather than converted. The optional postal code (eight-digit Brazilian CEP or safe international postal text) is sent only to the local collector during search to attempt to fill visible marketplace controls. Postal codes are not persisted, sent to GitHub or recorded in reports. If the store fails to apply the destination, it is marked unresolved; confirm it in Chrome. Offer and stock state stays in `src/estado-local.json`, progress in `src/progresso.json`. Back up locally if needed; do not share those files.
+- Open Painel.html directly to work without the server. Offline inventory stays in browser local storage when available; export CSV to keep a copy.
+- Assisted review provides links by variant and quantity and asks for the final total. It does not automatically modify the store. Compare values per seller and confirm each quote's items. The legacy CLI remains in `src/carrinho.cjs`; it does not repeat clicks for multiple packs.
 
-## Verificar e empacotar
+## Verify and package
 
-Com Node.js 20+ e Python 3:
+With Node.js 20+ and Python 3:
 
 ```sh
 cd src
@@ -22,11 +22,12 @@ cd ..
 python scripts/package.py dist
 ```
 
-Para teste real em Chromium, defina CHROME_PATH com seu caminho absoluto. Em Windows use PowerShell:
+For real Chromium tests, set CHROME_PATH to its absolute path. On Windows, use PowerShell:
+
 ```powershell
 $env:CHROME_PATH = "C:\Program Files\Google\Chrome\Application\chrome.exe"
 cd src
 npm test
 ```
 
-O manifesto SHA-256 confirma os bytes do ZIP, não a compatibilidade física ou o preço. Nenhuma pesquisa real de conta ou checkout foi necessária para os testes automatizados. Caso o Chrome não possa iniciar, use o painel offline e confira os anúncios manualmente. Reinstale dependências com `npm ci --ignore-scripts` se a pasta estiver incompleta.
+The SHA-256 manifest verifies the ZIP bytes, not physical compatibility or pricing. Automated tests did not require real account searches or checkout. If Chrome cannot start, use the offline dashboard and review listings manually. Reinstall dependencies with `npm ci --ignore-scripts` if the directory is incomplete.

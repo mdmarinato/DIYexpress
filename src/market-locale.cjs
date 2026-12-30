@@ -1,9 +1,12 @@
 'use strict'
-const {normalizeCep}=require('./offer-data.cjs')
+const {normalizeCep,normalizeCountry,normalizePostal}=require('./offer-data.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 const localeSelector='#switcher-info:visible,[data-role="switcher-info"]:visible,[class*="ship-to"]:visible,[class*="delivery-address"]:visible'
-async function observeMarket(page){
- try{const texts=await page.locator(localeSelector).allInnerTexts(),text=texts.join(' ');return {countryVerified:/\b(?:Brasil|Brazil)\b/i.test(text),currencyObserved:/\bBRL\b|R\$/i.test(text)}}catch{return {countryVerified:false,currencyObserved:false}}
+const normal=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+const countryNames=code=>[...new Set(['en','pt-BR','es'].map(l=>new Intl.DisplayNames([l],{type:'region'}).of(code)).filter(Boolean).map(normal))]
+function countryIn(text,code){const x=' '+normal(text)+' ';return countryNames(code).some(n=>x.includes(' '+n+' '))}
+async function observeMarket(page,country='BR'){
+ try{const texts=await page.locator(localeSelector).allInnerTexts(),text=texts.join(' ');return {countryVerified:countryIn(text,normalizeCountry(country)),currencyObserved:/\bBRL\b|R\$/i.test(text)}}catch{return {countryVerified:false,currencyObserved:false}}
 }
 async function guard(page){
  const url=new URL(page.url())
@@ -11,7 +14,7 @@ async function guard(page){
  if(/captcha|punish|login\.|signin|\/login/i.test(url.hostname+url.pathname)||await page.locator('iframe[src*="captcha" i]:visible,#nocaptcha:visible,[class*="captcha"]:visible').count())throw Error('VERIFICAR')
  if(await page.getByText(/^(Access Denied|Forbidden|Request blocked|Site Unavailable|Too Many Requests|Acesso negado|Acesso bloqueado)$/i,{exact:true}).first().isVisible())throw Error('BLOQUEADO')
 }
-// Somente controles visíveis da loja. Não alteramos cookies, parâmetros de URL ou APIs internas.
+// Only visible marketplace shipping controls; no cookies, hidden APIs, login or account addresses.
 async function uniqueVisible(loc){
  try{
   const n=await loc.count()
@@ -21,37 +24,76 @@ async function uniqueVisible(loc){
   return list.length===1?list[0]:null
  }catch{return null}
 }
-async function applyCep(page,value){
- const cep=normalizeCep(value)
- if(!cep)return 'not_provided'
- const findInput=async()=>await uniqueVisible(page.getByRole('textbox',{name:/^(?:CEP|Código postal|Postal code|Zip code)(?:\s*\*)?$/i}))||await uniqueVisible(page.locator('input[placeholder="CEP" i], input[placeholder*="código postal" i], input[placeholder*="postal code" i], input[placeholder*="zip code" i]'))
+const submitOf=async page=>await uniqueVisible((await uniqueVisible(page.getByRole('dialog'))||page).getByRole('button',{name:/^(?:Confirmar|Salvar|Aplicar|Aceptar|Guardar|OK|Save|Apply|Confirm)$/i}))
+const triggerOf=async page=>await uniqueVisible(page.getByRole('button',{name:/^(?:Enviar para|Entrega em|Ship to|Enviar a)(?:\b.*)?$/i}))||await uniqueVisible(page.locator('#switcher-info,[data-role="switcher-info"]'))
+async function locateWithTrigger(page,find){
+ let result=await find()
+ if(result)return result
+ const trigger=await triggerOf(page)
+ if(!trigger)return null
+ await trigger.click({timeout:2500})
+ for(let i=0;i<8&&!result;i++){await guard(page);result=await find();if(!result)await sleep(180)}
+ return result
+}
+async function applyCountry(page,code){
+ if((await observeMarket(page,code)).countryVerified)return true
+ const find=()=>uniqueVisible(page.getByRole('combobox',{name:/^(?:Country|País|Ship to|Enviar para|Enviar a|Country\/region|País\/região|País\/región)$/i}))
  try{
   await guard(page)
-  let input=await findInput()
-  if(!input){
-   const trigger=await uniqueVisible(page.getByRole('button',{name:/^(?:Enviar para|Entrega em|Ship to)(?:\b.*)?$/i}))||await uniqueVisible(page.locator('#switcher-info,[data-role="switcher-info"]'))
-   if(!trigger)return 'not_applied'
-   await trigger.click({timeout:2500})
-   for(let i=0;i<8&&!input;i++){await guard(page);input=await findInput();if(!input)await sleep(180)}
+  const control=await locateWithTrigger(page,find)
+  if(!control)return false
+  const tag=await control.evaluate(e=>e.tagName.toLowerCase())
+  if(tag==='select'){
+   const options=await control.locator('option').evaluateAll(es=>es.map(e=>({label:e.textContent,value:e.value})))
+   const hits=options.filter(o=>o.value.toUpperCase()===code||countryNames(code).includes(normal(o.label)))
+   if(hits.length!==1)return false
+   await control.selectOption(hits[0].value,{timeout:2000})
+  }else{
+   await control.click({timeout:2000})
+   const names=countryNames(code),options=page.getByRole('option')
+   const hits=[]
+   for(let i=0,n=await options.count();i<n&&n<=300;i++){const x=options.nth(i);if(await x.isVisible()&&names.includes(normal(await x.innerText())))hits.push(x)}
+   if(hits.length!==1)return false
+   await hits[0].click({timeout:2000})
   }
+  await guard(page)
+  const submit=await submitOf(page)
+  if(submit)await submit.click({timeout:2500})
+  for(let i=0;i<8;i++){await guard(page);if((await observeMarket(page,code)).countryVerified)return true;if(i<7)await sleep(180)}
+  return false
+ }catch(e){if(['VERIFICAR','BLOQUEADO','Destino externo'].includes(e.message))throw e;return false}
+}
+async function applyPostal(page,country,value){
+ const postal=normalizePostal(country,value)
+ if(!postal)return 'not_provided'
+ const findInput=async()=>await uniqueVisible(page.getByRole('textbox',{name:/^(?:CEP|Código postal|Postal code|Zip code|ZIP|Postcode)(?:\s*\*)?$/i}))||await uniqueVisible(page.locator('input[placeholder="CEP" i], input[placeholder*="código postal" i], input[placeholder*="postal code" i], input[placeholder*="zip code" i], input[placeholder*="postcode" i]'))
+ try{
+  await guard(page)
+  const input=await locateWithTrigger(page,findInput)
   if(!input)return 'not_applied'
-  // Apenas controles rotulados como CEP. Sem tentativa de selecionar endereços de conta.
-  const dialog=await uniqueVisible(page.getByRole('dialog'))
-  const scope=dialog||page
-  const submit=await uniqueVisible(scope.getByRole('button',{name:/^(?:Confirmar|Salvar|Aplicar|OK|Save|Apply|Confirm)$/i}))
+  const submit=await submitOf(page)
   if(!submit)return 'not_applied'
   await guard(page)
-  await input.fill(cep,{timeout:2000})
+  await input.fill(postal,{timeout:2000})
   await submit.click({timeout:2500})
-  // Confirmação exige CEP legível fora do formulário; campo preenchido sozinho não prova aplicação.
-  const formatted=cep.slice(0,5)+'-'+cep.slice(5)
+  const target=postal.replace(/[^A-Za-z0-9]/g,'').toUpperCase()
   for(let i=0;i<8;i++){
    await guard(page)
    const text=await page.locator(localeSelector).allInnerTexts()
-   if(text.some(s=>s.includes(formatted)||new RegExp('(?:^|\\D)'+cep+'(?:\\D|$)').test(s)))return 'applied'
+   // Match exact postal token, optionally formatted with spaces or dashes.
+   const expression=new RegExp('(?:^|[^A-Z0-9])'+target.split('').join('[ -]?')+'(?:[^A-Z0-9]|$)','i')
+   if(text.some(s=>expression.test(s)))return 'applied'
    if(i<7)await sleep(180)
   }
   return 'not_applied'
  }catch(e){if(['VERIFICAR','BLOQUEADO','Destino externo'].includes(e.message))throw e;return 'not_applied'}
 }
-module.exports={applyCep,observeMarket}
+async function applyDestination(page,{country='BR',postalCode=null}={}){
+ const code=normalizeCountry(country),postal=normalizePostal(code,postalCode)
+ const countryVerified=await applyCountry(page,code)
+ const result=postal?(countryVerified?await applyPostal(page,code,postal):'not_applied'):'not_provided'
+ return {countryVerified,postal:result}
+}
+// Compatibility for existing Brazilian callers; new caller verifies country first.
+const applyCep=(page,value)=>applyPostal(page,'BR',normalizeCep(value))
+module.exports={applyCep,applyPostal,applyCountry,applyDestination,observeMarket}

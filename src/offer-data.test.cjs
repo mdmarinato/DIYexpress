@@ -51,3 +51,13 @@ test('teto monetário técnico alinhado ao otimizador, sem arredondar ou estoura
  const offer=normalizeOffer({name:'Kit',quantity:1,cents:1e12,shippingCents:100,seller:'Loja pública'},{manual:true})
  assert.equal(offer.priceCents,1e12);assert.equal(offer.subtotalCents,null);assert.equal(offer.seller,'Loja pública')
 })
+
+test('shipping destination supports valid ISO country, BR CEP and international postcode without account fields',()=>{
+ const {normalizeCountry,normalizePostal}=require('./offer-data.cjs')
+ assert.equal(normalizeCountry('us'),'US')
+ assert.throws(()=>normalizeCountry('ZZ'))
+ assert.equal(normalizePostal('BR','12345-678'),'12345678')
+ assert.equal(normalizePostal('CA','H2B 1A0'),'H2B 1A0')
+ assert.equal(normalizePostal('US','90210-1234'),'90210-1234')
+ assert.throws(()=>normalizePostal('CA','<bad>'))
+})

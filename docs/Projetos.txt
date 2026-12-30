@@ -1,86 +1,89 @@
-DIYEXPRESS • 2.0 | GUIA DE CARRINHOS DE ÁUDIO
+DIYEXPRESS • 2.0 | AUDIO SHOPPING GUIDE
 
-O orçamento informado inclui a entrega, tributos e o que faltar para usar o projeto.
-As listas são metas técnicas, não preços nem garantia de disponibilidade. Só
-compre a parte ainda necessária. Cada proposta é independente; para remontar,
-a quantidade por tipo de peça é o máximo exigido dentre os circuitos; para
-tocar simultaneamente, é a soma das quantidades em placas separadas.
+The budget you enter includes delivery, taxes and anything missing to use the project.
+The lists are technical targets, not prices or availability guarantees. Buy only what
+you still need. Each proposal is independent; for rebuilding, the quantity per part
+type is the largest requirement across the circuits. For simultaneous builds, add
+the quantities for each independent board.
 
-BOARD = protoboard de 830 pontos. JUMP = conjunto de jumpers suficientes por placa.
-P = 100 kΩ linear (B100K) com fios/adaptador para protoboard. J = jack TS fêmea
-6,35 mm (P10) adaptado a protoboard. HOLDER = suporte 3 AAA com chave e fios;
-CELL = pilha alcalina individual. OSC = CD40106BE DIP14; SEQ = CD4017BE DIP16.
-R10/R100 = resistores 10/100 kΩ. C10/C100 = capacitores 10/100 nF; C1 = 1 µF
-não polarizado; E10 = 10 µF eletrolítico radial; D = 1N4148 axial.
-Se uma oferta inclui placa + jumpers ou suporte + pilhas, confira ambos
-os conteúdos e credite cada item na quantidade efetiva. Peças avulsas
-podem vir de vendedores separados. Se o potenciômetro/jack não vem adaptado,
-inclua adaptador/material e ferramentas necessários ao total.
+BOARD = 830-point breadboard. JUMP = sufficient jumper set per board.
+P = linear 100 kΩ (B100K) potentiometer with wires/breadboard adapter.
+J = 6.35 mm (P10) TS female jack adapted for breadboard.
+HOLDER = switched 3 AAA holder with wires; CELL = one alkaline AAA cell.
+OSC = CD40106BE DIP14; SEQ = CD4017BE DIP16.
+R10/R100 = 10/100 kΩ resistors. C10/C100 = 10/100 nF capacitors.
+C1 = nonpolarized 1 µF; E10 = radial electrolytic 10 µF; D = axial 1N4148.
+If an offer includes board + jumpers or holder + batteries, verify both
+contents and credit each item in its actual quantity. Individual parts may
+come from separate sellers. If controls/jacks lack adaptation, include the
+necessary adapters, materials and tools in the total.
 
-Requisitos comuns, fora da lista de protoboard:
-• fonte(s) de áudio de nível compatível (para FX/mixer), monitor amplificado
-  ou buffer de alta impedância (preferência 1 MΩ) e cabos/adaptadores
-  compatíveis; fonte sem tensão contínua no sinal; não use phantom power.
-• multímetro, se não possuir, para verificar montagem antes de conectar áudio.
-• Se escolher peças sem adaptação, inclua ferro adequado à rede local,
-  suporte, solda para eletrônica, ventilação, proteção ocular e corte.
-  Alternativamente compre controles/jacks já adaptados. Não faça solda em
-  componentes energizados.
-• Os itens externos podem ser reutilizados entre remontagens, e contam
-  no orçamento se precisarem ser comprados. Sem os externos, a cobertura
-  de BOM é parcial e não significa projeto pronto para ouvir. Não atribua
-  R$ 0 a item sem preço; registre como possuído somente se confirmado.
+Common requirements beyond the breadboard BOM:
+• Compatible-level audio source(s) for FX/mixer, amplified monitor or
+  high-impedance buffer (preferably 1 MΩ) and compatible cables/adapters.
+  Audio sources must be free of DC; do not use phantom power.
+• Multimeter, if not already owned, to verify assembly before connecting audio.
+• If choosing unadapted parts, include a soldering iron suitable for local
+  mains voltage, stand, electronics solder, ventilation, eye protection
+  and cutters. Alternatively, buy pre-adapted controls/jacks. Do not solder
+  energized components.
+• External equipment can be reused between builds and counts against the
+  budget if it must be purchased. Without it, BOM coverage is partial and
+  does not mean a project is ready to hear. Never assign R$ 0 to an unpriced
+  item; mark it as owned only when confirmed.
 
-A  •  Três efeitos passivos
+A  •  Three passive effects
 BOARD=1 JUMP=1 P=1 J=3 R10=1 R100=2 C10=1 C1=1 D=2
-Filtro corta-agudos, clipper/distorção e mixer passivo de duas entradas.
-Requer fontes de linha, monitor/buffer e até 3 cabos. Com apenas dois jacks,
-dispense o mixer. Não una duas saídas sem resistores de isolamento.
+Low-pass filter, clipper/distortion and two-input passive mixer.
+Requires line-level sources, monitor/buffer and up to 3 cables. With only
+two jacks, omit the mixer. Do not join two outputs without isolation resistors.
 
-B  •  Três geradores com única saída
+B  •  Three generators with a single output
 BOARD=1 JUMP=1 P=3 J=1 HOLDER=1 CELL=3 OSC=1 R10=2 R100=3 C10=2 C100=1 C1=1 E10=1 D=2
-Synth de onda quadrada, drone de duas vozes e sirene de frequências alternadas.
-Requer monitor/buffer e 1 cabo. Sirene revisada: ajuste as duas vozes em
-alturas distintas; a inibição pelos diodos necessita teste físico.
+Square-wave synth, two-voice drone and alternating-frequency siren.
+Requires monitor/buffer and 1 cable. Revised siren: tune the voices to
+different pitches; diode inhibition requires physical verification.
 
-C  •  Cinco projetos, foco rítmico
+C  •  Five rhythm-focused projects
 BOARD=1 JUMP=1 P=3 J=1 HOLDER=1 CELL=3 OSC=1 SEQ=1 R10=2 R100=3 C10=2 C100=2 C1=1 E10=1 D=3
-B + oito passos com cliques + Drum gate (tom pulsado por passos).
-Requer monitor/buffer e 1 cabo. Não é um timbre de bateria acústica.
-Para bumbo com envelope ou caixa de ruído, estude novas listas de peças.
+B + eight-step clicks + Drum gate (step-pulsed tone).
+Requires monitor/buffer and 1 cable. This is not an acoustic drum timbre.
+For an enveloped kick or noise-based snare, study new parts lists.
 
-D  •  Nove remontagens
+D  •  Nine reconfigurable builds
 BOARD=1 JUMP=1 P=3 J=3 HOLDER=1 CELL=3 OSC=1 SEQ=1 R10=2 R100=3 C10=2 C100=2 C1=2 E10=1 D=3
-C + filtro, clipper, mixer e tremolo experimental de diodo. Requer até
-2 fontes de áudio, monitor/buffer e até 3 cabos. Se já tiver C completo,
-dois jacks e um 1 µF não polarizado adicionais completam a meta de peças.
-Não são nove circuitos independentes simultâneos; todos reutilizam a placa.
+C + filter, clipper, mixer and experimental diode tremolo. Requires up to
+2 audio sources, monitor/buffer and up to 3 cables. If you already have
+complete kit C, two additional jacks and one nonpolarized 1 µF capacitor
+complete the parts target. These are not nine independent simultaneous
+circuits; they reuse one board.
 
-E  •  Trio ao vivo, três placas independentes
+E  •  Live trio, three independent boards
 BOARD=3 JUMP=3 P=7 J=5 HOLDER=2 CELL=6 OSC=2 SEQ=1 R10=4 R100=6 C10=3 C100=3 C1=2 E10=1 D=3
-Drone + Drum gate + Mixer passivo simultâneos. A mesma coleção também cobre
-as nove remontagens de D. Requer dois cabos TS até o mixer, um até o monitor/
-buffer. A saída passiva requer alta impedância e pode precisar de ganho.
-Se já possui mixer funcional de duas entradas, pode planejar só os dois
-instrumentos e a interface de áudio: retire BOARD=1 JUMP=1 P=1 J=3 R100=2 da
-trinca (a montagem do mixer deixa de ser uma das três).
+Simultaneous Drone + Drum gate + passive mixer. The same collection covers
+the nine reconfigurable builds in D. Requires two TS cables to the mixer
+and one to the monitor/buffer. The passive output needs high impedance
+and may need gain. If you already own a functional two-input mixer, plan
+only the two instruments and audio interface: remove
+BOARD=1 JUMP=1 P=1 J=3 R100=2 from the trio (the physical mixer is no longer built).
 
-COMO EXPANDIR
-• Monitor: com caixa ativa/buffer compatível, compre só o cabo/adaptador.
-  Um PAM8403 com volume é expansão independente: fonte regulada adequada,
-  alto-falantes, conectores e caixa entram no orçamento. Nunca una negativos
-  de suas saídas em ponte nem ligue ali fone, terra ou entrada de linha.
-• Fones: amplificador com entrada de linha e carga compatível. Não ligue
-  fones diretamente ao CMOS ou saídas de alto-falante.
-• Captação: eletreto com pré-amplificador; guitarra passiva pede alta
-  impedância e buffer. Verifique nível, ganho, polarização e fonte.
-• Delay: placa PT2399 completa com alimentação e níveis documentados.
-  Módulo nu não tem o mesmo custo/funcionalidade de kit montado.
-• Kits de synth, bateria e pedal: confirme placa, componentes, controles,
-  conectores e instruções. Não atribua o valor de um kit completo a uma
-  variante que só inclui PCB. Módulos de trilhos simétricos exigem fonte própria.
-• Oficina: compare soluções sem solda antes de comprar estação e ferramentas.
+EXPANSION IDEAS
+• Monitor: if you own a compatible powered speaker/buffer, buy only the
+  required cable/adapter. A PAM8403 with volume control is a separate
+  expansion: include regulated power, speakers, connectors and enclosure.
+  Never join its bridged negative outputs or connect headphones, ground
+  or line inputs to them.
+• Headphones: use an amplifier with line input and compatible load. Do
+  not connect headphones directly to CMOS or speaker outputs.
+• Pickup: electret microphone with preamp; passive guitar requires high
+  impedance and a buffer. Verify level, gain, bias and supply.
+• Delay: complete PT2399 board with documented power and levels. A bare
+  module is not equivalent to an assembled kit in cost or functionality.
+• Synth, drum and pedal kits: verify board, components, controls,
+  connectors and instructions. Do not assign a complete kit's value to
+  a PCB-only variant. Split-rail modules require a separate supply.
+• Workbench: compare solderless options before buying soldering tools.
 
-As expansões precisam de BOM documentada própria. Quantidade de projetos
-comparada no painel diz respeito às nove experiências descritas em Circuitos.txt.
-Até existir resultado físico, qualquer uma permanece um protótipo a validar.
+Expansions need their own documented BOM. Project coverage in the dashboard
+refers to the nine experiments in Circuitos.txt. Until physical tests exist,
+each remains a prototype requiring validation.

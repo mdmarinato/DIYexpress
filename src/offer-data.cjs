@@ -52,18 +52,18 @@ function normalizeOffer(raw={},opts={}){
  const shippingSource=shippingCents!==null?(manual?'conferência manual':'frete informado na página'):null
  const totalSource=totalCents!==null?(manual?'conferência manual do total entregue':'total com frete e impostos informado na página'):null
  const subtotalCents=priceCents!==null&&shippingCents!==null&&validInt(priceCents+shippingCents)?priceCents+shippingCents:null
- return {variant,quantity,variantKey:variantKey(variant,quantity),seller:clean(raw.seller,100)||null,priceCents,shippingCents,subtotalCents,totalCents,priceSource,shippingSource,totalSource,currency:'BRL',date:iso(opts.date||raw.date),source:manual?'conferência manual':'vitrine AliExpress'}
+ return {variant,quantity,variantKey:variantKey(variant,quantity),country:knownCountry(raw.country),countryVerified:raw.countryVerified===true&&!!knownCountry(raw.country),seller:clean(raw.seller,100)||null,priceCents,shippingCents,subtotalCents,totalCents,priceSource,shippingSource,totalSource,currency:'BRL',date:iso(opts.date||raw.date),source:manual?'conferência manual':'vitrine AliExpress'}
 }
 function appendHistory(history,id,offer){
  if(!/^\d{7,20}$/.test(String(id))||!offer||!validInt(offer.priceCents,1))return
- const row={variant:clean(offer.variant,120)||null,quantity:validInt(offer.quantity,1)&&offer.quantity<=100000?offer.quantity:null,seller:clean(offer.seller,100)||null,priceCents:offer.priceCents,shippingCents:validInt(offer.shippingCents)?offer.shippingCents:null,subtotalCents:validInt(offer.subtotalCents)?offer.subtotalCents:null,totalCents:validInt(offer.totalCents,1)?offer.totalCents:null,date:iso(offer.date),source:offer.source==='conferência manual'?'conferência manual':'vitrine AliExpress'}
+ const row={variant:clean(offer.variant,120)||null,quantity:validInt(offer.quantity,1)&&offer.quantity<=100000?offer.quantity:null,seller:clean(offer.seller,100)||null,country:knownCountry(offer.country),countryVerified:offer.countryVerified===true&&!!knownCountry(offer.country),priceCents:offer.priceCents,shippingCents:validInt(offer.shippingCents)?offer.shippingCents:null,subtotalCents:validInt(offer.subtotalCents)?offer.subtotalCents:null,totalCents:validInt(offer.totalCents,1)?offer.totalCents:null,date:iso(offer.date),source:offer.source==='conferência manual'?'conferência manual':'vitrine AliExpress'}
  row.variantKey=variantKey(row.variant,row.quantity)
  const previous=Array.isArray(history[id])?history[id]:[]
- const filtered=previous.filter(x=>!(x.variantKey===row.variantKey&&x.date===row.date&&x.priceCents===row.priceCents&&x.source===row.source&&x.totalCents===row.totalCents&&x.shippingCents===row.shippingCents))
+ const filtered=previous.filter(x=>!(x.variantKey===row.variantKey&&x.date===row.date&&x.priceCents===row.priceCents&&x.source===row.source&&(x.country??null)===row.country&&x.totalCents===row.totalCents&&x.shippingCents===row.shippingCents))
  const latest=filtered.concat(row)
- const keys=[...new Set(latest.slice().reverse().map(x=>x.variantKey))].slice(0,50)
+ const keys=[...new Set(latest.slice().reverse().map(x=>x.variantKey+'|'+(x.country||'')))].slice(0,50)
  const bounded=[]
- for(const key of keys)bounded.push(...latest.filter(x=>x.variantKey===key).slice(-30))
+ for(const key of keys)bounded.push(...latest.filter(x=>x.variantKey+'|'+(x.country||'')===key).slice(-30))
  history[id]=bounded.sort((a,b)=>a.date.localeCompare(b.date)).slice(-300)
  const ids=Object.keys(history)
  if(ids.length>1000)for(const old of ids.filter(x=>x!==String(id)).sort((a,b)=>(history[a].at(-1)?.date||'').localeCompare(history[b].at(-1)?.date||'')).slice(0,ids.length-1000))delete history[old]
@@ -73,4 +73,8 @@ function normalizeCep(value){
  if(typeof value!=='string'||!/^\d{5}-?\d{3}$/.test(value.trim()))throw Error('CEP inválido. Informe 8 dígitos.')
  return value.trim().replace('-','')
 }
-module.exports={MAX_CENTS,clean,parsePrice,parseQuantity,parseShipping,parseDelivered,normalizeOffer,safeImage,imagesFrom,appendHistory,normalizeCep}
+const COUNTRIES=new Set('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' '))
+function knownCountry(value){const c=typeof value==='string'?value.toUpperCase().trim():'';return COUNTRIES.has(c)?c:null}
+function normalizeCountry(value){if(value==null||value==='')return 'BR';const c=knownCountry(value);if(!c)throw Error('Invalid country. Use a valid two-letter ISO country code.');return c}
+function normalizePostal(country,value){const c=normalizeCountry(country);if(value==null||value==='')return null;if(c==='BR')return normalizeCep(value);if(typeof value!=='string'||!/^[A-Za-z0-9][A-Za-z0-9 -]{0,10}[A-Za-z0-9]$/.test(value.trim()))throw Error('Invalid postal code. Use 2–12 letters, digits, spaces or hyphens.');return value.trim().toUpperCase()}
+module.exports={normalizeCountry,normalizePostal,knownCountry,MAX_CENTS,clean,parsePrice,parseQuantity,parseShipping,parseDelivered,normalizeOffer,safeImage,imagesFrom,appendHistory,normalizeCep}
