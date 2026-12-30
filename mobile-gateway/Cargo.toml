@@ -1,0 +1,18 @@
+[package]
+name = "diyexpress-mobile"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Private loopback gateway for DIYexpress mobile/browser access"
+
+[dependencies]
+axum = "0.8.9"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "time"] }
+reqwest = { version = "0.12", default-features = false }
+serde_json = "1"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
+opt-level = "s"

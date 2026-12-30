@@ -13,7 +13,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -62,11 +62,32 @@ jobs:
           npm audit --prefix visual-tools --omit=dev --audit-level=high
           npm audit --prefix vision-tools --omit=dev --audit-level=high
           npm audit --prefix mcp-sdk --omit=dev --audit-level=high
+      - name: Build and test the locked Rust gateway
+        shell: bash
+        working-directory: mobile-gateway
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal --component rustfmt
+          cargo fmt --check
+          cargo test --locked
+          cargo build --release --locked
+          mkdir -p bin
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp target/release/diyexpress-mobile.exe bin/
+            echo "DIYEXPRESS_MOBILE_TEST_BIN=$(pwd -W)/bin/diyexpress-mobile.exe" >> "$GITHUB_ENV"
+          else
+            cp target/release/diyexpress-mobile bin/
+            echo "DIYEXPRESS_MOBILE_TEST_BIN=$(pwd)/bin/diyexpress-mobile" >> "$GITHUB_ENV"
+          fi
       - name: Chrome path and product tests
         shell: bash
         working-directory: src
         run: |
-          npx playwright-core install chromium
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            npx playwright-core install --with-deps chromium firefox webkit
+            export DIYEXPRESS_TEST_CROSS_BROWSER=1
+          else
+            npx playwright-core install chromium
+          fi
           CHROME_PATH="$(node -p 'require("playwright-core").chromium.executablePath()')"
           export CHROME_PATH
           export DIYEXPRESS_TEST_VISUAL=1
@@ -86,7 +107,8 @@ jobs:
         shell: bash
         run: |
           python scripts/package.py dist
-          python -m zipfile -e dist/DIYexpress-3.7.0.zip "Bancada com espaços e acentuação"
+          version="$(node -p 'require("./src/package.json").version')"
+          python -m zipfile -e "dist/DIYexpress-$version.zip" "Bancada com espaços e acentuação"
           cd "Bancada com espaços e acentuação/src"
           node crawler.cjs --offline
       - name: Verify Windows launcher in extracted package
@@ -111,3 +133,14 @@ jobs:
           if ($report.engines.Count -ne 3 -or @($report.engines | Where-Object { $_.status -ne 'missing' }).Count -ne 0) {
             throw "Clean ZIP diagnostic should show all optional tools missing"
           }
+      - name: Upload tested Windows package
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: DIYexpress-Windows-candidate
+          path: |
+            dist/DIYexpress-*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

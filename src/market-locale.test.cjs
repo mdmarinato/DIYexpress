@@ -86,3 +86,20 @@ test('roleless bounded locale popover with exact labelled controls works without
  const html=cepPanel(true).replace('<dialog id="panel">','<div id="panel" hidden>').replace('</dialog>','</div>').replace('panel.showModal()','panel.hidden=false').replace('panel.close()','panel.hidden=true')
  await fixture(html,async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'BR',postalCode:'87654-321'});assert.equal(r.countryVerified,true);assert.equal(r.postal,'applied');assert.equal(r.currencyObserved,true)})
 })
+
+function flagOnlyPanel(exact){
+ return `<header><input placeholder="Search products"><button id="flag"><span class="country-flag"></span></button></header>
+ <dialog id="panel"><div><span>Enviar para</span><select id="country"><option>Brazil</option></select></div>
+ <div><span>CEP</span><div id="cep" class="select--selector" tabindex="0">Escolher</div>
+ <div id="suggestions" class="select--dropdown" hidden><input id="postal"><div class="select--option" id="wrong">87654-320 Example</div>${exact?'<div class="select--option" id="exact">87654-321 Example</div>':''}</div></div>
+ <div><span>Moeda</span><select id="currency"><option>R$ BRL</option></select></div><button id="save">Salvar</button></dialog>
+ <script>flag.onclick=()=>panel.open?panel.close():panel.showModal();cep.onclick=()=>suggestions.hidden=false;wrong.onclick=()=>document.body.dataset.wrong='yes';if(document.querySelector('#exact'))document.querySelector('#exact').onclick=()=>{cep.textContent='87654-321';suggestions.hidden=true};save.onclick=()=>{document.body.dataset.saved='yes';panel.close()}</script>`
+}
+test('flag-only Portuguese menu with unlabeled CEP field selects exact suggestion',{skip:!chromium},async()=>{
+ const {applyDestination}=require('./market-locale.cjs')
+ await fixture(flagOnlyPanel(true),async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'BR',postalCode:'87654-321'});assert.equal(r.countryVerified,true);assert.equal(r.postal,'applied');assert.equal(r.currencyObserved,true);assert.equal(await p.locator('body').getAttribute('data-wrong'),null);assert.equal(await p.locator('body').getAttribute('data-saved'),'yes');assert.equal(await p.locator('header input').inputValue(),'')})
+})
+test('flag-only menu without exact CEP does not select wrong item or save',{skip:!chromium},async()=>{
+ const {applyDestination}=require('./market-locale.cjs')
+ await fixture(flagOnlyPanel(false),async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'BR',postalCode:'87654-321'});assert.equal(r.postal,'not_applied');assert.equal(await p.locator('body').getAttribute('data-wrong'),null);assert.equal(await p.locator('body').getAttribute('data-saved'),null)})
+})

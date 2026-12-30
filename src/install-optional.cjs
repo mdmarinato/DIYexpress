@@ -5,8 +5,8 @@ const {spawnSync}=require('node:child_process')
 const {collectDiagnostics,writeDiagnostics}=require('./optional-diagnostics.cjs')
 const root=path.resolve(__dirname,'..')
 const engines=[
- {id:'ocr',label:'OCR and barcode decoding (recommended first)',commands:[['npm','ci','--prefix','visual-tools','--ignore-scripts'],['node','visual-tools/prepare-assets.cjs']]},
- {id:'vision',label:'Local vision model (experimental, larger download and disk use)',commands:[['npm','ci','--prefix','vision-tools','--ignore-scripts'],['node','vision-tools/setup-model.cjs','--download-model'],['node','vision-tools/setup-model.cjs','--verify']]},
+ {id:'ocr',label:'OCR and barcode decoding',commands:[['npm','ci','--prefix','visual-tools','--ignore-scripts'],['node','visual-tools/prepare-assets.cjs']]},
+ {id:'vision',label:'Local vision model',commands:[['npm','ci','--prefix','vision-tools','--ignore-scripts'],['node','vision-tools/setup-model.cjs','--download-model'],['node','vision-tools/setup-model.cjs','--verify']]},
  {id:'mcp',label:'Official MCP SDK adapter',commands:[['npm','ci','--prefix','mcp-sdk','--omit=dev','--ignore-scripts']]}
 ]
 function installEngine(id){
@@ -35,20 +35,21 @@ async function runMenu({input=process.stdin,output=process.stdout,install=instal
  const state=id=>report?.engines.find(e=>e.id===id)?.status||'missing'
  const badges={ready:'[OK]',missing:'[MISSING]',incomplete:'[INCOMPLETE]',update:'[UPDATE]',unsupported:'[NODE UPDATE]'}
  const write=s=>output.write(s+'\n')
- write('==================================================')
- write(' DIYexpress | Optional local tools')
- write('==================================================')
- write('No paid API account required. The base dashboard works without these tools.')
- write('First-time setup downloads pinned dependencies and verified assets.')
- write('Checking installed tools...')
+ write('  ===========================================')
+ write('    DIYexpress  |  Optional local tools')
+ write('  ===========================================')
+ write('    No paid API required. Base app works on its own.')
+ write('    First setup downloads verified assets.')
+ write('    Vision: larger model download.')
+ write('    Checking installed tools...')
  refresh()
  try{
   for(;;){
    write('')
-   for(const [i,e] of engines.entries())write((i+1)+'. '+e.label+' '+(badges[state(e.id)]||'[UNKNOWN]'))
-   write('4. Install all remaining optional engines')
-   write('D. Verify installed tools / export debug report')
-   write('Q. Quit')
+   for(const [i,e] of engines.entries())write('    '+(i+1)+'. '+e.label.padEnd(29)+' '+(badges[state(e.id)]||'[UNKNOWN]'))
+   write('    4. Install or update remaining tools')
+   write('    D. Verify tools / save debug report')
+   write('    Q. Quit')
    if(input.isTTY&&!rl.closed){rl.setPrompt('Choose 1, 2, 3, 4, D or Q: ');rl.prompt()}
    else output.write('Choose 1, 2, 3, 4, D or Q: ')
    const line=await iterator.next()

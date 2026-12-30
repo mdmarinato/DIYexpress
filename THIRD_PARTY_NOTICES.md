@@ -19,3 +19,5 @@ The separate optional installers resolve pinned npm dependencies and model files
 - [Supplier research](docs/supplier-research.md) and [deep study](docs/deep-study.md) — distinguish actual attributed code, independent implementations and evaluated projects not integrated. No undocumented marketplace endpoints, paid provider or unlicensed scraper code were adopted.
 
 Product photos, listing descriptions, marketplace names and marks remain their respective owners' material. They are observed marketplace evidence, not redistributed as project-owned assets; no affiliation or endorsement is implied.
+
+The optional native Rust mobile gateway links the dependencies listed with their original license texts in [Rust gateway notices](mobile-gateway/THIRD_PARTY_NOTICES.txt).

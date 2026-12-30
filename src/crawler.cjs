@@ -217,7 +217,7 @@ async function read(p,t,{cep=null,country=null,postalCode=null,onLocale,onMarket
   observation=mergeMarketEvidence(await observeMarket(p,destination),outcome,destination)
   onMarket?.(observation)
   const result=postal?(observation.countryVerified?outcome.postal:'not_applied'):'not_provided'
-  onLocale?.(result,outcome.manualAction)
+  onLocale?.(result,outcome.manualAction,outcome.diagnostic)
   if(!observation.countryVerified||(postal&&result!=='applied')||!observation.currencyObserved)throw verificationError('destination')
  }else if(resumeVerification&&localeAttempted){
   const saved=await verifyDestination(p,destination,postal)
@@ -287,15 +287,15 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
  const db=initial(file)
  const emptyMetrics=()=>({searchPages:0,requests:0,successes:0,failures:0,retries:0,verification:0,blocked:0,photos:0,offers:0,startedAt:null,endedAt:null})
  const state={state:'idle',phase:'idle',total:0,done:0,failed:0,current:null,error:null,errorCode:null,browserDiagnostic:null,attention:null,totalFinal:true,skipped:0,locale:{country:'BR',currency:'BRL',countryVerified:false,currencyObserved:false,cep:'not_provided',postal:'not_provided'},metrics:db.metrics||emptyMetrics()}
- let active=false,paused=false,cancelled=false,session,page,waiter=null,attentionSeq=0,counts={queries:{completed:0,total:0},products:{completed:0,total:0}}
+ let catalogRevision=0,active=false,paused=false,cancelled=false,session,page,waiter=null,attentionSeq=0,counts={queries:{completed:0,total:0},products:{completed:0,total:0}}
  function notify(){onStatus?.(status())}
- function status(){const completed=state.done+state.failed;return {...state,completed,progress:{completed,total:state.total,totalFinal:state.totalFinal,remaining:Math.max(0,state.total-completed),queries:{...counts.queries},products:{...counts.products}},recentFailures:Object.values(db.failures).slice(-20).map(({code,reason,date,task})=>({code:code||'network',reason,date,task:{group:task?.group,query:task?.q||null,id:task?.id||null}})),attention:state.attention?{...state.attention}:null,locale:{...state.locale},metrics:{...state.metrics}}}
+ function status(){const completed=state.done+state.failed;return {...state,catalogRevision,completed,progress:{completed,total:state.total,totalFinal:state.totalFinal,remaining:Math.max(0,state.total-completed),queries:{...counts.queries},products:{...counts.products}},recentFailures:Object.values(db.failures).slice(-20).map(({code,reason,date,task})=>({code:code||'network',reason,date,task:{group:task?.group,query:task?.q||null,id:task?.id||null}})),attention:state.attention?{...state.attention}:null,locale:{...state.locale},metrics:{...state.metrics}}}
  function metric(k,n=1){state.metrics[k]+=n;db.metrics={...state.metrics}}
- function localeResult(outcome,manualAction=null){if(['pending','applied','not_applied','not_provided'].includes(outcome)){state.locale.cep=outcome;state.locale.postal=outcome;state.locale.manualAction=manualAction;notify()}}
+ function localeResult(outcome,manualAction=null,diagnostic=null){if(['pending','applied','not_applied','not_provided'].includes(outcome)){state.locale.cep=outcome;state.locale.postal=outcome;state.locale.manualAction=manualAction;if(diagnostic)state.locale.diagnostic=diagnostic;notify()}}
 
  function set(v){Object.assign(state,v);notify()}
  function save(){
-  atomic(file,JSON.stringify(db))
+  catalogRevision++;atomic(file,JSON.stringify(db))
   if(render){
    const template=fs.readFileSync(path.join(__dirname,'dashboard-template.html'),'utf8')
    let html=template.replace('/*DADOS*/',()=>JSON.stringify(catalog()).replaceAll('<','\\u003c'))
@@ -402,7 +402,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
   db.metrics={...state.metrics}
   const observedImages=new Set()
   const evidenceRun=t=>{
-   const onLocale=(value,manualAction)=>{localeAttempted=true;localeResult(value,manualAction)}
+   const onLocale=(value,manualAction,diagnostic)=>{localeAttempted=true;localeResult(value,manualAction,diagnostic)}
    const onMarket=value=>{if(typeof value?.countryVerified==='boolean')state.locale.countryVerified=value.countryVerified;if(value?.countryObserved&&value.countryObserved!==requestedCountry){state.locale.countryVerified=false;if(postalCode)localeResult('not_applied',errorMessages.destination)}if(value?.currencyObserved)state.locale.currencyObserved=true}
    const onSearchPage=(list,pageNo)=>{if(!t.q)return;db.search[t.q]=list;db.searchStatus[t.q]={complete:false,pages:pageNo};metric('searchPages');save();set({current:{...state.current,searchPage:pageNo,searchPagesMax:PAGE_LIMIT,searchListings:list.length}})}
    const onSearchNavigate=pageNo=>{metric('requests');set({current:{...state.current,searchPage:pageNo,searchPagesMax:PAGE_LIMIT}})}

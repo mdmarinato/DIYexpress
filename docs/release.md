@@ -1,3 +1,17 @@
+# DIYexpress 3.8.0
+
+- Optional private Rust gateway and mobile PWA. The existing desktop launcher remains the default.
+- More robust AliExpress locale menu recognition: flag-only header, exact postal suggestion, verified country and BRL, privacy-minimized diagnostics.
+- Responsive quick quote, slower idle polling and safe status reconnection; aligned optional installer and terminal.
+
+## Verification
+
+The gateway supports a local browser preview without opening a public port. See [mobile access](mobile-access.md) for pairing and private HTTPS setup. Real iOS/Android over trusted HTTPS and live marketplace availability require separate user-side verification. Controlled tests do not prove live marketplace prices, shipping or product authenticity.
+
+[Build and tests](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml) · [Checklist](test-checklist.md) · [Changelog](../CHANGELOG.md)
+
+---
+
 # DIYexpress 3.7.0
 
 ## What's new

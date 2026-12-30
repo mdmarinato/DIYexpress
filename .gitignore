@@ -22,3 +22,7 @@ plan*.json
 
 # Local optional tools debug export
 DIYexpress-optional-diagnostics.json
+
+# Native gateway build output
+mobile-gateway/target/
+mobile-gateway/bin/

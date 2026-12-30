@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.8.0
+
+- Optional, private Rust gateway and installable browser PWA for mobile and desktop; pairing, narrow routes, exact origin checks, public-only offline shell, remote connection recovery and revision-based catalog sync.
+- Flag-only AliExpress destination menu, scoped unlabeled CEP dropdown search, exact postal suggestion selection, BRL and saved-country verification, and privacy-minimized locale diagnostic stages.
+- Aligned installer status columns, compact terminal status, touch-friendly controls and safe-area spacing.
+- Existing desktop entrypoint retained; the Windows package includes the optional gateway.
+
 ## 3.7.0
 
 - Stop immediately on AliExpress unusual-traffic dialogs (including visible store-owned frames and HTTP 429); preserve partial listings, completed product checks and a resumable checkpoint. Never retry a block automatically, rotate proxies or scan a verification QR.
