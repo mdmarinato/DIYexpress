@@ -15,8 +15,8 @@ Painel visual em três etapas, catálogo ilustrado, ofertas com preços em centa
 - 15 conferências analíticas automatizadas das propostas e circuitos (modelo ideal). Não são ensaios físicos, nem SPICE.
 - npm ci --ignore-scripts conferido com dependências fixadas no lockfile.
 - Windows nativo, consulta ao vivo da loja e checkout real: não executados neste ambiente. Fotos reais aparecem apenas quando coletadas da oferta; históricos mostram ilustrações identificadas.
-- CI remoto, visibilidade do repositório e download da release: pendentes de acesso de publicação privada.
+- Repositório e releases publicados; os ZIPs foram baixados novamente e seus hashes conferidos. O primeiro CI remoto não iniciou os jobs devido à cobrança/limite; consulte o histórico de Actions.
 
 Os preços exibidos são históricos, de oferta lida ou informados pelo usuário; nenhuma oferta é automaticamente aprovada. A confirmação de frete, tributos e desconto aplicado pertence à seleção final. Nenhuma compra foi realizada.
 
-A organização e as verificações de estrutura, links e segredos seguem o padrão de mdmarinato-template, com checks específicos de produto e empacotamento inspirados no Freeforge e Circuit2DSP. O repositório deve permanecer privado.
+A organização e as verificações de estrutura, links e segredos seguem o padrão de mdmarinato-template, com checks específicos de produto e empacotamento inspirados no Freeforge e Circuit2DSP. O proprietário autorizou visibilidade pública. Não publicar dados locais nem credenciais.

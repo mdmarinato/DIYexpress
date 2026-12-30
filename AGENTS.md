@@ -1,6 +1,6 @@
 # DIYexpress contributor instructions
 
-- Preserve the private repository, versioned tags and release assets. Do not publish Pages or alter other repositories.
+- Preserve the public repository, versioned tags and release assets. Do not publish Pages or alter other repositories.
 - Work in src/modelo.html, optimizer.js, bom.js and crawler/server modules; regenerate Painel.html with npm run build.
 - Never commit local session data, browser profiles, credentials, account screenshots or node_modules.
 - Separate listed offer, user-confirmed variant and checkout total. Do not solve or bypass CAPTCHA. Never purchase, pay, delete cart items or add any unconfirmed lot.
