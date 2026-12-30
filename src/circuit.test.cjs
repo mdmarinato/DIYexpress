@@ -147,3 +147,50 @@ test('Exporta CSV de lista nominal normalizado sem inventar modelos não suporta
   assert.equal(roundtrip.parts.C100,1)
   assert.equal(Object.keys(roundtrip.parts).length,3)
 })
+const Ki=require('./circuit.js')
+test('native KiCad CSV validates grouped references and quantity; explicit DNP/exclusions stay out of BOM',()=>{
+ const csv='"Reference","Qty","Value","Footprint","MPN","Manufacturer","DNP","Exclude from BOM"\n"R1-R3",3,10k,Resistor_THT:R_Axial_DIN0207,RC10K,Example Co,,\nC1,1,100nF,Capacitor_THT:C_Disc,,,,\nR4,1,10k,Resistor_THT:R_Axial_DIN0207,,,DNP,\nR5,1,100k,Resistor_THT:R_Axial_DIN0207,,,,Excluded from BOM'
+ const r=Ki.parse(csv,{filename:'filter.csv'})
+ assert.equal(r.format,'kicad-csv');assert.deepEqual(r.parts,{R10:3,C100:1});assert.equal(r.completeNominal,true)
+ assert.deepEqual(r.rows[0].references,['R1','R2','R3']);assert.equal(r.rows[0].footprint,'Resistor_THT:R_Axial_DIN0207')
+ assert.equal(r.rows[0].mpn,'RC10K');assert.equal(r.rows[0].manufacturer,'Example Co');assert.equal(r.excluded.length,2)
+ assert.equal(r.excluded[0].dnp,true);assert.equal(r.excluded[1].excludeFromBom,true)
+ assert.match(r.suggestions.find(x=>x.code==='R10').term,/RC10K/)
+})
+test('KiCad CSV exact references imply quantity when qty is absent; malformed or mixed groups are not guesses',()=>{
+ const r=Ki.parse('Reference;Value;DNP\n"R1,R2";1M;\n"C1,C2";100n;\n"R4,C4";10k;\nR5;10k;maybe',{format:'kicad-csv'})
+ assert.equal(r.parts.C100,2);assert.equal(Object.values(r.parts).reduce((a,b)=>a+b,0),4)
+ assert.equal(r.unresolved.length,2);assert.equal(r.completeNominal,false);assert.deepEqual(r.customProjects,{})
+ const mismatch=Ki.parse('Reference,Qty,Value\n"R1,R2",3,10k',{format:'kicad-csv'})
+ assert.equal(mismatch.parts.R10,undefined);assert.equal(mismatch.unresolved.length,1)
+ assert.throws(()=>Ki.parse('Reference,Qty,Value\nR1,1,10k\nR1,1,10k',{format:'kicad-csv'}),/duplicate|duplicado/i)
+})
+test('unsupported SMD, conflicting footprints/MPNs and unlabeled capacitor values remain unresolved',()=>{
+ const r=Ki.parse('Reference,Qty,Value,Footprint,MPN\nR1,1,10k,Resistor_SMD:R_0603,\nR2,1,100k,Resistor_THT:R_Axial_DIN0207,MPN1\nR3,1,100k,Resistor_THT:R_Axial_DIN0204,MPN2\nC1,1,104,Capacitor_THT:C_Disc,\nU1,1,CD40106BE,Package_DIP:DIP-16,',{filename:'filter.csv'})
+ assert.equal(r.parts.R10,undefined);assert.equal(r.parts.R100,undefined);assert.equal(r.parts.C100,undefined);assert.equal(r.parts.OSC,undefined)
+ assert.equal(r.unresolved.length,5);assert.equal(r.completeNominal,false)
+})
+test('KiCad native XML accepts exact export components only, preserves tags and explicit excluded property',()=>{
+ const xml='<?xml version="1.0" encoding="UTF-8"?><export version="E"><design><source>sample.kicad_sch</source></design><components><comp ref="R1"><value>10k</value><footprint>Resistor_THT:R_Axial_DIN0207</footprint><fields><field name="manf#">RES10K</field><field name="manf">Maker &amp; Co</field></fields></comp><comp ref="C1"><value>100n</value><footprint>Capacitor_THT:C_Disc</footprint><property name="dnp"/></comp><comp ref="R2"><value>22k</value><property name="exclude_from_bom"/></comp></components><nets><net code="1" name="GND"/></nets></export>'
+ const r=Ki.parse(xml,{filename:'filter.xml'})
+ assert.equal(r.format,'kicad-xml');assert.deepEqual(r.parts,{R10:1});assert.equal(r.completeNominal,true)
+ assert.equal(r.rows[0].mpn,'RES10K');assert.equal(r.rows[0].manufacturer,'Maker & Co')
+ assert.deepEqual(r.rows[0].references,['R1']);assert.equal(r.excluded.length,2)
+})
+test('KiCad XML rejects DTD/entity expansion, malformed or duplicate elements and arbitrary XML',()=>{
+ for(const input of [
+  '<?xml version="1.0"?><!DOCTYPE export [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><export><components><comp ref="R1"><value>&xxe;</value></comp></components></export>',
+  '<export><components><comp ref="R1"><value>&unknown;</value></comp></components></export>',
+  '<export><components><comp ref="R1"><value>10k</comp></value></components></export>',
+  '<export><components><comp ref="R1"><value>10k</value><value>100k</value></comp></components></export>',
+  '<export><components><comp ref="R1" ref="C1"><value>10k</value></comp></components></export>',
+  '<other><components><comp ref="R1"><value>10k</value></comp></components></other>',
+  '<export><components><comp ref="R1"><value>10k</value></comp><comp ref="r1"><value>10k</value></comp></components></export>'
+ ])assert.throws(()=>Ki.parse(input,{filename:'filter.xml'}),/XML|duplicate|duplicado/i)
+})
+test('KiCad parser works as browser-global UMD; no DOM or external XML library',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),sandbox={};vm.createContext(sandbox)
+ vm.runInContext(fs.readFileSync(require.resolve('./circuit.js'),'utf8'),sandbox)
+ const r=sandbox.PatchCircuit.parse('<export><components><comp ref="R1"><value>10k</value></comp></components></export>',{format:'kicad-xml'})
+ assert.equal(r.parts.R10,1)
+})

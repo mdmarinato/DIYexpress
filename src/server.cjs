@@ -2,9 +2,11 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{spawn}=require('node:child_process')
 const {createCrawler,categories,terminalMessage}=require('./crawler.cjs')
 const {normalizeCountry,normalizePostal}=require('./offer-data.cjs')
-function terminalLogger(){let prior='';return s=>{const raw=s.current?.query||s.current?.id||'',term=String(raw).replace(/\b\d{5}-?\d{3}\b/g,'[postal redacted]').replace(/[\p{Cc}\p{Cf}]/gu,' ').slice(0,100);const progress=s.completed??((s.done||0)+(s.failed||0)),total=s.total??0;const line='['+s.state+' / '+s.phase+'] '+progress+'/'+total+(s.totalFinal===false?' known tasks (discovering listings)':' tasks')+' | '+(s.failed||0)+' failed'+(term?' | '+term:'')+(s.attention?' | ACTION: '+terminalMessage(s.attention.kind):s.error?' | '+terminalMessage(s.errorCode):'');if(line!==prior){prior=line;console.log(line)}}}
-function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false}={}){
+const {createVisualService,MAX_BYTES}=require('./visual-service.cjs')
+function terminalLogger(){let prior='';return s=>{const raw=s.current?.query||s.current?.id||'',term=String(raw).replace(/\b\d{5}-?\d{3}\b/g,'[postal redacted]').replace(/[\p{Cc}\p{Cf}]/gu,' ').slice(0,100);const progress=s.completed??((s.done||0)+(s.failed||0)),total=s.total??0;const line='['+s.state+' / '+s.phase+'] '+progress+'/'+total+(s.totalFinal===false?' known tasks (discovering listings)':' tasks')+' | '+(s.failed||0)+' failed'+(term?' | '+term:'')+(s.browserDiagnostic?.transport?' | Browser: '+s.browserDiagnostic.transport+' / '+s.browserDiagnostic.stage:'')+(s.attention?' | ACTION: '+terminalMessage(s.attention.kind):s.error?' | '+terminalMessage(s.errorCode):'');if(line!==prior){prior=line;console.log(line)}}}
+function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visualService}={}){
  crawler ||= createCrawler({onStatus:launch?terminalLogger():undefined})
+ visualService ||= createVisualService({lookupListing:id=>crawler.catalog().find(x=>String(x.id)===id)})
  const token=crypto.randomBytes(32).toString('hex')
  let active=null, closing=false, lastSeen=Date.now(),server
  const localState=path.join(root,'src','app-state.json'),legacyLocalState=path.join(root,'src','estado-local.json')
@@ -26,15 +28,17 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false}={})
     if(url.pathname==='/api/session')return send(res,200,{token})
     if(url.pathname==='/api/status')return send(res,200,crawler.status())
     if(url.pathname==='/api/catalog')return send(res,200,crawler.catalog())
+    if(url.pathname==='/api/visual-status')return send(res,200,visualService.status())
     if(url.pathname==='/api/state'){let data=null;try{let raw;try{raw=fs.readFileSync(localState,'utf8')}catch(e){if(e.code!=='ENOENT')throw e;raw=fs.readFileSync(legacyLocalState,'utf8')}data=JSON.parse(raw)}catch{}return send(res,200,{data})}
-    const files={'/':'Dashboard.html','/Dashboard.html':'Dashboard.html','/docs/projects.txt':'docs/projects.txt','/docs/circuits.txt':'docs/circuits.txt','/README.md':'README.md','/docs/supplier-research.md':'docs/supplier-research.md','/docs/circuit2dsp-integration.md':'docs/circuit2dsp-integration.md'}
+    const files={'/':'Dashboard.html','/Dashboard.html':'Dashboard.html','/docs/projects.txt':'docs/projects.txt','/docs/circuits.txt':'docs/circuits.txt','/README.md':'README.md','/docs/supplier-research.md':'docs/supplier-research.md','/docs/circuit2dsp-integration.md':'docs/circuit2dsp-integration.md','/docs/references/catalog-3.3.md':'docs/references/catalog-3.3.md','/docs/references/SOURCES.md':'docs/references/SOURCES.md','/docs/mcp.md':'docs/mcp.md'}
     if(!files[url.pathname])return send(res,404,{error:'Não encontrado.'})
     return send(res,200,fs.readFileSync(path.join(root,files[url.pathname])),url.pathname.endsWith('.txt')||url.pathname.endsWith('.md')?'text/plain; charset=utf-8':'text/html; charset=utf-8')
    }
    if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-diyexpress-session']!==token||req.headers['content-type']!=='application/json')return send(res,403,{error:'Sessão inválida.'})
-   let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>(url.pathname==='/api/state'?500000:16000))return send(res,413,{error:'Solicitação grande demais.'})}
+   let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>(url.pathname==='/api/visual'?4*Math.ceil(MAX_BYTES/3)+1024:url.pathname==='/api/state'?500000:16000))return send(res,413,{error:'Solicitação grande demais.'})}
    let data;try{data=JSON.parse(raw)}catch{return send(res,400,{error:'JSON inválido.'})}
    if(!data||typeof data!=='object'||Array.isArray(data))return send(res,400,{error:'Dados inválidos.'})
+   if(url.pathname==='/api/visual')return send(res,200,await visualService.analyse(data))
    if(url.pathname==='/api/state'){
     const state={lots:data.lots,importedRows:Array.isArray(data.importedRows)?data.importedRows.slice(0,500):[],customProjects:data.customProjects||{},customLabels:data.customLabels||{},customInfo:data.customInfo||{},customPartRows:data.customPartRows||{},priceLedger:data.priceLedger||{},stock:data.stock,quickBudget:typeof data.quickBudget==='string'&&/^(?:\d+(?:\.\d{1,2})?)?$/.test(data.quickBudget)&&Number(data.quickBudget)<=1e10?data.quickBudget:'',cap:data.cap,reserve:data.reserve,extra:data.extra,externalOk:data.externalOk,chosen:data.chosen,country:normalizeCountry(data.country),buildAssembly:data.buildAssembly==='breadboard'?'breadboard':'pcb',singleMode:typeof data.singleMode==='boolean'?data.singleMode:undefined,mode:data.mode,selected:data.selected}
     if(Object.keys(state.customProjects).length>50||Object.keys(state.customLabels).length>300||Object.keys(state.customInfo).length>50||Object.keys(state.customPartRows).length>300||Object.keys(state.priceLedger).length>200)return send(res,400,{error:'Estado local excede o limite técnico.'})
@@ -66,7 +70,7 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false}={})
    return send(res,200,{ok:true})
   }catch(e){if(!res.headersSent)send(res,400,{error:String(e.message).split('\n')[0].slice(0,160)})}
  })
- const timer=setInterval(()=>{if(Date.now()-lastSeen>120000){close()}},15000);timer.unref()
+ const timer=setInterval(()=>{if(Date.now()-lastSeen>120000&&!visualService.isBusy?.()){close()}},15000);timer.unref()
  function listen(){return new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>{let url='http://127.0.0.1:'+server.address().port+'/';if(launch&&process.platform==='win32'){spawn('rundll32.exe',['url.dll,FileProtocolHandler',url],{stdio:'ignore',windowsHide:true}).unref()}resolve(url)})})}
  return {listen,close,server}
 }

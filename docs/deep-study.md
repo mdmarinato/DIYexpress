@@ -22,3 +22,17 @@ Reviewed 2026-12-30 against the project's existing pinned supplier research and 
 3. **Acceptance gates:** replay synthetic exact/incorrect capacitor values and packages, PCB/breadboard, mono/stereo jack, wire gauge and solder mass. Confirm correct marking, unreadable photo, conflicting variant, reused stock image and unrelated QR handling. Test Windows clean installation with offline model assets, memory cap, image URL allowlist and no outbound model inference. Finally retest live marketplace on the user's actual browser with no private postal data in fixtures. Only then describe the adapter as working; current 3.5.0 code does not analyze image pixels or claim physical build verification.
 
 The 3.5.0 release is the safer local deterministic core, not installation of the listed candidate projects. Existing credited MIT ports remain, and no new third-party source code or assets were copied during this study. Prior research records projects not adopted because their license was not located or their access methods conflict with the local, manual-verification design.
+
+
+## 3.6.0 implementation follow-through
+
+All affirmative integration proposals above now have independent native or opt-in modules, without substituting the deterministic collector:
+
+- **Playwright:** private persistent pipe startup with isolated CDP failover and categorized diagnostics, regression-tested with real controlled Chromium. Marketplace blocks still halt discovery.
+- **Tesseract.js and ZXing:** pinned optional local runtimes for OCR and QR/barcode readings; accepted selected-variant PNG/JPEG or explicitly uploaded local bytes, bounded and hashed. [Visual evidence](visual-evidence.md).
+- **Transformers.js:** optional MIT CLIP model pinned to a specific revision and SHA-256 manifest, tested CPU inference without network. Label similarity is provisional, not a technical verification. [Vision model](visual-triage.md).
+- **KiCost/InvenTree-inspired interchange:** native KiCad CSV/XML BOM parsing and four local mapping CSVs for part identity, stock, manufacturer and supplier evidence. [Interchange](kicad-inventree-interchange.md).
+- **Official MCP SDK:** separate pinned SDK adapter with modern and legacy protocol tests. Dependency-free stdio remains available. [SDK adapter](mcp-sdk.md).
+- **Evidence review:** visual output can be inspected per part in the dashboard, exported or requested from a compatible agent using an observed-photo reference. No model-driven automated replacement or stock claim is made. Unsupported photo formats remain explicit; use a user-provided PNG/JPEG if a store cannot provide a supported exact photo.
+
+The rejected undocumented marketplace transport, CAPTCHA/anti-bot bypass, paid/credential-required external search and unlicensed source copying remain deliberately excluded. Existing attributed MIT helper fragments are preserved. Optional modules are installed separately; their runtime/models are not bundled in the small standard ZIP. This is an implemented module set with controlled evidence, not a guarantee of exact real AliExpress availability, image classification accuracy or electrical operation.

@@ -1,0 +1,13 @@
+{
+  "name": "diyexpress-local-vision-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Optional pinned offline CLIP CPU triage runtime",
+  "engines": {
+    "node": ">=20.3.0"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "3.8.1",
+    "sharp": "0.34.5"
+  }
+}

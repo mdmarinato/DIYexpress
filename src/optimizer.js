@@ -80,6 +80,28 @@
     'Parallel LC resonator':ps(passiveSource,passiveSignal,'Passive; no supply',audioLoad,'Confirm inductor parasitics, current rating, DC resistance and frequency behavior'),
     'RL low-pass':ps(passiveSource,passiveSignal,'Passive; no supply','Input approximately 147 Ω at low frequencies before coil resistance; source must be rated to drive this load; '+audioLoad,'Use a suitable current-capable buffered low-level source; do not use weak pickups or unknown outputs')
   })
+  // Display and source metadata; canonical project IDs and nominal BOMs are unchanged.
+  const profile=(en,pt,es,category,topology,active,sourceType='original')=>Object.freeze({
+    name:Object.freeze({en,'pt-BR':pt,es}),category,topology,active,sourceType,
+    powerSource:active?'3 AAA alkaline cells · 4.5 V nominal':'Passive · no external power supply',
+    signalSource:active&&category!=='audio-processing'?'Internal oscillator / clock':'External low-level audio source',
+    reference:sourceType==='circuit2dsp'?'docs/references/catalog-3.3.md':'docs/circuits.txt',
+    referenceLabel:sourceType==='circuit2dsp'?'Circuit2DSP v0.10.1 passive example':'DIYexpress original simplified circuit'
+  })
+  const equipmentProfiles=Object.freeze({
+    Synth:profile('CMOS Synth oscillator','Oscilador sintetizador CMOS','Oscilador sintetizador CMOS','signal-generation','CD40106BE Schmitt-trigger RC oscillator',true),
+    Drone:profile('CMOS Drone audio oscillator','Oscilador drone de áudio CMOS','Oscilador drone de audio CMOS','signal-generation','CD40106BE dual RC oscillator / resistive mix',true),
+    '8 passos':profile('8-step CMOS sequencer','Sequenciador CMOS de 8 passos','Secuenciador CMOS de 8 pasos','rhythm','CD40106BE clock + CD4017BE counter',true),
+    'Drum gate':profile('CMOS drum gate','Gate rítmico CMOS','Puerta rítmica CMOS','rhythm','CD40106BE + CD4017BE diode gate',true),
+    Clipper:profile('Passive diode clipper','Clipper passivo de diodos','Recortador pasivo de diodos','audio-processing','1N4148 antiparallel diode clipper',false),
+    Filtro:profile('Adjustable RC low-pass filter','Filtro passa-baixas RC ajustável','Filtro pasabajos RC ajustable','passive-filter','Variable-resistance first-order RC filter',false),
+    'Mixer passivo':profile('2-channel passive mono mixer','Mixer passivo mono de 2 canais','Mezclador pasivo mono de 2 canales','audio-processing','Two-channel resistor-isolated summing',false),
+    'Tremolo quadrado':profile('CMOS square-wave tremolo','Trêmolo CMOS de onda quadrada','Trémolo CMOS de onda cuadrada','audio-processing','CD40106BE oscillator / experimental diode modulation',true),
+    'Sirene de 2 tons':profile('CMOS two-tone siren','Sirene CMOS de dois tons','Sirena CMOS de dos tonos','signal-generation','CD40106BE alternating RC oscillators',true),
+    'Loaded RC ladder':profile('Loaded RC ladder','Rede RC carregada','Red RC cargada','passive-filter','Two-stage loaded RC network',false,'circuit2dsp'),
+    'Parallel LC resonator':profile('Parallel LC resonator','Ressonador LC paralelo','Resonador LC paralelo','passive-filter','Parallel LC resonance network',false,'circuit2dsp'),
+    'RL low-pass':profile('RL low-pass filter','Filtro passa-baixas RL','Filtro pasabajos RL','passive-filter','Resistive-inductive low-pass network',false,'circuit2dsp')
+  })
   function requireAssembly(assembly){
     if(!assemblyModes.includes(assembly))throw Error('Modo de montagem inválido.')
     return assembly
@@ -429,5 +451,5 @@
     const finalTotalVerified=matched.size===sellers.length
     return {finalTotalVerified,verifiedTotalCents:finalTotalVerified?total:null,partialVerifiedCents:total,verified,unverifiedSellers:sellers.filter(x=>!matched.has(x.key))}
   }
-  return Object.freeze({MAX_CENTS,MAX_SELECTED,labels,keys,projects,presets,assemblyModes,partSpecs,projectSpecs,compatibilityFor,normaliseParts,projectBook,needFor,solve,proposeCuts,parseBRL,formatBRL,groupSellers,verifyBasket})
+  return Object.freeze({MAX_CENTS,MAX_SELECTED,labels,keys,projects,presets,assemblyModes,partSpecs,projectSpecs,equipmentProfiles,compatibilityFor,normaliseParts,projectBook,needFor,solve,proposeCuts,parseBRL,formatBRL,groupSellers,verifyBasket})
 })

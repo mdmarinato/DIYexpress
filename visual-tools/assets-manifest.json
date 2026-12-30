@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "assets": [
+    {
+      "source": "node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",
+      "target": "assets/eng.traineddata.gz",
+      "bytes": 2952873,
+      "sha256": "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91"
+    },
+    {
+      "source": "node_modules/@tesseract.js-data/por/4.0.0_best_int/por.traineddata.gz",
+      "target": "assets/por.traineddata.gz",
+      "bytes": 1392239,
+      "sha256": "dacebc1386ddaaf8389f81094236cca0d690897cde693d48cbdaa881c86e2b4c"
+    },
+    {
+      "source": "node_modules/tesseract.js-core/tesseract-core-simd-lstm.js",
+      "target": null,
+      "bytes": 124752,
+      "sha256": "be3504705d7111d1d1f3f7f9dff326c26d334031ede36e31c4d3cf883027e982"
+    },
+    {
+      "source": "node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm",
+      "target": null,
+      "bytes": 2871377,
+      "sha256": "187d76742dfc0d8929f0b49a619f145bb6370730776c7bd0d3e20c6b2098808d"
+    },
+    {
+      "source": "node_modules/tesseract.js-core/tesseract-core-lstm.js",
+      "target": null,
+      "bytes": 124747,
+      "sha256": "48a3ee8e00924cb8c7f0cc0d099b1318fea120af56b3ee8fb3a70dd2311806c2"
+    },
+    {
+      "source": "node_modules/tesseract.js-core/tesseract-core-lstm.wasm",
+      "target": null,
+      "bytes": 2871085,
+      "sha256": "220e2e87551edccb85519796a170469f8ab2a8055216789e3b8b1ada18b7bc2b"
+    }
+  ]
+}

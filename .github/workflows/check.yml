@@ -13,7 +13,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -27,6 +27,19 @@ jobs:
       - run: bash scripts/check-local.sh
       - working-directory: src
         run: npm ci --ignore-scripts
+      - name: Install optional OCR and SDK test tools
+        shell: bash
+        run: |
+          npm ci --prefix visual-tools --ignore-scripts
+          node visual-tools/prepare-assets.cjs
+          npm ci --prefix mcp-sdk --ignore-scripts
+          npm --prefix mcp-sdk test
+      - name: Install pinned optional CPU vision model for test
+        shell: bash
+        run: |
+          npm ci --prefix vision-tools --ignore-scripts
+          node vision-tools/setup-model.cjs --download-model
+          node vision-tools/setup-model.cjs --verify
       - name: Chrome path and product tests
         shell: bash
         working-directory: src
@@ -34,13 +47,24 @@ jobs:
           npx playwright-core install chromium
           CHROME_PATH="$(node -p 'require("playwright-core").chromium.executablePath()')"
           export CHROME_PATH
+          export DIYEXPRESS_TEST_VISUAL=1
           npm run build
           npm test
+      - name: Installed Google Chrome startup on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: src
+        run: |
+          $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if ($null -eq $chrome) { throw "Installed Google Chrome was not found on the Windows test runner" }
+          $env:DIYEXPRESS_SYSTEM_CHROME = $chrome
+          node --test --test-name-pattern='Windows installed Google Chrome' browser-recovery.test.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package, extract and test
         shell: bash
         run: |
           python scripts/package.py dist
-          python -m zipfile -e dist/DIYexpress-3.5.0.zip "Bancada com espaços e acentuação"
+          python -m zipfile -e dist/DIYexpress-3.6.0.zip "Bancada com espaços e acentuação"
           cd "Bancada com espaços e acentuação/src"
           node crawler.cjs --offline
       - name: Verify Windows launcher in extracted package
@@ -48,5 +72,5 @@ jobs:
         shell: pwsh
         run: |
           Set-Location "Bancada com espaços e acentuação"
-          & '.\Start DIYexpress.cmd' --verify
+          & '.\start DIYexpress.cmd' --verify
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

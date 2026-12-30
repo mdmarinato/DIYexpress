@@ -1,3 +1,24 @@
+# DIYexpress 3.6.0
+
+## Browser startup repair and completed study modules
+
+The prior real Windows Drone audio preset test opened Chrome at about:blank but failed before the first of 13 queries with a generic Chrome error. The screenshot is evidence of a pre-query connection failure, not of an exact hidden cause. This version first establishes a managed private persistent Playwright connection, with the existing isolated CDP startup available as a classified fallback when allowed. The dashboard and terminal report the connection transport, stage and sanitized error code. Existing marketplace access controls remain intact; no personal browser profile or bypass.
+
+- Clearer labels, topology, signal source, active/passive operation, supply and circuit source for all 12 audio equipment presets.
+- Optional native local Tesseract OCR, ZXing barcode/QR, and pinned CLIP CPU visual triage. Selected variant photos are loaded only by exact locally observed listing/variant/date; local PNG/JPEG upload is available. Engine output is uncertain evidence, never a physical or authenticity guarantee. Uninstalled engines do not fetch images. Decoded links are not followed.
+- Native [KiCad CSV/XML BOM and InvenTree interchange](kicad-inventree-interchange.md), preserving nominal quantities and source metadata; incompatible or unresolved identities remain pending. Four local export mapping CSVs, no remote writes.
+- Expanded deterministic agent and [optional official MCP SDK adapter](mcp-sdk.md), modern and legacy stdio. Optional visual lookup requires an explicit flag or live-search opt-in. No arbitrary paths or URLs, purchases, account credentials, paid inference or hidden marketplace APIs.
+- `start DIYexpress.cmd` and opt-in `Install optional tools.cmd`; core ZIP remains lightweight. Optional model files and dependent runtimes are downloaded only when selected; after installation, image inference is local. [OCR](visual-evidence.md) and [CLIP](visual-triage.md) document the fixed assets and their limits.
+- [Full deep study follow-through](deep-study.md).
+
+## Verification and limitations
+
+Local integrated run: **257 software tests passed**, zero failures; one Windows-installed-Google-Chrome test intentionally skipped on Linux and included in Windows CI. Four additional official SDK subprocess tests passed, plus 15 independent analytical checks. All 12 presets were exercised in both PCB and breadboard modes (24 local dashboard flows); the production managed Chromium path completed the Drone preset's 13 controlled discovery queries. Actual OCR/QR decoding and CLIP CPU inference passed on synthetic images, including offline inference checks.
+
+Controlled Chromium exercises actual managed browser startup, primary/fallback connection, and all 13 Drone audio BOM discovery terms. The 12 selectable equipment presets also pass the actual local dashboard/controlled search entrypoint, with original BOMs retained. Actual local OCR and barcode decoding on synthetic images and CPU CLIP inference were tested; CLIP category similarity can be wrong and must not determine component suitability. No live AliExpress success can be claimed from the cloud: the store previously returned ERR_EMPTY_RESPONSE. The user still needs to retest Windows with their own local Google Chrome and real marketplace photos and prices. No personal photos, diagnostic files, postal data, model binaries or optional npm installations are included in the base ZIP.
+
+---
+
 # DIYexpress 3.5.0
 
 ## Evidence-driven research and buying plan

@@ -1,0 +1,3 @@
+# Optional local model weights and tokenizer assets, never versioned.
+models/
+node_modules/

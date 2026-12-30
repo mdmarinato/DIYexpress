@@ -78,3 +78,26 @@ test('CSV export returns sheet-safe data with primary and reserve links, no file
  assert.equal(csv.format,'csv');assert.equal(csv.noFileWritten,true);assert.match(csv.content,/primary_url/);assert.match(csv.content,/reserve_url/);assert.match(csv.content,/https:\/\/pt\.aliexpress\.com\/item\/123456789\.html/);assert.match(csv.content,/https:\/\/pt\.aliexpress\.com\/item\/123456790\.html/);assert.match(csv.content,/"'=HYPERLINK\(""danger""\)"/)
  assert.throws(()=>a.call('export_quote_csv',{equipment:eq,path:'x.csv'}),/argument/)
 })
+
+test('visual and BOM study tools remain bounded and never expose arbitrary paths or unapproved image lookups',async()=>{
+ const a=createAgent({cacheLoader:()=>[]})
+ assert(a.tools().some(x=>x.name==='visual_tools_status'));assert(!a.tools().some(x=>x.name==='inspect_listing_photo'))
+ assert.throws(()=>a.call('inspect_listing_photo',{listingId:'12345678',photoRef:'a'.repeat(64)}),/not enabled/)
+ const parsed=a.call('parse_kicad_bom',{contents:'Reference,Value,Footprint,Qty\nR1,10k,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,1',format:'kicad-csv'})
+ assert.equal(parsed.completeNominal,true);assert.equal(parsed.parts.R10,1)
+ assert.throws(()=>a.call('parse_kicad_bom',{path:'C:/private.txt'}),/argument/i)
+ const mapping=a.call('export_inventory_mapping',{equipment:eq})
+ assert.equal(mapping.requiresReview,true);assert.match(mapping.partsCsv,/part_ipn/)
+ const allowed=createAgent({allowVisual:true,cacheLoader:()=>[]})
+ assert(allowed.tools().some(x=>x.name==='inspect_listing_photo'));await assert.rejects(allowed.call('inspect_listing_photo',{listingId:'12345678',photoRef:'a'.repeat(64)}),/photo/i)
+})
+
+test('agent visual lookup consumes only a minted exact observed photo reference and sanitizes decoded text',async()=>{
+ const id='123456789',variant='Jack P10 TS fêmea 2pcs',stamp='2026-12-30T00:00:00Z',key='["jack p10 ts fêmea 2pcs",2]',row={id,title:'Jack P10 TS fêmea conector de áudio 6.35mm 2pcs',status:'read',country:'BR',date:stamp,offers:[{variant,variantKey:key,source:'vitrine AliExpress',variantEvidence:'selected',quantity:2,priceCents:1000,currency:'BRL',country:'BR',date:stamp,selectedVariantImage:'https://ae-pic-a1.aliexpress-media.com/kf/fixture.jpg'}]}
+ let observed
+ const a=createAgent({allowVisual:true,cacheLoader:()=>[row],visualFactory:({lookupListing})=>({isBusy:()=>false,status:()=>({}),analyse:async x=>{observed=x;assert.equal(lookupListing(id).offers[0].variantKey,key);return {source:'observed-selected-variant',ocr:{status:'observed',extractedMarkings:[{text:'100nF',confidence:98}],barcodes:[{format:'QR',value:'https://example.com/unsafe 12345-678'}]},physicalValidation:false}}})})
+ const q=a.call('quote_equipment',{equipment:eq}),primary=q.lines.find(x=>x.code==='J').primary
+ assert.match(primary.photoRef,/^[a-f0-9]{64}$/)
+ const r=await a.call('inspect_listing_photo',{listingId:id,photoRef:primary.photoRef})
+ assert.equal(observed.variantKey,key);assert.equal(observed.observedDate,stamp);assert.equal(r.ocr.extractedMarkings[0].text,'100nF');assert.doesNotMatch(JSON.stringify(r),/example.com|12345-678/)
+})

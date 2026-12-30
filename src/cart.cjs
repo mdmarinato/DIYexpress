@@ -41,7 +41,7 @@ async function add(page,x){
 }
 async function main(){
   const file=process.argv[2]||(fs.existsSync('plan.json')?'plan.json':fs.existsSync('plano.json')?'plano.json':'plan.json')
-  if(!fs.existsSync(file))throw Error('Export the plan JSON in the dashboard and drag it onto Start DIYexpress.cmd.')
+  if(!fs.existsSync(file))throw Error('Export the plan JSON in the dashboard and drag it onto start DIYexpress.cmd.')
   const {items,cap,sum}=validate(JSON.parse(fs.readFileSync(file,'utf8')))
   console.log('Paid lots • '+items.length+' | Subtotal • '+money(sum)+' | Delivered budget • '+money(cap))
   console.log('Assisted addition only. No purchase, payment or removal. Press S to exit.')

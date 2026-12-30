@@ -5,11 +5,11 @@ const {createAgent}=require('./agent.cjs')
 const versions=new Set(['2025-11-25','2025-06-18','2025-03-26','2024-11-05'])
 const maxRequest=64*1024,maxResponse=128*1024
 const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)
-function serve({input=process.stdin,output=process.stdout,agent=createAgent({allowLive:process.argv.includes('--allow-live-search')})}={}){
- let lifecycle='new',closed=false,line='',over=false
+function serve({input=process.stdin,output=process.stdout,agent=createAgent({allowLive:process.argv.includes('--allow-live-search'),allowVisual:process.argv.includes('--allow-visual-lookup')})}={}){
+ let lifecycle='new',closed=false,line='',over=false,queue=Promise.resolve()
  const send=x=>{let s=JSON.stringify(x);if(Buffer.byteLength(s)>maxResponse)s=JSON.stringify({jsonrpc:'2.0',id:x.id,error:{code:-32603,message:'Response exceeds local safety limit.'}});output.write(s+'\n')}
  const fail=(id,code,message)=>send({jsonrpc:'2.0',id,error:{code,message}})
- function receive(raw){
+ async function receive(raw){
   let msg;try{msg=JSON.parse(raw)}catch{fail(null,-32700,'Parse error');return}
   if(!obj(msg)||msg.jsonrpc!=='2.0'||typeof msg.method!=='string'){fail(null,-32600,'Invalid request');return}
   const request=Object.hasOwn(msg,'id'),id=msg.id
@@ -27,7 +27,7 @@ function serve({input=process.stdin,output=process.stdout,agent=createAgent({all
   if(msg.method==='tools/call'){
    const p=msg.params
    if(!obj(p)||typeof p.name!=='string'||!agent.tools().some(t=>t.name===p.name)){fail(id,-32602,'Unknown or invalid tool');return}
-   try{const data=agent.call(p.name,p.arguments===undefined?{}:p.arguments);result({content:[{type:'text',text:JSON.stringify(data)}],structuredContent:data,isError:false})}
+   try{const data=await agent.call(p.name,p.arguments===undefined?{}:p.arguments);result({content:[{type:'text',text:JSON.stringify(data)}],structuredContent:data,isError:false})}
    catch(e){result({content:[{type:'text',text:e.message}],isError:true})}
    return
   }
@@ -35,10 +35,10 @@ function serve({input=process.stdin,output=process.stdout,agent=createAgent({all
  }
  input.setEncoding('utf8')
  input.on('data',chunk=>{
-  for(const ch of chunk){if(ch==='\n'){if(over)fail(null,-32600,'Request exceeds local safety limit.');else if(line.trim())receive(line);line='';over=false}
+  for(const ch of chunk){if(ch==='\n'){if(over)fail(null,-32600,'Request exceeds local safety limit.');else if(line.trim()){const raw=line;queue=queue.then(()=>receive(raw)).catch(()=>{})}line='';over=false}
    else if(!over){line+=ch;if(line.length>maxRequest){line='';over=true}}}
  })
- const close=()=>{if(closed)return;closed=true;input.pause();agent.close().catch(()=>{})}
+ const close=()=>{if(closed)return;closed=true;input.pause();queue.finally(()=>agent.close()).catch(()=>{})}
  input.on('end',close);input.on('error',close)
  return {close}
 }

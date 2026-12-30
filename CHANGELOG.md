@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.6.0
+
+- Recover managed browser startup using a fresh persistent Playwright connection, then an isolated CDP fallback for eligible startup failures. Never bypass a policy denial; expose safe diagnostic stages/codes.
+- Explicit names, topology, supply, signal source and reference for all 12 audio circuit presets; canonical BOMs and saved IDs preserved.
+- Optional local Tesseract OCR and ZXing QR/barcode decoding, exact observed selected-variant PNG/JPEG or local upload, bounded bytes/pixels and provenance; no decoded link actions.
+- Optional pinned CLIP CPU visual triage using Transformers.js; verify assets, no network inference, no authenticity or specification claim.
+- KiCad CSV/XML native BOM import and reviewable InvenTree parts/inventory/manufacturer/supplier CSVs; preserve identities, unresolved conflicts and DNP.
+- Optional official MCP SDK adapter plus bounded visual/CAD/inventory tools in the existing local agent. No mandatory provider, model or API account.
+- Lowercase `start DIYexpress.cmd` as requested, separate opt-in setup launcher, English documentation.
+
+
 ## 3.5.0
 
 - Three-page, three-finalist-per-page research funnel, deduplicated and bounded, with visible progress and strict stop on marketplace blocks.

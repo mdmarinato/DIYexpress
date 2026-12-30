@@ -2,7 +2,7 @@
 # Project-specific hygiene. Product tests run separately.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
-for p in 'Start DIYexpress.cmd' README.md AGENTS.md CHANGELOG.md .github/workflows/check.yml docs/install.md docs/release.md scripts/package.py src/dashboard-template.html Dashboard.html; do
+for p in 'start DIYexpress.cmd' 'Install optional tools.cmd' README.md AGENTS.md CHANGELOG.md .github/workflows/check.yml docs/install.md docs/release.md scripts/package.py src/dashboard-template.html Dashboard.html; do
   test -s "$p"
 done
 git diff --check

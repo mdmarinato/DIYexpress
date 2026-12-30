@@ -115,3 +115,12 @@ No ZIP, code or MCP configuration includes user records.
 Protocol references: [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports),
 [legacy lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle),
 and [tool definitions](https://modelcontextprotocol.io/specification/2025-11-25/server/tools).
+
+## 3.6 optional tools and official SDK
+
+- `visual_tools_status`: local optional engine readiness, no image requests.
+- `parse_kicad_bom`: bounded explicit CSV/XML contents, with unresolved physical identities and exclusions preserved.
+- `export_inventory_mapping`: four reviewable CSVs returned as text, not arbitrary files or remote writes.
+- With `--allow-visual-lookup` (or `--allow-live-search`): `inspect_listing_photo` accepts the listing ID and opaque photoRef returned by observed quote tools. It resolves only an exact selected-variant photo from the trusted local cache. Optional engines must be installed; no arbitrary URLs, local file paths, automatic QR actions or cloud inference. Local image upload is available through the dashboard.
+
+See [official optional MCP SDK](mcp-sdk.md) for the tested modern and legacy adapters, and [visual evidence](visual-evidence.md), [experimental local vision](visual-triage.md), and [CAD/inventory interchange](kicad-inventree-interchange.md).

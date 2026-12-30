@@ -90,7 +90,7 @@ test('Interface languages, persisted choice and country controls', {skip:!chrome
   await p.locator('#country').selectOption('ES');await p.locator('#cep').fill('28001');await p.locator('#cepUse').check()
   await p.reload();await p.locator('#expertToggle').click();assert.equal(await p.locator('#language').inputValue(),'es');assert.equal(await p.locator('#country').inputValue(),'ES');assert.equal(await p.locator('#cep').inputValue(),'')
   await p.locator('#language').selectOption('pt-BR');assert.match(await p.locator('#expertArea h1').innerText(),/Do circuito/)
-  await p.locator('#language').selectOption('en');await p.locator('#goFind').click();assert.match(await p.locator('#quoteTitle').innerText(),/Filter.*1 unit/)
+  await p.locator('#language').selectOption('en');await p.locator('#goFind').click();assert.match(await p.locator('#quoteTitle').innerText(),/Adjustable RC low-pass filter.*1 unit/i)
   assert.deepEqual(errors,[])
  }finally{await browser.close()}
 })
@@ -280,4 +280,40 @@ test('Brazilian postal code masks eight digits; international text stays free an
   const persisted=await p.evaluate(()=>localStorage.getItem('diyexpress.v3')||'');assert.doesNotMatch(persisted,/12345678|12345-678|A1B 2C3/)
   await p.reload();assert.equal(await p.locator('#quickPostal').inputValue(),'')
  }finally{await browser.close()}
+})
+
+test('all 12 equipment presets in both assembly modes initiate search from the real local dashboard', {skip:!chrome}, async()=>{
+ const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'diy-all-presets-'));fs.mkdirSync(path.join(dir,'src'));fs.copyFileSync(path.resolve(__dirname,'../Dashboard.html'),path.join(dir,'Dashboard.html'))
+ const O=require('./optimizer'),seen=[]
+ const crawler={status:()=>({state:'complete',phase:'idle',done:0,total:0,progress:{completed:0,total:0,totalFinal:true},locale:{country:'BR'},metrics:{}}),catalog:()=>[],cancel(){},start:async opt=>{seen.push(opt)}}
+ const app=makeServer({root:dir,crawler});const url=await app.listen(),browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox','--disable-dev-shm-usage']})
+ try{
+  const p=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(url);await p.waitForFunction(()=>document.querySelector('#connection').textContent.includes('CONNECTED'))
+  for(const name of Object.keys(O.projects))for(const assembly of ['pcb','breadboard']){
+   await p.locator('#quickEquipment').selectOption(name);await p.locator('#quickAssembly').selectOption(assembly)
+   assert.ok(await p.locator('#quickEquipmentProfile').innerText(),name)
+   assert.ok(await p.locator('#quickEquipmentProfile a').count(),name)
+   await p.locator('#quickQuote').click()
+   await p.waitForFunction(()=>!document.querySelector('#quickEdit').disabled)
+   const count=Object.keys(O.needFor([name],'serial',{}, {},assembly)).length
+   assert.equal(await p.locator('#quickParts .quickPart').count(),count,name)
+   assert.match(await p.locator('#quickResultTitle').innerText(),/Brazil/)
+   assert.equal(seen.at(-1).terms.length,count,name)
+   assert.equal(seen.at(-1).country,'BR')
+   await p.locator('#quickEdit').click()
+  }
+  assert.equal(seen.length,24);assert.deepEqual(errors,[])
+ }finally{await browser.close();app.close();fs.rmSync(dir,{recursive:true,force:true})}
+})
+
+test('visual evidence dialog handles local image and output without treating decoded URLs as links',{skip:!chrome},async()=>{
+ const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'diy-visual-ui-'));fs.mkdirSync(path.join(dir,'src'));fs.copyFileSync(path.resolve(__dirname,'../Dashboard.html'),path.join(dir,'Dashboard.html'))
+ const seen=[];const visualService={status:()=>({ocr:{ocr:{ready:true},barcode:{ready:true}},triage:{status:'ready'},busy:false}),isBusy:()=>false,analyse:async x=>{seen.push(x);return {source:'local-upload',physicalValidation:false,ocr:{status:'complete',extractedMarkings:[{text:'100nF',confidence:97}],barcodes:[{format:'QR_CODE',value:'https://example.com/unsafe'}]},triage:{status:'provisional',category:'capacitor',score:.8}}}}
+ const crawler={status:()=>({state:'complete',phase:'idle',done:0,total:0,locale:{country:'BR'},metrics:{}}),catalog:()=>[],cancel(){},start:async()=>{}}
+ const app=makeServer({root:dir,crawler,visualService});const url=await app.listen(),browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox']})
+ try{const p=await browser.newPage();await p.goto(url);await p.waitForFunction(()=>document.querySelector('#connection').textContent.includes('CONNECTED'));await p.locator('#quickQuote').click();await p.waitForFunction(()=>!document.querySelector('#quickEdit').disabled)
+  await p.getByRole('button',{name:'Inspect photo'}).first().click();await p.waitForFunction(()=>document.querySelector('#visualRun')&&!document.querySelector('#visualRun').disabled)
+  await p.locator('#visualFile').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/ak0AAAAASUVORK5CYII=','base64')});await p.locator('#visualTriage').check();await p.locator('#visualRun').click()
+  await p.waitForFunction(()=>document.querySelector('#visualResult').textContent.includes('100nF'));assert.match(await p.locator('#visualResult').innerText(),/capacitor/);assert.equal(await p.locator('#visualResult a').count(),0);assert.equal(seen.length,1);assert.ok(seen[0].imageBase64);assert.equal(seen[0].listingId,undefined);assert.equal(seen[0].triage,true);await p.locator('#visualClose').click();await p.locator('#quickExportMenu summary').click();await p.locator('#quickInvenTree').click();await p.locator('#inventoryExportDialog').waitFor();const download=p.waitForEvent('download');await p.getByRole('button',{name:'Parts CSV'}).click();const f=await download;assert.match(f.suggestedFilename(),/InvenTree-parts.csv/);assert.match(fs.readFileSync(await f.path(),'utf8'),/part_ipn/);await p.locator('#inventoryExportClose').click()
+ }finally{await browser.close();app.close();fs.rmSync(dir,{recursive:true,force:true})}
 })

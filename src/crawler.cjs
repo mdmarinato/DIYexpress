@@ -58,7 +58,7 @@ function safeDestination(value){
  const u=new URL(value)
  return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&/(^|\.)aliexpress\.com$/i.test(u.hostname)
 }
-function terminalMessage(code){return ({
+function terminalMessage(code){return require('./browser.cjs').chromeMessages[code]||({
  not_found:'Page not found (404); skipping task.',
  blocked:'The store blocked access. Search stopped without retrying.',
  external:'The store redirected outside AliExpress. Search stopped.',
@@ -70,8 +70,8 @@ function terminalMessage(code){return ({
  verification:'Complete the verification in Chrome and resume.'
  })[code]||'Marketplace task needs attention. Check the dashboard for details.'}
 function verificationError(kind='verification'){return Object.assign(Error('VERIFICAR'),{code:kind})}
-function failureCode(e){if(e?.code==='not_found')return 'not_found';if(e?.message==='BLOQUEADO')return 'blocked';if(e?.message==='Destino externo')return 'external';if(e?.message==='VERIFICAR')return ['captcha','login','destination'].includes(e.code)?e.code:'verification';if(e?.name==='TimeoutError'||/timeout|timed out|tempo esgotado/i.test(e?.message||''))return 'timeout';if(e?.message==='Sem dados legíveis')return 'unreadable';if(/chrome/i.test(e?.message||''))return 'chrome';return 'network'}
-const errorMessages={not_found:'Página não encontrada (404); tarefa ignorada.',blocked:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.',external:'Redirecionamento para domínio externo. Pesquisa encerrada.',timeout:'Tempo limite excedido ao ler a página.',unreadable:'Sem dados legíveis',network:'Falha de rede ou leitura.',chrome:'Confira se o Chrome está disponível.',destination:'No Chrome, abra Enviar para / Ship to, selecione o país e informe o código postal. Confirme; pressione Retomar para verificar, ou Cancele.',captcha:'Resolva o CAPTCHA na janela do Chrome e pressione Retomar.',login:'Faça login manualmente no Chrome, se desejar, e pressione Retomar; ou cancele.',verification:'Resolva a verificação na janela do Chrome e pressione Retomar.'}
+function failureCode(e){if(require('./browser.cjs').isChromeCode(e?.code))return e.code;if(e?.code==='not_found')return 'not_found';if(e?.message==='BLOQUEADO')return 'blocked';if(e?.message==='Destino externo')return 'external';if(e?.message==='VERIFICAR')return ['captcha','login','destination'].includes(e.code)?e.code:'verification';if(e?.name==='TimeoutError'||/timeout|timed out|tempo esgotado/i.test(e?.message||''))return 'timeout';if(e?.message==='Sem dados legíveis')return 'unreadable';if(/chrome/i.test(e?.message||''))return 'chrome';return 'network'}
+const errorMessages={...require('./browser.cjs').chromeMessages,not_found:'Página não encontrada (404); tarefa ignorada.',blocked:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.',external:'Redirecionamento para domínio externo. Pesquisa encerrada.',timeout:'Tempo limite excedido ao ler a página.',unreadable:'Sem dados legíveis',network:'Falha de rede ou leitura.',chrome:'Confira se o Chrome está disponível.',destination:'No Chrome, abra Enviar para / Ship to, selecione o país e informe o código postal. Confirme; pressione Retomar para verificar, ou Cancele.',captcha:'Resolva o CAPTCHA na janela do Chrome e pressione Retomar.',login:'Faça login manualmente no Chrome, se desejar, e pressione Retomar; ou cancele.',verification:'Resolva a verificação na janela do Chrome e pressione Retomar.'}
 async function blocked(p, response){
  const status=response?.status?.()
  if([401,403,429,451].includes(status))throw Error('BLOQUEADO')
@@ -277,11 +277,11 @@ function productTasks(db,queries){
  return [...out.values()]
 }
 async function managedPage(ctx){const pages=ctx.pages();return pages.length===1&&pages[0].url()==='about:blank'&&!pages[0].isClosed()?pages[0]:ctx.newPage()}
-function createCrawler({file=path.join(__dirname,'progress.json'),render=true,reader,delay=900,onStatus}={}){
+function createCrawler({file=path.join(__dirname,'progress.json'),render=true,reader,delay=900,onStatus,browserLauncher=require('./browser.cjs').openManaged}={}){
  const db=initial(file)
  const emptyMetrics=()=>({searchPages:0,requests:0,successes:0,failures:0,retries:0,verification:0,blocked:0,photos:0,offers:0,startedAt:null,endedAt:null})
- const state={state:'idle',phase:'idle',total:0,done:0,failed:0,current:null,error:null,errorCode:null,attention:null,totalFinal:true,skipped:0,locale:{country:'BR',currency:'BRL',countryVerified:false,currencyObserved:false,cep:'not_provided',postal:'not_provided'},metrics:db.metrics||emptyMetrics()}
- let active=false,paused=false,cancelled=false,browser,session,page,waiter=null,attentionSeq=0,counts={queries:{completed:0,total:0},products:{completed:0,total:0}}
+ const state={state:'idle',phase:'idle',total:0,done:0,failed:0,current:null,error:null,errorCode:null,browserDiagnostic:null,attention:null,totalFinal:true,skipped:0,locale:{country:'BR',currency:'BRL',countryVerified:false,currencyObserved:false,cep:'not_provided',postal:'not_provided'},metrics:db.metrics||emptyMetrics()}
+ let active=false,paused=false,cancelled=false,session,page,waiter=null,attentionSeq=0,counts={queries:{completed:0,total:0},products:{completed:0,total:0}}
  function notify(){onStatus?.(status())}
  function status(){const completed=state.done+state.failed;return {...state,completed,progress:{completed,total:state.total,totalFinal:state.totalFinal,remaining:Math.max(0,state.total-completed),queries:{...counts.queries},products:{...counts.products}},recentFailures:Object.values(db.failures).slice(-20).map(({code,reason,date,task})=>({code:code||'network',reason,date,task:{group:task?.group,query:task?.q||null,id:task?.id||null}})),attention:state.attention?{...state.attention}:null,locale:{...state.locale},metrics:{...state.metrics}}}
  function metric(k,n=1){state.metrics[k]+=n;db.metrics={...state.metrics}}
@@ -343,11 +343,24 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
  }
  async function getReader(){
   if(reader)return reader
-  session=await require('./browser.cjs')({managed:true})
-  browser=await require('playwright-core').chromium.connectOverCDP(session.endpoint,{timeout:12000})
-  const ctx=browser.contexts()[0]
-  page=await managedPage(ctx)
-  let verificationTask=null;return async (t,context)=>{if(!browser.isConnected())throw Error('Chrome desconectado');if(page.isClosed())page=await ctx.newPage();try{const value=await read(page,t,{...context,resumeVerification:verificationTask===taskKey(t)});verificationTask=null;return value}catch(e){verificationTask=e.message==='VERIFICAR'?taskKey(t):null;throw e}}
+  const {chromeError}=require('./browser.cjs')
+  try{
+   session=await browserLauncher({onDiagnostic:diagnostic=>set({browserDiagnostic:diagnostic})})
+   const ctx=session.context
+   if(!ctx)throw chromeError('chrome_context')
+   try{page=await managedPage(ctx)}catch{throw chromeError('chrome_page')}
+   let verificationTask=null
+   return async (t,context)=>{
+    if(!session.isConnected())throw chromeError('chrome_disconnected')
+    if(page.isClosed())try{page=await ctx.newPage()}catch{throw chromeError('chrome_page')}
+    try{const value=await read(page,t,{...context,resumeVerification:verificationTask===taskKey(t)});verificationTask=null;return value}
+    catch(e){verificationTask=e.message==='VERIFICAR'?taskKey(t):null;if(!session.isConnected())throw chromeError('chrome_disconnected');throw e}
+   }
+  }catch(e){
+   const code=failureCode(e)
+   if(require('./browser.cjs').isChromeCode(code)){const prior=state.browserDiagnostic||{transport:'none',attempts:[]};set({browserDiagnostic:{...prior,stage:'failed',code}})}
+   throw e
+  }
  }
  async function start(options={}){
   if(active)throw Error('Uma pesquisa já está em andamento.')
@@ -379,7 +392,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
   details=details.filter(needs)
   const startedAt=new Date().toISOString()
   counts={queries:{completed:0,total:queriesToRead.length},products:{completed:0,total:details.length}}
-  set({state:'running',phase:'search',totalFinal:queries.length===0,attention:null,errorCode:null,total:queriesToRead.length+details.length,done:0,failed:0,skipped:queries.length-queriesToRead.length,current:null,error:null,locale:{country:requestedCountry,currency:'BRL',countryVerified:false,currencyObserved:false,cep:postalCode?'pending':'not_provided',postal:postalCode?'pending':'not_provided'},metrics:{...emptyMetrics(),startedAt}})
+  set({state:'running',phase:'search',totalFinal:queries.length===0,attention:null,errorCode:null,browserDiagnostic:null,total:queriesToRead.length+details.length,done:0,failed:0,skipped:queries.length-queriesToRead.length,current:null,error:null,locale:{country:requestedCountry,currency:'BRL',countryVerified:false,currencyObserved:false,cep:postalCode?'pending':'not_provided',postal:postalCode?'pending':'not_provided'},metrics:{...emptyMetrics(),startedAt}})
   db.metrics={...state.metrics}
   const observedImages=new Set()
   const evidenceRun=t=>{
@@ -447,6 +460,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
         continue
        }
        if(cancelled)break
+       if(require('./browser.cjs').isChromeCode(e?.code)){const prior=state.browserDiagnostic||{transport:'none',attempts:[]};set({browserDiagnostic:{...prior,stage:'failed',code:e.code}});throw e}
        if(e.code==='not_found'||++attempts>=2){metric('failures');fail(t,e);counter.completed++;set({failed:state.failed+1,errorCode:failureCode(e)});break}
        metric('retries')
        if(delay)await sleep(delay)
@@ -466,7 +480,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
    set({state:stopped?'blocked':cancelled?'cancelled':'complete',phase:'idle',current:null,attention:null})
   }catch(e){if(postalCode&&state.locale.cep==='pending')localeResult('not_applied');set({state:'error',phase:'idle',current:null,error:errorMessages[failureCode(e)],errorCode:failureCode(e),attention:null});throw e}
   finally{
-   active=false;await browser?.close().catch(()=>{});await session?.close?.().catch(()=>{});browser=session=page=null
+   active=false;await session?.close?.().catch(()=>{});session=page=null
    state.metrics.endedAt=new Date().toISOString();db.metrics={...state.metrics};save();notify()
   }
   return status()

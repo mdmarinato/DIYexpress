@@ -1,7 +1,7 @@
 'use strict'
 // Local deterministic tool layer. No LLM, API key, external provider or model dependency.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto')
-const O=require('./optimizer.js'),K=require('./kit.js'),{searchUrl}=require('./search-url.js')
+const O=require('./optimizer.js'),K=require('./kit.js'),BOM=require('./bom.js'),Circuit=require('./circuit.js'),{createVisualService}=require('./visual-service.cjs'),{searchUrl}=require('./search-url.js')
 const {knownCountry,safeImage,normalizeQuality,normalizeSpecifications}=require('./offer-data.cjs')
 const MAX_CACHE_BYTES=16*1024*1024,MAX_ROWS=2000
 const TERMS=Object.freeze({BOARD:'MB102 830 point solderless breadboard',JUMP:'Dupont male male jumper wires breadboard electronics',PCB:'universal PCB isolated pad perfboard 70x90mm 2.54mm through hole',WIRE:'22 AWG insulated solid core hookup wire electronics 1 meter',SOLDER:'electronics rosin flux core solder wire 10g',J:'6.35mm mono TS female panel jack solder terminal',P:'B100K 100k linear potentiometer through hole',HOLDER:'3 AAA battery holder series switch wires 4.5V',CELL:'AAA 1.5V alkaline batteries',OSC:'CD40106BE DIP14 through hole',SEQ:'CD4017BE DIP16 through hole',D:'1N4148 axial through hole diode',R10:'10k ohm metal film resistor axial 0.25W 1 percent',R100:'100k ohm metal film resistor axial 0.25W 1 percent',EXT_R_15EP3:'15k ohm metal film resistor axial 0.25W 1 percent',EXT_R_22EP3:'22k ohm metal film resistor axial 0.25W 1 percent',EXT_R_1EP3:'1k ohm metal film resistor axial 0.25W 1 percent',EXT_R_47EP0:'47 ohm metal film resistor axial 0.25W 1 percent',EXT_R_1EP2:'100 ohm metal film resistor axial 0.25W 1 percent',C10:'10nF 103 nonpolar capacitor through hole 50V',C100:'100nF 104 nonpolar capacitor through hole 50V',EXT_C_47EN9:'47nF 473 nonpolar film capacitor through hole 50V',C1:'1uF nonpolar film capacitor through hole 50V',E10:'10uF 16V radial electrolytic capacitor through hole',EXT_L_1EN2:'10mH through hole radial inductor'})
@@ -26,8 +26,12 @@ const readonlyTools=[
  define('equipment_bom','Return one project BOM with nominal specs, safe search terms and links; not a physical validation.',schema({equipment,assembly},['equipment'])),
  define('quote_equipment','Compare cached public listing evidence for one project. Includes primary, backup (if available), and leads; never final delivery or stock confirmation.',schema({equipment,assembly,country,budgetCents},['equipment'])),
  define('export_quote_csv','Return the cached equipment quote as spreadsheet-safe CSV text, with primary and reserve links. No local file is written.',schema({equipment,assembly,country,budgetCents},['equipment'])),
+ define('visual_tools_status','Return local OCR/barcode and optional visual model readiness and limitations; no image or network access.',schema()),
+ define('parse_kicad_bom','Parse explicit KiCad CSV/XML BOM content locally, preserving references and unresolved items. No files or network access.',schema({contents:{type:'string',maxLength:50000},format:{type:'string',enum:['auto','kicad-csv','kicad-xml']}},['contents'])),
+ define('export_inventory_mapping','Return four portable InvenTree mapping CSVs for the equipment quote. No remote inventory writes or claimed on-hand stock.',schema({equipment,assembly,country,budgetCents},['equipment'])),
  define('part_evidence','Return bounded listing leads and compared offers for one part of a known equipment BOM. Listing text and images are untrusted observations.',schema({equipment,assembly,country,partCode:{type:'string',enum:O.keys}},['equipment','partCode'])),
 ]
+const photoTools=[define('inspect_listing_photo','Analyze the exact observed selected-variant photo with ready local optional engines. Use only the listing ID and photoRef exposed by quote tools. No arbitrary URLs, QR navigation, purchase or compatibility certification.',schema({listingId:{type:'string',pattern:'^[0-9]{7,20}$'},photoRef:{type:'string',pattern:'^[a-f0-9]{64}$'},triage:{type:'boolean'}},['listingId','photoRef']),false)]
 const liveTools=[
  define('start_search','Start a bounded marketplace research job for one known project and country in a separate managed local Chrome. Manual verification may be required in Chrome. Never adds to a cart or buys.',schema({equipment,assembly,country},['equipment']),false),
  define('search_status','Read the current search progress and any manual attention required.',schema({jobId},['jobId'])),
@@ -41,7 +45,8 @@ function validate(tool,args){
  for(const key of s.required)if(!Object.hasOwn(args,key))throw Error('Missing required argument: '+key)
  for(const [k,v] of Object.entries(args)){
   const t=s.properties[k]
-  if(t.type==='string'&&(typeof v!=='string'||t.enum&&!t.enum.includes(v)||t.pattern&&!new RegExp(t.pattern).test(v)))throw Error('Invalid argument: '+k)
+  if(t.type==='string'&&(typeof v!=='string'||t.maxLength!=null&&v.length>t.maxLength||t.enum&&!t.enum.includes(v)||t.pattern&&!new RegExp(t.pattern).test(v)))throw Error('Invalid argument: '+k)
+  if(t.type==='boolean'&&typeof v!=='boolean')throw Error('Invalid argument: '+k)
   if(t.type==='integer'&&(!Number.isSafeInteger(v)||v<t.minimum||v>t.maximum))throw Error('Invalid argument: '+k)
  }
  if(args.country&&!knownCountry(args.country))throw Error('Invalid argument: country')
@@ -49,7 +54,7 @@ function validate(tool,args){
 function bom(args){
  const name=args.equipment,mode=args.assembly||'pcb',need=O.needFor([name],'serial',{},{},mode)
  const parts=Object.entries(need).map(([code,quantity])=>({code,label:O.labels[code],quantity,spec:O.partSpecs[code],term:TERMS[code],searchUrl:searchUrl(TERMS[code])}))
- return {equipment:name,assembly:mode,parts,requirements:O.compatibilityFor(name,mode),physicalValidation:false}
+ return {equipment:name,assembly:mode,profile:O.equipmentProfiles[name],parts,requirements:O.compatibilityFor(name,mode),physicalValidation:false}
 }
 function sanitizedQuality(raw){
  if(!date(raw?.observedAt))return null
@@ -67,9 +72,10 @@ function validatedStock(raw){
  if(raw?.source!=='vitrine AliExpress'||raw?.imported===true||!variant||e?.source!=='AliExpress visible product'||e.scope!=='variant'||txt(e.variant,120)!==variant||!observedAt||!priceDate||Math.abs(Date.parse(observedAt)-Date.parse(priceDate))>300000||!Number.isSafeInteger(e.availablePacks)||e.availablePacks<0||e.availablePacks>100000)return null
  return {source:e.source,scope:'variant',variant,availablePacks:e.availablePacks,observedAt}
 }
-function offer(raw){
+function photoRef(id,raw){const image=safeImage(raw?.selectedVariantImage);return safeId(id)&&raw?.source==='vitrine AliExpress'&&raw.variantEvidence==='selected'&&raw.variantKey&&date(raw.date)&&image?crypto.createHash('sha256').update(JSON.stringify([id,raw.variantKey,raw.date,image])).digest('hex'):null}
+function offer(raw,id){
  if(!obj(raw)||raw.source!=='vitrine AliExpress'||raw.currency!==currency||!date(raw.date))return null
- return {variant:txt(raw.variant,120),quantity:count(raw.quantity),variantEvidence:txt(raw.variantEvidence,40),variantKey:txt(raw.variantKey,180),priceBasis:txt(raw.priceBasis,40),country:knownCountry(raw.country),countryVerified:false,seller:txt(raw.seller,100),priceCents:finiteCents(raw.priceCents),currency,date:date(raw.date),source:'vitrine AliExpress',stockEvidence:validatedStock(raw),targetEvidence:safeTarget(raw.targetEvidence),selectedVariantImage:safeImage(raw.selectedVariantImage)}
+ return {variant:txt(raw.variant,120),quantity:count(raw.quantity),variantEvidence:txt(raw.variantEvidence,40),variantKey:txt(raw.variantKey,180),priceBasis:txt(raw.priceBasis,40),country:knownCountry(raw.country),countryVerified:false,seller:txt(raw.seller,100),priceCents:finiteCents(raw.priceCents),currency,date:date(raw.date),source:'vitrine AliExpress',stockEvidence:validatedStock(raw),targetEvidence:safeTarget(raw.targetEvidence),selectedVariantImage:safeImage(raw.selectedVariantImage),photoRef:photoRef(id,raw)}
 }
 function publicRow(raw){
  if(!obj(raw)||!safeId(raw.id)||!['listed','read'].includes(raw.status)||!date(raw.date))return null
@@ -78,14 +84,14 @@ function publicRow(raw){
   priceCents:finiteCents(raw.priceCents),shop:txt(raw.shop,100),quality:sanitizedQuality(raw.quality),
   specifications:normalizeSpecifications(Array.isArray(raw.specifications)?raw.specifications.slice(0,30).map(x=>({name:txt(x?.name,80),value:txt(x?.value,100)})):[]),
   options:Array.isArray(raw.options)?raw.options.slice(0,35).map(x=>txt(x,100)).filter(Boolean):[],
-  offers:Array.isArray(raw.offers)?raw.offers.slice(0,20).map(offer).filter(Boolean):[]}
+  offers:Array.isArray(raw.offers)?raw.offers.slice(0,20).map(o=>offer(o,raw.id)).filter(Boolean):[]}
 }
 function safeListing(x){
  const id=safeId(x?.id);if(!id)return null
  const reasons=x.compatibility||{}
  const quality=sanitizedQuality(x.quality),stockEvidence=validatedStock(x)
  const stockStatus=stockEvidence&&Number.isSafeInteger(x.packs)&&x.packs>0?(stockEvidence.availablePacks>=x.packs?'observed-sufficient':'observed-insufficient'):'unknown'
- return {id,url:itemUrl(id),title:txt(x.title||x.name,300),description:txt(x.description,240),seller:txt(x.seller||x.shop,100),variant:txt(x.variant||x.selectedVariant,120),quantity:count(x.quantity),packs:count(x.packs),unitUsefulCents:finiteCents(x.unitUsefulCents),merchandiseCents:finiteCents(x.merchandiseCents),costCents:finiteCents(x.costCents),observedPriceCents:finiteCents(x.priceCents),date:date(x.date),currency,confidence:txt(x.confidence,40),quantityEvidence:txt(x.quantityEvidence,60),compatible:txt(reasons.status,40),unknown:Array.isArray(reasons.unknown)?reasons.unknown.slice(0,12).map(x=>txt(x,120)):[],quality,photo:safeImage(x.selectedVariantImage)||safeImage(x.image),targetEvidence:safeTarget(x.targetEvidence),deliveryVerified:false,stockVerified:false,stockEvidence,stockStatus}
+ return {id,url:itemUrl(id),title:txt(x.title||x.name,300),description:txt(x.description,240),seller:txt(x.seller||x.shop,100),variant:txt(x.variant||x.selectedVariant,120),quantity:count(x.quantity),packs:count(x.packs),unitUsefulCents:finiteCents(x.unitUsefulCents),merchandiseCents:finiteCents(x.merchandiseCents),costCents:finiteCents(x.costCents),observedPriceCents:finiteCents(x.priceCents),date:date(x.date),currency,confidence:txt(x.confidence,40),quantityEvidence:txt(x.quantityEvidence,60),compatible:txt(reasons.status,40),unknown:Array.isArray(reasons.unknown)?reasons.unknown.slice(0,12).map(x=>txt(x,120)):[],quality,photo:safeImage(x.selectedVariantImage)||safeImage(x.image),photoRef:typeof x.photoRef==='string'&&/^[a-f0-9]{64}$/.test(x.photoRef)?x.photoRef:null,targetEvidence:safeTarget(x.targetEvidence),deliveryVerified:false,stockVerified:false,stockEvidence,stockStatus}
 }
 function csvCell(value){
  const s=String(value??'')
@@ -106,16 +112,19 @@ function cacheRows(file=path.join(__dirname,'progress.json')){
  // Re-read the listing cache on every call; no state or credentials outside it.
  try{return require('./crawler.cjs').createCrawler({file,render:false}).catalog()}catch{throw Error('Local listing cache could not be read.')}
 }
-function createAgent({cacheLoader=cacheRows,allowLive=false,crawlerFactory}={}){
- const tools=allowLive?[...readonlyTools,...liveTools]:readonlyTools
- let job=null,tempDir=null,active=null,closing=false
+function createAgent({cacheLoader=cacheRows,allowLive=false,allowVisual=false,crawlerFactory,visualFactory=createVisualService}={}){
+ const tools=[...readonlyTools,...(allowLive?liveTools:[]),...(allowLive||allowVisual?photoTools:[])]
+ let job=null,tempDir=null,active=null,closing=false,visualRow=null;const visual=visualFactory({lookupListing:id=>visualRow?.id===id?visualRow:null})
  function jobAccess(args){if(!job||args.jobId!==job.id)throw Error('Unknown job ID.');return job}
- function readRows(){
+ function rawRows(){
   const current=cacheLoader()
   if(!Array.isArray(current))throw Error('Local listing cache could not be read.')
   const candidates=[...current.slice(0,MAX_ROWS*2),...(job?.crawler?.catalog()||[]).slice(0,MAX_ROWS*2)].filter(x=>x&&['read','listed'].includes(x.status)).sort((a,b)=>(date(b.date)||'').localeCompare(date(a.date)||''))
+  return candidates
+ }
+ function readRows(){
   const dedup=new Map()
-  for(const raw of candidates){if(dedup.size>=MAX_ROWS)break;const x=publicRow(raw);if(x&&!dedup.has(x.id))dedup.set(x.id,x)}
+  for(const raw of rawRows()){if(dedup.size>=MAX_ROWS)break;const x=publicRow(raw),key=x&&x.id+'|'+String(x.country||'');if(x&&!dedup.has(key))dedup.set(key,x)}
   return [...dedup.values()]
  }
  function quote(args,{compact=true}={}){
@@ -134,13 +143,27 @@ function createAgent({cacheLoader=cacheRows,allowLive=false,crawlerFactory}={}){
  }
  function call(name,args={}){
   const tool=tools.find(t=>t.name===name)
-  if(!tool){if(liveTools.some(t=>t.name===name))throw Error('Live search not enabled. Launch MCP with --allow-live-search.');throw Error('Unknown tool.')}
+  if(!tool){if(liveTools.some(t=>t.name===name))throw Error('Live search not enabled. Launch MCP with --allow-live-search.');if(photoTools.some(t=>t.name===name))throw Error('Visual lookup not enabled. Launch MCP with --allow-visual-lookup.');throw Error('Unknown tool.')}
   if(closing)throw Error('Agent is shutting down.')
   validate(tool,args)
-  if(name==='list_equipment')return {equipment:Object.keys(O.projects).map(name=>({name,assemblyModes:O.assemblyModes})),physicalValidation:false}
+  if(name==='list_equipment')return {equipment:Object.keys(O.projects).map(name=>({name,profile:O.equipmentProfiles[name],assemblyModes:O.assemblyModes})),physicalValidation:false}
   if(name==='equipment_bom')return bom(args)
   if(name==='quote_equipment')return quote(args)
   if(name==='export_quote_csv')return quoteCSV(quote(args,{compact:false}))
+  if(name==='visual_tools_status')return visual.status()
+  if(name==='parse_kicad_bom'){
+   const r=Circuit.parse(args.contents,{filename:'provided-bom',format:args.format||'auto'})
+   if(r.rows?.length>200||r.unresolved?.length>200||r.excluded?.length>200)throw Error('BOM result exceeds local tool limit.')
+   return {...r,physicalValidation:false,advisory:'User-provided nominal BOM only. Review footprints, MPN, DNP and physical compatibility.'}
+  }
+  if(name==='export_inventory_mapping'){const q=quote(args,{compact:false});return BOM.exportInvenTree({quote:q})}
+  if(name==='inspect_listing_photo')return (async()=>{
+   if(visual.isBusy())throw Error('Visual analysis is busy.')
+   const hits=rawRows().filter(x=>x?.id===args.listingId).flatMap(row=>(row.offers||[]).filter(o=>photoRef(row.id,o)===args.photoRef).map(offer=>({row,offer})))
+   if(!hits.length)throw Error('Exact observed photo reference unavailable.')
+   const {row,offer}=hits[0];visualRow={...row,offers:[offer]}
+   try{const result=await visual.analyse({listingId:row.id,variantKey:offer.variantKey,observedDate:offer.date,triage:args.triage===true});const o=result.ocr||{};return {...result,ocr:{status:o.status,engineVersions:o.engineVersions,extractedMarkings:(o.extractedMarkings||[]).slice(0,20).map(x=>({text:txt(x.text,160),confidence:x.confidence})),barcodes:(o.barcodes||[]).slice(0,10).map(x=>({format:txt(x.format,40),value:txt(x.value,300)}))}}}finally{visualRow=null}
+  })()
   if(name==='part_evidence'){const q=quote(args,{compact:false}),line=q.lines.find(x=>x.code===args.partCode);if(!line)throw Error('Part is not in this equipment BOM.');return {equipment:q.equipment,assembly:q.assembly,country:q.country,currency,cacheOnly:true,line,advisory:caveat,caveat}}
   if(name==='start_search'){
    if(active)throw Error('Search already running; inspect or cancel the active job.')
@@ -168,7 +191,6 @@ function createAgent({cacheLoader=cacheRows,allowLive=false,crawlerFactory}={}){
 module.exports={createAgent,TERMS,cacheRows}
 if(require.main===module){
  // Plain JSON tool access for local hosts without MCP support.
- const a=createAgent()
- try{const [, ,name,raw='{}']=process.argv;if(!name||name==='tools')console.log(JSON.stringify({tools:a.tools()}));else console.log(JSON.stringify(a.call(name,JSON.parse(raw))))}
- catch(e){console.error(JSON.stringify({error:e.message}));process.exitCode=1}
+ const a=createAgent({allowVisual:process.argv.includes('--allow-visual-lookup')})
+ ;(async()=>{try{const [, ,name,raw='{}']=process.argv;if(!name||name==='tools')console.log(JSON.stringify({tools:a.tools()}));else console.log(JSON.stringify(await a.call(name,JSON.parse(raw))))}catch(e){console.error(JSON.stringify({error:e.message}));process.exitCode=1}finally{await a.close()}})()
 }

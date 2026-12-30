@@ -116,6 +116,98 @@
     }
     return {csv:lines.join('\r\n')+'\r\n',omitted,requiresReview:true}
   }
+  // InvenTree separates part identities, stock items, manufacturer parts and
+  // supplier parts. These are portable CSV mapping worksheets, not a live
+  // InvenTree import or an assertion that marketplace offers are stock.
+  const ipnPattern=/^[A-Z][A-Z0-9_-]{0,31}$/
+  function portableText(s,max=256){
+    return typeof s==='string'?s.replace(/[\p{Cc}\p{Cf}]/gu,' ').trim().slice(0,max):''
+  }
+  function portableCell(value){
+    const raw=String(value??'')
+    const safe=/^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/u.test(raw)?"'"+raw:raw
+    return '"'+safe.replace(/"/g,'""')+'"'
+  }
+  const portableCSV=(headers,data)=>[headers,...data].map(row=>row.map(portableCell).join(',')).join('\r\n')+'\r\n'
+  const countValue=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000?n:null
+  const priceValue=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000000000?n:null
+  function publicListing(candidate){
+    const id=typeof candidate?.id==='string'?candidate.id:''
+    if(!/^\d{7,20}$/.test(id))return null
+    if(candidate.url!=null){
+      try{const u=new URL(candidate.url);if(u.protocol!=='https:'||u.username||u.password||u.port||!/(?:^|\.)aliexpress\.com$/i.test(u.hostname)||u.pathname!=='/item/'+id+'.html')return null}catch{return null}
+    }
+    return {id,url:'https://pt.aliexpress.com/item/'+id+'.html'}
+  }
+  function exportInvenTree(opts={}){
+    if(!optimizer)throw Error('Optimizer is required for InvenTree mapping export.')
+    if(!opts||typeof opts!=='object'||Array.isArray(opts))throw Error('Invalid InvenTree export options.')
+    const quoteLines=opts.quote?.lines??[]
+    if(!Array.isArray(quoteLines)||quoteLines.length>1000)throw Error('InvenTree export exceeds the quote line limit.')
+    const quoteParts={},lineCodes=new Set()
+    for(const line of quoteLines){
+      if(!line||typeof line.code!=='string'||!ipnPattern.test(line.code)||lineCodes.has(line.code))throw Error('Invalid or duplicate InvenTree quote part identity.')
+      lineCodes.add(line.code)
+      if(countValue(line.required))quoteParts[line.code]=line.required
+    }
+    const requirements=optimizer.normaliseParts(opts.parts??quoteParts),stock=optimizer.normaliseParts(opts.stock??{})
+    const codes=[...new Set([...Object.keys(requirements),...Object.keys(stock)])].sort()
+    if(codes.length>1000)throw Error('InvenTree export exceeds 1,000 part identities.')
+    const codeSet=new Set(codes),sourceRows=opts.rows??[]
+    if(!Array.isArray(sourceRows)||sourceRows.length>10000)throw Error('InvenTree export exceeds the source row limit.')
+    const byCode=new Map()
+    for(const row of sourceRows){
+      if(!row||row.excluded||row.reason||!codeSet.has(row.code))continue
+      const data={references:[...new Set((Array.isArray(row.references)?row.references:[row.id]).filter(x=>typeof x==='string'&&/^[A-Za-z][A-Za-z0-9_.$-]{0,79}$/.test(x)))].slice(0,10000),
+        footprint:portableText(row.footprint),mpn:portableText(row.mpn,100),manufacturer:portableText(row.manufacturer),description:portableText(row.description,500)}
+      if(!byCode.has(row.code))byCode.set(row.code,[])
+      byCode.get(row.code).push(data)
+    }
+    const partRows=[],stockRows=[],manufacturerRows=[],supplierRows=[],supplierKeys=new Set()
+    for(const code of codes){
+      const source=byCode.get(code)||[],unique=new Set(source.map(x=>JSON.stringify([x.footprint,x.mpn,x.manufacturer]))),conflict=unique.size>1
+      const item=source[0]||{},references=[...new Set(source.flatMap(x=>x.references))].slice(0,10000)
+      const footprint=conflict?'':item.footprint||'',mpn=conflict?'':item.mpn||'',manufacturer=conflict?'':item.manufacturer||''
+      const description=source.length&&source.every(x=>x.description===item.description)?item.description:''
+      const label=portableText(opts.labels?.[code]??optimizer.labels?.[code]??code,100)||code
+      const unit=portableText(optimizer.partSpecs?.[code]?.nominal,120)||'DIYexpress BOM unit (review)'
+      const metadataStatus=conflict?'conflicting':source.length?'consistent':'not-provided'
+      partRows.push([code,label,description,'',requirements[code]??'',unit,references.join(', '),footprint,mpn,manufacturer,metadataStatus,true])
+      // Only user-declared on-hand quantities are stock. A quote never creates stock.
+      if(stock[code]>0)stockRows.push([code,stock[code],'',unit,'user-declared-local-stock',true])
+      if(manufacturer&&mpn&&/^[A-Za-z0-9][A-Za-z0-9._+:/-]{0,79}$/.test(mpn))manufacturerRows.push([code,manufacturer,mpn,footprint,'source-bom-metadata',true])
+    }
+    for(const line of quoteLines){
+      if(!codeSet.has(line.code))continue
+      for(const [role,candidate] of [['primary',line.choice??line.primary],['reserve',line.backup]]){
+        if(!candidate||candidate.eligible===false||candidate.imported===true||candidate.confidence==='importado'||/importa/i.test(candidate.source||''))continue
+        if(candidate.compatibility?.status==='incompatível'||candidate.compatible==='incompatível'||candidate.compatibility?.status==='incompatible'||candidate.compatible==='incompatible')continue
+        const manual=candidate.confirmed===true||candidate.confidence==='conferido'||candidate.source==='conferência manual'
+        const observed=candidate.source==='vitrine AliExpress'||candidate.confidence==='vitrine'
+        if(!manual&&!observed)continue
+        const listing=publicListing(candidate);if(!listing)continue
+        const variant=portableText(candidate.variant,120),key=[line.code,listing.id,variant.toLowerCase()].join('|')
+        if(supplierKeys.has(key))continue;supplierKeys.add(key)
+        const quantity=countValue(candidate.quantity),quantityEvidence=manual?'manual-review':portableText(candidate.quantityEvidence,80)
+        const observedQuantity=!manual&&quantityEvidence==='selected-variant'?quantity:null
+        const estimatedQuantity=!manual&&['listing-title','selected-minimum'].includes(quantityEvidence)?quantity:null
+        const manualQuantity=manual?quantity:null
+        const currency=typeof candidate.currency==='string'&&/^[A-Z]{3}$/.test(candidate.currency)?candidate.currency:null
+        // Preserve the observed/displayed per-offer price, never divide a cart
+        // total or fabricate a pack price. No delivered price or stock import.
+        const displayed=currency?priceValue(candidate.priceCents??candidate.observedPriceCents):null
+        const date=typeof candidate.date==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(candidate.date)&&Number.isFinite(Date.parse(candidate.date))?candidate.date:''
+        supplierRows.push([line.code,role,'AliExpress',portableText(candidate.seller||candidate.shop,100),'',listing.id,listing.url,variant,observedQuantity,estimatedQuantity,manualQuantity,quantityEvidence,displayed,currency,manual?'manual-review':'marketplace-display',date,false,true])
+      }
+    }
+    return {partsCsv:portableCSV(['part_ipn','name','description','category_reference','required_quantity','unit_definition','source_references','footprint','mpn','manufacturer_name','source_metadata_status','review_required'],partRows),
+      inventoryCsv:portableCSV(['part_ipn','quantity','location_reference','unit_definition','quantity_source','review_required'],stockRows),
+      manufacturerPartsCsv:portableCSV(['part_ipn','manufacturer_name','mpn','footprint','source','review_required'],manufacturerRows),
+      supplierPartsCsv:portableCSV(['part_ipn','selection_role','marketplace','seller_name','supplier_sku','listing_id','listing_url','variant','observed_pack_quantity','estimated_pack_quantity','manual_pack_quantity','quantity_evidence','displayed_pack_price_cents','currency','price_evidence','observed_at','delivery_confirmed','review_required'],supplierRows),
+      counts:{parts:partRows.length,inventory:stockRows.length,manufacturerParts:manufacturerRows.length,supplierParts:supplierRows.length},
+      requiresReview:true,noFileWritten:true,advisory:'Portable InvenTree mapping worksheets only. Match local IPNs, categories, stock locations, manufacturer and supplier records in your own instance. A marketplace listing ID is not a supplier SKU. Verify exact variant, packaging, currency and price; no delivery, seller stock, purchase or remote write is confirmed.'}
+  }
+
   const exportCSV=(parts,opts)=>exportReport(parts,opts).csv
-  return Object.freeze({importCSV,exportCSV,exportReport})
+  return Object.freeze({importCSV,exportCSV,exportReport,exportInvenTree})
 })
