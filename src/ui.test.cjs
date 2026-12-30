@@ -128,7 +128,7 @@ test('Quick quote connects to local server, submits destination, and shows price
  const dst='12345678', seen=[]
  const crawler=createCrawler({file:path.join(dir,'src','progress.json'),render:false,delay:0,reader:async(t,context)=>{
   seen.push({country:context.country,postal:context.postalCode});if(context.postalCode==='87654321')throw Error('BLOQUEADO');context.onMarket({countryVerified:true,currencyObserved:true});context.onLocale('applied');
-  return t.id?{name:'Resistor 10k test fixture',price:t.id===dst?'R$ 2,50':'R$ 3,50',shop:t.id===dst?'Fixture seller':'Backup seller',selectedVariant:'Resistor 10k 5pcs',shippingText:'Frete: R$ 1,00',totalText:t.id===dst?'Total com frete e impostos: R$ 3,50':'Total com frete e impostos: R$ 4,50'}:[{id:dst,title:'Resistor 10k test fixture',group:t.group},{id:'12345679',title:'Resistor 10k backup fixture',group:t.group}]
+  return t.id?{name:'Resistor 10k test fixture',price:t.id===dst?'R$ 2,50':'R$ 3,50',shop:t.id===dst?'Fixture seller':'Backup seller',selectedVariant:'Resistor 10k 5pcs',variantEvidence:'selected',priceEvidence:'variant',shippingText:'Frete: R$ 1,00',totalText:t.id===dst?'Total com frete e impostos: R$ 3,50':'Total com frete e impostos: R$ 4,50'}:[{id:dst,title:'Resistor 10k test fixture',group:t.group},{id:'12345679',title:'Resistor 10k backup fixture',group:t.group}]
  }})
  const app=makeServer({root:dir,crawler});const url=await app.listen()
  const browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox','--disable-dev-shm-usage']})
@@ -327,7 +327,8 @@ test('blocked checkpoint requires explicit confirmation of restored store access
  try{
   const {token}=await (await fetch(url+'api/session')).json()
   const post=body=>fetch(url+'api/command',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-DIYexpress-Session':token},body:JSON.stringify(body)})
-  assert.equal((await post({action:'resume'})).status,409);assert.equal(attempts,1)
+  for(const command of [{action:'resume'},{action:'start',term:'10k resistor'},{action:'retry'},{action:'refresh',ids:['87654321']}])assert.equal((await post(command)).status,409)
+  assert.equal(attempts,1)
   permitted=true;assert.equal((await post({action:'resume',confirmAccessRestored:true})).status,200)
   for(let i=0;i<50&&crawler.status().state!=='complete';i++)await new Promise(r=>setTimeout(r,10))
   assert.equal(crawler.status().state,'complete');assert.equal(attempts,2)

@@ -12,7 +12,7 @@ async function serve(fn){
  fs.copyFileSync(path.join(__dirname,'../Dashboard.html'),path.join(dir,'Dashboard.html'))
  fs.cpSync(path.join(__dirname,'../mobile-assets'),path.join(dir,'mobile-assets'),{recursive:true})
  const crawler=createCrawler({file:path.join(dir,'src','progress.json'),render:false,delay:0,reader:async()=>[]})
- const origin='http://127.0.0.1:'+port,session=await startMobile({port,origin,binary,server:makeServer({root:dir,crawler,keepAlive:true})})
+ const origin='http://127.0.0.1:'+port,session=await startMobile({port,origin,binary,server:makeServer({root:dir,crawler,keepAlive:true}),log:()=>{}})
  try{let ready=false;for(let i=0;i<60;i++){try{ready=(await fetch(origin+'/pair')).ok;if(ready)break}catch{}await wait(100)}assert.ok(ready,'gateway starts');await fn(origin,session)}
  finally{session.stop();await new Promise(r=>setTimeout(r,100));fs.rmSync(dir,{recursive:true,force:true})}
 }

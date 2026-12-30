@@ -371,3 +371,32 @@ test('part cap compares purchase outlay for all required packs, not advertised u
  assert.equal(q.totalCents,null);assert.equal(q.lines[0].budgetExcluded,true)
  assert.equal(q.lines[0].alternatives[0].packs,2);assert.equal(q.lines[0].alternatives[0].overPartBudget,true)
 })
+
+test('collector v3 storefront-only and legacy observed offers cannot inflate the kit subtotal',()=>{
+ const base=seen('99000123','10pcs Resistor 10k axial','10K 10pcs',10,120,['10K 10pcs'])
+ const display={...base,collectorRevision:3,offers:[{...base.offers[0],priceEvidence:'display',packPriceCents:null,quantitySource:'selected-label'}]}
+ const legacy={...base,collectorRevision:2}
+ for(const row of [display,legacy]){
+  const q=K.quoteEquipment({need:{R10:3},rows:[row]})
+  assert.equal(q.totalCents,null)
+  assert.equal(q.lines[0].choice,null)
+  assert.equal(q.lines[0].leads[0].id,row.id)
+ }
+})
+test('collector v3 uses only proven variant pack and compares exact package cost within budget',()=>{
+ const base=seen('99000124','10pcs Resistor 10k axial','10K 10pcs',10,199,['10K 10pcs'])
+ const row={...base,collectorRevision:3,offers:[{...base.offers[0],priceEvidence:'variant',packPriceCents:199,quantitySource:'selected-label',unitPriceCents:19.9}]}
+ const q=K.quoteEquipment({need:{R10:12},rows:[row],budgetCents:398})
+ assert.equal(q.totalCents,398)
+ assert.equal(q.lines[0].choice.packs,2)
+ assert.equal(q.lines[0].choice.quantity,10)
+ const unknown={...row,offers:[{...row.offers[0],quantity:null,quantitySource:null}]}
+ assert.equal(K.quoteEquipment({need:{R10:3},rows:[unknown]}).totalCents,null)
+})
+
+test('v3 fixed listing with actual explicit package count is quoteable without a piece count in title',()=>{
+ const row={id:'99000125',status:'read',collectorRevision:3,title:'Resistor 10k axial',name:'Resistor 10k axial',options:[],offers:[{variant:'Resistor 10k axial',variantEvidence:'fixed',targetEvidence:{status:'fixed_listing'},source:'vitrine AliExpress',currency:'BRL',quantity:5,quantitySource:'explicit-product-pack',priceCents:180,packPriceCents:180,priceEvidence:'variant'}]}
+ const q=K.quoteEquipment({need:{R10:2},rows:[row]})
+ assert.equal(q.totalCents,180)
+ assert.equal(q.lines[0].choice.quantityEvidence,'explicit-product-pack')
+})

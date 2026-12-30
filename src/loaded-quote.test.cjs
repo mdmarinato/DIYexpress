@@ -20,7 +20,7 @@ test('Loaded RC ladder: nine compatible part types from localized SKU controls, 
   const page=await browser.newPage()
   for(const [i,[code,query,title,wrong,right,price]] of fixtures.entries()){
    const id=String(90010000+i)
-   const html='<h1>'+title+'</h1><div class="price--current">R$ 99,99</div><div class="sku-item--list"><div class="sku-item--item sku-item--selected"><span class="sku-item--text">'+wrong+'</span></div><div class="sku-item--item"><span class="sku-item--text">'+right+'</span></div></div><div class="product-rating">4.8 stars</div><div data-role="product-review-count">250 reviews</div><div data-role="product-sold">1000 sold</div><button id="cart">Add to cart</button><script>const opts=document.querySelectorAll(".sku-item--item");for(const el of opts)el.onclick=()=>{for(const x of opts)x.classList.remove("sku-item--selected");el.classList.add("sku-item--selected");document.querySelector(".price--current").textContent="R$ '+(price/100).toFixed(2).replace('.',',')+'"};document.getElementById("cart").onclick=()=>document.body.dataset.cart="yes"</script>'
+   const html='<h1>'+title+'</h1><div class="price--current">R$ 99,99</div><div class="sku-item--list"><div class="sku-item--item sku-item--selected"><span class="sku-item--text">'+wrong+'</span></div><div class="sku-item--item"><span class="sku-item--text">'+right+'</span></div></div>'+(['PCB','WIRE','SOLDER'].includes(code)?'<div data-role="pack-quantity">Package quantity: 1 unit</div>':'')+'<div class="product-rating">4.8 stars</div><div data-role="product-review-count">250 reviews</div><div data-role="product-sold">1000 sold</div><button id="cart">Add to cart</button><script>const opts=document.querySelectorAll(".sku-item--item");for(const el of opts)el.onclick=()=>{for(const x of opts)x.classList.remove("sku-item--selected");el.classList.add("sku-item--selected");document.querySelector(".price--current").textContent="R$ '+(price/100).toFixed(2).replace('.',',')+'"};document.getElementById("cart").onclick=()=>document.body.dataset.cart="yes"</script>'
    await page.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.abort())
    const detail=await read(page,{id,target:parseTarget(query)})
    await page.unroute('**/*')
@@ -39,7 +39,7 @@ test('Loaded RC ladder: nine compatible part types from localized SKU controls, 
   assert.equal(quote.pricedTypes,9)
   assert.equal(quote.merchandiseSubtotalCents,fixtures.reduce((a,x)=>a+x[5],0))
   assert.equal(quote.lines.find(x=>x.code==='C100').choice.quantity,10)
-  assert.equal(quote.lines.find(x=>x.code==='PCB').choice.quantityEvidence,'selected-minimum')
+  assert.equal(quote.lines.find(x=>x.code==='PCB').choice.quantitySource,'explicit-product-pack');assert.equal(quote.lines.find(x=>x.code==='PCB').choice.quantity,1)
   assert.equal(quote.verifiedDeliveredTotalCents,null)
   assert.equal(quote.deliveryPending,true)
  }finally{await browser.close()}

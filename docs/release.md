@@ -1,3 +1,18 @@
+# DIYexpress 3.9.0
+
+- Single launcher: desktop and local private browser preview share one collector and progress.
+- Destination, variant and pack-price evidence: visible controls, exact selections, bounded optional local OCR hints, explicit pending states.
+- Stop on access denials, retain partial results and recover only when access is restored.
+- No third-party service or product API is required.
+
+## Verification
+
+The Windows package includes the Rust gateway. Windows/Linux CI and controlled browser checks validate software behavior, not live marketplace coverage or actual component authenticity. Real mobile devices require a separately configured trusted private HTTPS connection. Check the paired browser, country and postal status, actual selected variant and pack price before buying.
+
+[Install](install.md) · [Mobile access](mobile-access.md) · [Checklist](test-checklist.md) · [CI](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml)
+
+---
+
 # DIYexpress 3.8.0
 
 - Optional private Rust gateway and mobile PWA. The existing desktop launcher remains the default.

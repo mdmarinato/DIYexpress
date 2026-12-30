@@ -43,3 +43,7 @@ The optional lockfile pins package integrity and transitive dependencies; the as
 ## Qualification
 
 Controlled tests cover an original synthetic capacitor marking (100nF / 50V) as PNG and JPEG, a generated synthetic QR value that is never opened, no generic image fallback, rejected arbitrary domains and redirect responses, bounded local input and fake selected-image responses. Real OCR and decoding were exercised on Linux with the installed optional packages; the optional-disabled path is tested separately. No user photo, actual marketplace photo, live-network behavior, authenticity classification or physical device was used to certify this feature. The user still needs to test optional installation and selected photos on their Windows PC.
+
+## Local price crop fallback
+
+During a normal, accessible product page inspection, if the visible DOM price is missing or ambiguous and optional OCR is already installed, DIYexpress can inspect a single bounded crop of the visible current-price control. It never captures the full page, account information, a CAPTCHA or a blocked page. Only one confidently recognized BRL amount is stored as an **unconfirmed listing hint**; no screenshot bytes or raw recognized text are saved. It does not prove SKU, pack count or delivered price and never silently enters the quote subtotal. Manual verification remains available.

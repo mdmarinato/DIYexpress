@@ -275,6 +275,28 @@ test('a manually resumed checkpoint after restored store access keeps successful
  try{
   const stopped=await c.start({ids,refresh:true});assert.equal(stopped.state,'blocked');assert.deepEqual(visited,ids.slice(0,2))
   permitted=true;visited.length=0
-  const resumed=await c.start({resume:true});assert.equal(resumed.state,'complete');assert.deepEqual(visited,ids.slice(1));assert(ids.every(id=>c.db.details[id]))
+  const resumed=await c.start({resume:true,confirmAccessRestored:true});assert.equal(resumed.state,'complete');assert.deepEqual(visited,ids.slice(1));assert(ids.every(id=>c.db.details[id]))
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+})
+
+
+test('a persisted store block survives process restart; no new search or retry until explicit restored-access confirmation',async()=>{
+ const ids=['87654321','87654322','87654323'],visited=[]
+ let permitted=false
+ const reader=async t=>{visited.push(t.id);if(t.id===ids[1]&&!permitted)throw Object.assign(Error('BLOQUEADO'),{code:'unusual_traffic'});return result(t)}
+ const [first,dir]=make({reader})
+ try{
+  const before=await first.start({ids,refresh:true});assert.deepEqual(visited,ids.slice(0,2))
+  const next=createCrawler({file:path.join(dir,'progress.json'),render:false,delay:0,reader})
+  assert.equal(next.status().state,'blocked');assert.equal(next.status().errorCode,'unusual_traffic');assert.equal(next.status().done,1);assert.equal(next.status().failed,1);assert.equal(next.status().total,3);assert.deepEqual(next.status().progress,before.progress);assert(!JSON.stringify(next.db.blocked).includes('postal'))
+  visited.length=0
+  await assert.rejects(next.start({resume:true}),e=>e.message==='BLOQUEADO')
+  await assert.rejects(next.start({retry:true}),e=>e.message==='BLOQUEADO')
+  await assert.rejects(next.start({ids:[ids[2]]}),e=>e.message==='BLOQUEADO')
+  assert.deepEqual(visited,[])
+  permitted=true
+  assert.equal((await next.start({resume:true,confirmAccessRestored:true})).state,'complete')
+  assert.deepEqual(visited,ids.slice(1))
+  assert.equal(createCrawler({file:path.join(dir,'progress.json'),render:false,delay:0,reader}).status().state,'idle')
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 })

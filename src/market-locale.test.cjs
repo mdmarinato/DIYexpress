@@ -103,3 +103,61 @@ test('flag-only menu without exact CEP does not select wrong item or save',{skip
  const {applyDestination}=require('./market-locale.cjs')
  await fixture(flagOnlyPanel(false),async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'BR',postalCode:'87654-321'});assert.equal(r.postal,'not_applied');assert.equal(await p.locator('body').getAttribute('data-wrong'),null);assert.equal(await p.locator('body').getAttribute('data-saved'),null)})
 })
+
+test('roleless destination menu reacquires dynamic country, CEP and BRL controls and scoped portals',{skip:!chromium},async()=>{
+ const {applyDestination}=require('./market-locale.cjs')
+ const html=`<header><input id="shopsearch" placeholder="Buscar produtos"><button id="flag"><span class="country-flag"></span></button></header>
+ <div id="panel" hidden><div><span>Enviar para</span><div id="country" class="select--selector"><span class="select--selected">United States</span></div></div>
+ <div id="postalgroup"><span>CEP</span><div id="cep" class="select--selector">Choose CEP</div></div>
+ <div id="currencygroup"><span>Moeda</span><div id="currency" class="select--selector">USD</div></div><button id="save">Salvar</button></div>
+ <div id="countrydropdown" class="select--dropdown" hidden><div id="br" class="select--option"><span class="select--item">Brasil</span></div><div class="select--option">Canada</div></div>
+ <div id="postaldropdown" class="select--dropdown" hidden><input id="entry" type="tel" placeholder="Buscar"><div id="results"></div></div>
+ <div id="moneydropdown" class="select--dropdown" hidden><div id="brl" class="select--option">R$ BRL</div></div>
+ <script>
+ flag.onclick=()=>panel.hidden=!panel.hidden;
+ country.onclick=()=>countrydropdown.hidden=false;
+ br.onclick=()=>{countrydropdown.hidden=true;setTimeout(()=>{country.innerHTML='<span class="select--selected">Brasil</span>';postalgroup.innerHTML='<span>CEP</span><button id="cep" role="combobox" aria-label="CEP">Selecionar</button>';document.querySelector('#cep').onclick=()=>postaldropdown.hidden=false;currencygroup.innerHTML='<span>Moeda</span><button id="currency" role="combobox" aria-label="Moeda">USD</button>';document.querySelector('#currency').onclick=()=>moneydropdown.hidden=false;},250)};
+ entry.oninput=()=>setTimeout(()=>{results.innerHTML='<div id="wrong" class="select--option">87654-320 Nearby</div><div id="postalmatch" class="select--option"><span class="select--item">CEP: 87654-321 Exact street</span></div>';wrong.onclick=()=>document.body.dataset.wrong='yes';postalmatch.onclick=()=>{postaldropdown.hidden=true;document.querySelector('#cep').textContent='87654-321'}},2400);
+ brl.onclick=()=>{moneydropdown.hidden=true;setTimeout(()=>document.querySelector('#currency').textContent='R$ BRL',220)};
+ save.onclick=()=>{document.body.dataset.saved='yes';panel.hidden=true}
+ </script>`
+ await fixture(html,async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'BR',postalCode:'87654-321'});assert.equal(r.countryVerified,true);assert.equal(r.postal,'applied');assert.equal(r.currencyObserved,true);assert.equal(await p.locator('body').getAttribute('data-saved'),'yes');assert.equal(await p.locator('body').getAttribute('data-wrong'),null);assert.equal(await p.locator('#shopsearch').inputValue(),'');assert.doesNotMatch(JSON.stringify(r.diagnostic),/87654/)})
+})
+
+test('visible store-created srcdoc and blank rate limit frames block; hidden notices do not',{skip:!chromium},async()=>{
+ const {trafficBlocked}=require('./market-locale.cjs')
+ await fixture('<iframe id="hidden" hidden srcdoc="<p>We have detected unusual traffic from your network, please try again later.</p>"></iframe><iframe id="local"></iframe>',async p=>{
+  await p.goto('https://pt.aliexpress.com/item/12345678.html');assert.equal(await trafficBlocked(p),false)
+  await p.locator('#local').evaluate(e=>e.contentDocument.body.innerHTML='<p>We have detected unusual traffic from your network, please try again later.</p>');assert.equal(await trafficBlocked(p),true)
+  await p.locator('#local').evaluate(e=>e.hidden=true);assert.equal(await trafficBlocked(p),false)
+  await p.locator('#hidden').evaluate(e=>e.hidden=false);assert.equal(await trafficBlocked(p),true)
+ })
+})
+
+test('saved locale readback accepts explicit country ISO code and readonly direct CEP field',{skip:!chromium},async()=>{
+ const {verifyDestination}=require('./market-locale.cjs')
+ const html='<header><button id="flag"><span class="country-flag"></span></button></header><dialog id="panel"><label for="country">Enviar para</label><select id="country"><option>BR</option></select><label for="postal">CEP</label><input id="postal" value="87654-321" readonly><label for="currency">Moeda</label><select id="currency"><option>R$ BRL</option></select><button>Salvar</button></dialog><script>flag.onclick=()=>panel.open?panel.close():panel.showModal()</script>'
+ await fixture(html,async p=>{await p.goto('https://pt.aliexpress.com/');assert.deepEqual(await verifyDestination(p,'BR','87654-321'),{countryVerified:true,countryObserved:'BR',postal:'applied',currencyObserved:true});assert.equal(await p.locator('#panel').isVisible(),false)})
+})
+test('a stale currency action that changes the selected country must not save',{skip:!chromium},async()=>{
+ const {applyDestination}=require('./market-locale.cjs')
+ const html=cepPanel(true).replace('save.onclick=','currency.onchange=()=>{country.value="US"};save.onclick=')
+ await fixture(html,async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'BR',postalCode:'87654-321'});assert.equal(r.countryVerified,false);assert.equal(r.postal,'not_applied');assert.equal(await p.locator('body').getAttribute('data-saved'),null)})
+})
+
+test('CEP dropdown that loads suggestions from keyboard input gets one exact postal entry',{skip:!chromium},async()=>{
+ const {applyDestination}=require('./market-locale.cjs')
+ const html=flagOnlyPanel(true).replace('id="exact"','id="exact" hidden').replace('cep.onclick=()=>suggestions.hidden=false;','cep.onclick=()=>suggestions.hidden=false;postal.onkeyup=()=>{if(postal.value==="87654321")document.querySelector("#exact").hidden=false};')
+ await fixture(html,async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'BR',postalCode:'87654-321'});assert.equal(r.postal,'applied');assert.equal(r.countryVerified,true);assert.equal(r.currencyObserved,true);assert.equal(await p.locator('body').getAttribute('data-wrong'),null)})
+})
+
+test('unrelated external iframe text is not accepted as a store traffic notice',{skip:!chromium},async()=>{
+ const {trafficBlocked}=require('./market-locale.cjs')
+ await fixture('<div id="slot"></div>',async p=>{
+  await p.route('https://example.test/**',r=>r.fulfill({contentType:'text/html',body:'<p>We have detected unusual traffic from your network, please try again later.</p>'}))
+  await p.goto('https://pt.aliexpress.com/item/12345678.html')
+  await p.locator('#slot').evaluate(e=>{const f=document.createElement('iframe');f.src='https://example.test/';e.append(f)})
+  await p.frameLocator('iframe').getByText('We have detected unusual traffic',{exact:false}).waitFor()
+  assert.equal(await trafficBlocked(p),false)
+ })
+})

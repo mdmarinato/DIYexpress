@@ -1,6 +1,6 @@
 # DIYexpress
 
-**[Download 3.8.0](https://github.com/mdmarinato/DIYexpress/releases/download/v3.8.0/DIYexpress-3.8.0.zip)** · [Release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v3.8.0) · [Install and verify](docs/install.md) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v3.8.0/SHA256SUMS.txt)
+**[Download 3.9.0](https://github.com/mdmarinato/DIYexpress/releases/download/v3.9.0/DIYexpress-3.9.0.zip)** · [Release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v3.9.0) · [Install and verify](docs/install.md) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v3.9.0/SHA256SUMS.txt)
 
 [![Build and tests](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml)
 [![Latest release](https://img.shields.io/github/v/release/mdmarinato/DIYexpress?label=version)](https://github.com/mdmarinato/DIYexpress/releases/latest)
@@ -21,8 +21,8 @@ Upgrading? Close DIYexpress, extract over your existing folder, and replace the 
 ## Features
 
 - Single-circuit and kit quotes, inventory, compatible alternatives and budget controls.
-- Visible marketplace evidence, selected-variant photos and actual search progress; partial results are preserved when access is blocked.
-- Private mobile browser/PWA access via an optional Rust gateway; no public port by default.
+- Visible marketplace evidence, exact variant/pack prices, optional local OCR hints and actual search progress; partial results are preserved when access is blocked. No external product API is required.
+- One launcher for the desktop dashboard and optional private mobile/PWA access, sharing one collector. No public port by default.
 - EN, PT-BR and ES; local OCR, visual triage, MCP, KiCad BOM and InvenTree interchange are optional.
 
 ## Guides

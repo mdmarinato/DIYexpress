@@ -5,32 +5,56 @@ const validInt=(n,min=0)=>Number.isSafeInteger(n)&&n>=min&&n<=MAX_CENTS
 const iso=(v)=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v))?v:new Date().toISOString()
 function parsePrice(value){
  if(typeof value!=='string')return null
- const input=clean(value,100).replace(/(\d)\s*([.,])\s*(?=\d)/g,'$1$2'),m=/^(?:R\$|BRL)\s*([\d.,]+)(?:\s*\/\s*(?:lote|lot|pack|pacote))?$/i.exec(input);if(!m)return null
+ const input=clean(value,100).replace(/(\d)\s*([.,])\s*(?=\d)/g,'$1$2'),m=/^(?:R\$|BRL)\s*([\d.,]+)(?:\s*\/\s*(?:lote|lot|pack|pacote|peças?|pieces?|pcs?|pçs?|unidades?|units?|un\.?))?$/i.exec(input);if(!m)return null
  const v=m[1];let whole,decimal
  if(/^\d{1,3}(?:\.\d{3})+(?:,\d{2})?$|^\d+(?:,\d{2})?$/.test(v)){[whole,decimal]=v.split(',');whole=whole.replaceAll('.','')}
  else if(/^\d{1,3}(?:,\d{3})+(?:\.\d{2})?$|^\d+(?:\.\d{2})?$/.test(v)){[whole,decimal]=v.split('.');whole=whole.replaceAll(',','')}
  else return null
  const cents=Number(whole)*100+Number(decimal||0);return validInt(cents,1)?cents:null
 }
-function priceBasis(value){return /\/\s*(?:lote|lot|pack|pacote)\s*$/i.test(clean(value,100))?'lot':'display'}
+function priceBasis(value){const text=clean(value,100);return /\/\s*(?:lote|lot|pack|pacote)\s*$/i.test(text)?'lot':/\/\s*(?:peças?|pieces?|pcs?|pçs?|unidades?|units?|un\.?)\s*$/i.test(text)?'unit':'display'}
 function explicitPrice(candidates){
  const values=(Array.isArray(candidates)?candidates:[candidates]).map(v=>clean(v,100)).filter(Boolean)
  if(values.some(v=>/(?:R\$|BRL).*([-–—]|\b(?:a|to|até)\b).*(?:R\$|BRL|\d)/i.test(v)))return ''
  const observed=values.map(v=>({v,c:parsePrice(v)})).filter(x=>x.c!==null)
- return new Set(observed.map(x=>x.c)).size===1?observed[0].v:''
+ if(new Set(observed.map(x=>x.c)).size!==1)return ''
+ const bases=new Set(observed.map(x=>priceBasis(x.v)))
+ if(bases.has('unit')&&bases.has('lot'))return ''
+ return (observed.find(x=>priceBasis(x.v)==='unit')||observed.find(x=>priceBasis(x.v)==='lot')||observed[0])?.v||''
 }
 function quoteEvidence(row={}){
- const offer=(row.offers||[]).find(o=>o.variant&&o.priceCents!=null)||(row.offers||[]).find(o=>o.priceCents!=null)
+ const offer=(row.offers||[]).find(o=>o.variant&&o.packPriceCents!=null)||(row.offers||[]).find(o=>o.variant&&o.priceCents!=null)||(row.offers||[]).find(o=>o.priceCents!=null)
  const priceObserved=offer?.priceCents!=null||parsePrice(row.price)!==null
  const variantObserved=!!offer?.variant,quantityObserved=variantObserved&&Number.isSafeInteger(offer.quantity)&&offer.quantity>0
- return {status:!priceObserved?'price_unreadable':!variantObserved?'variant_unconfirmed':!quantityObserved?'quantity_unknown':'observed_variant',priceObserved,priceBasis:offer?.priceBasis||priceBasis(row.price),variantObserved,quantityObserved,quantityFromTitle:parseQuantity(row.title||row.name),deliveryVerified:offer?.totalCents!=null&&offer?.countryVerified===true}
+ return {status:!priceObserved?'price_unreadable':!variantObserved?'variant_unconfirmed':!quantityObserved?'quantity_unknown':offer?.priceEvidence==='display'?'variant_price_unconfirmed':offer?.priceBasis==='unit'?'pack_price_unknown':'observed_variant',priceObserved,priceBasis:offer?.priceBasis||priceBasis(row.price),priceEvidence:offer?.priceEvidence||'display',packPriceObserved:offer?.packPriceCents!=null,variantObserved,quantityObserved,quantityFromTitle:parseQuantity(row.title||row.name),deliveryVerified:offer?.totalCents!=null&&offer?.countryVerified===true}
 }
 function parseQuantity(value){
  const v=clean(value,200)
  if(!v||/\d+\s*(?:ou|or|a|até|to|[-–/])\s*\d+/i.test(v))return null
- const numbers=[...v.matchAll(/\b(\d{1,5})\s*(?:pcs?\b|pieces?\b|peças?\b|unidades?\b|un\.?\b|unid\.?\b)/gi)].map(m=>Number(m[1]))
+ const numbers=[...v.matchAll(/\b(\d{1,5})\s*(?:pcs?\b|pieces?\b|peças?\b|pçs?\b|unidades?\b|units?\b|un\.?\b|unid\.?\b)/gi)].map(m=>Number(m[1]))
  return numbers.length===1&&numbers[0]>0?numbers[0]:null
 }
+
+// Quantity on an order stepper is a number of packs to buy, not their contents.
+// Accept only a selected SKU's explicit piece count or a separate, labelled product-pack field.
+function packQuantityEvidence(raw,variant,manual){
+ const label=variant?parseQuantity(variant):null
+ const texts=[...(Array.isArray(raw.quantityTexts)?raw.quantityTexts.slice(0,20):[]),...(Array.isArray(raw.packQuantityTexts)?raw.packQuantityTexts.slice(0,20):[]),raw.packQuantityText].map(x=>clean(x,120)).filter(Boolean)
+ const parsed=texts.map(text=>{
+  const unit='(?:pcs?|pieces?|peças?|pçs?|units?|unidades?)'
+  const count='(\\d{1,5})'
+  const prefix='(?:pack(?:age)? (?:quantity|size|contains|includes)|quantity per (?:pack|lot)|(?:contents|pieces) per pack|conteúdo (?:do pacote|da embalagem)|quantidade (?:por pacote|por lote|da embalagem|do pacote)|embalagem contém|lote contém|pacote contém|cantidad por paquete)'
+  const m=new RegExp('^'+prefix+'\\s*:?\\s*'+count+'\\s*'+unit+'$','i').exec(text)||new RegExp('^'+count+'\\s*'+unit+'\\s*(?:/|per|por)\\s*(?:pack|lot|pacote|lote|embalagem)$','i').exec(text)
+  return m&&Number(m[1])>0?{count:Number(m[1]),text}:null
+ }).filter(Boolean)
+ const known=[...new Set(parsed.map(x=>x.count))],packQuantityTexts=[...new Set(parsed.map(x=>x.text))].slice(0,20)
+ if(manual)return {quantity:validInt(raw.quantity,1)&&raw.quantity<=100000?raw.quantity:label,quantitySource:'manual',packQuantityText:null}
+ if(known.length>1||(label!=null&&known.length===1&&known[0]!==label))return {quantity:null,quantitySource:null,packQuantityText:null,packQuantityTexts,quantityConflict:true}
+ if(label!=null&&raw.variantEvidence!=='fixed')return {quantity:label,quantitySource:'selected-label',packQuantityText:known.length?parsed[0].text:null,packQuantityTexts}
+ if(known.length===1)return {quantity:known[0],quantitySource:'explicit-product-pack',packQuantityText:parsed[0].text,packQuantityTexts}
+ return {quantity:validInt(raw.quantity,1)&&raw.quantity<=100000?raw.quantity:null,quantitySource:null,packQuantityText:null}
+}
+
 function parseShipping(value){
  const v=clean(value,160)
  if(/^(?:(?:frete|env[ií]o|entrega)\s*(?:gr[aá]tis|gratuito|gratuita)|free\s+(?:shipping|delivery))$/i.test(v))return 0
@@ -72,23 +96,29 @@ function normalizeOffer(raw={},opts={}){
  const manual=opts.manual===true
  const code=typeof raw.currency==='string'?raw.currency.trim().toUpperCase():null,currency=raw.currency==null?'BRL':code&&/^[A-Z]{3}$/.test(code)?code:null,brl=currency==='BRL'
  const variant=clean(raw.variant||raw.name,120)||null,date=iso(opts.date||raw.date)
- const quantity=validInt(raw.quantity,1)&&raw.quantity<=100000?raw.quantity:parseQuantity(variant)
+ const {quantity,quantitySource,packQuantityText,packQuantityTexts,quantityConflict}=packQuantityEvidence(raw,variant,manual)
  const priceCents=!brl?null:manual?(validInt(raw.cents,1)?raw.cents:null):(parsePrice(raw.price)??(raw.source==='vitrine AliExpress'&&validInt(raw.priceCents,1)?raw.priceCents:null))
  const shippingCents=!brl?null:manual?(validInt(raw.shippingCents)?raw.shippingCents:null):(parseShipping(raw.shippingText)??(raw.source==='vitrine AliExpress'&&validInt(raw.shippingCents)?raw.shippingCents:null))
  const taxCents=!brl?null:manual?(validInt(raw.taxCents)?raw.taxCents:null):(parseTax(raw.taxText)??(raw.source==='vitrine AliExpress'&&validInt(raw.taxCents)?raw.taxCents:null))
  const totalCents=!brl?null:manual?(validInt(raw.totalCents,1)?raw.totalCents:null):(parseDelivered(raw.totalText)??(raw.source==='vitrine AliExpress'&&raw.totalSource==='total com frete e impostos informado na página'&&validInt(raw.totalCents,1)?raw.totalCents:null))
- const priceSource=priceCents!==null?(manual?'conferência manual':'preço de vitrine da página'):null
+ const priceEvidence=manual?'manual':raw.priceEvidence==='variant'&&variant?'variant':'display'
+ const basis=manual?'lot':priceBasis(raw.price)!=='display'?priceBasis(raw.price):['lot','unit'].includes(raw.priceBasis)?raw.priceBasis:'display'
+ const verifiedScope=priceEvidence==='variant'||priceEvidence==='manual'
+ const packPriceCents=verifiedScope&&variant&&quantitySource&&quantity&&!quantityConflict&&basis!=='unit'?priceCents:null
+ const unitPriceCents=verifiedScope&&basis==='unit'?priceCents:packPriceCents!=null?packPriceCents/quantity:null
+ const unitPriceApproximate=unitPriceCents!=null&&!Number.isInteger(unitPriceCents)
+ const priceSource=priceCents!==null?(manual?'conferência manual':priceEvidence==='variant'?'preço observado da variante selecionada':'preço de vitrine da página'):null
  const shippingSource=shippingCents!==null?(manual?'conferência manual':'frete informado na página'):null
  const totalSource=totalCents!==null?(manual?'conferência manual do total entregue':'total com frete e impostos informado na página'):null
- const subtotalCents=priceCents!==null&&shippingCents!==null&&validInt(priceCents+shippingCents)?priceCents+shippingCents:null
- return {variant,quantity,stockEvidence:manual?null:normalizeStock(raw,variant,date),selectedVariantImage:safeImage(raw.selectedVariantImage),targetEvidence:raw.targetEvidence||null,priceBasis:manual?'lot':priceBasis(raw.price)==='lot'||raw.priceBasis==='lot'?'lot':'display',variantEvidence:manual?'manual':variant?'selected':'unknown',taxCents,taxSource:taxCents!==null?(manual?'conferência manual':'impostos informados na página'):null,variantKey:variantKey(variant,quantity),country:knownCountry(raw.country),countryVerified:raw.countryVerified===true&&!!knownCountry(raw.country),seller:clean(raw.seller,100)||null,priceCents,shippingCents,subtotalCents,totalCents,priceSource,shippingSource,totalSource,currency,date,source:manual?'conferência manual':'vitrine AliExpress'}
+ const subtotalCents=basis!=='unit'&&priceCents!==null&&shippingCents!==null&&validInt(priceCents+shippingCents)?priceCents+shippingCents:null
+ return {variant,quantity,quantitySource,packQuantityText,packQuantityTexts:packQuantityTexts||[],priceEvidence,packPriceCents,unitPriceCents,unitPriceApproximate,stockEvidence:manual?null:normalizeStock(raw,variant,date),selectedVariantImage:safeImage(raw.selectedVariantImage),targetEvidence:raw.targetEvidence||null,priceBasis:basis,variantEvidence:manual?'manual':variant?(raw.variantEvidence==='fixed'?'fixed':'selected'):'unknown',taxCents,taxSource:taxCents!==null?(manual?'conferência manual':'impostos informados na página'):null,variantKey:variantKey(variant,quantity),country:knownCountry(raw.country),countryVerified:raw.countryVerified===true&&!!knownCountry(raw.country),seller:clean(raw.seller,100)||null,priceCents,shippingCents,subtotalCents,totalCents,priceSource,shippingSource,totalSource,currency,date,source:manual?'conferência manual':'vitrine AliExpress'}
 }
 function appendHistory(history,id,offer){
  if(!/^\d{7,20}$/.test(String(id))||!offer||!validInt(offer.priceCents,1))return
- const row={variant:clean(offer.variant,120)||null,quantity:validInt(offer.quantity,1)&&offer.quantity<=100000?offer.quantity:null,seller:clean(offer.seller,100)||null,country:knownCountry(offer.country),countryVerified:offer.countryVerified===true&&!!knownCountry(offer.country),priceCents:offer.priceCents,shippingCents:validInt(offer.shippingCents)?offer.shippingCents:null,taxCents:validInt(offer.taxCents)?offer.taxCents:null,subtotalCents:validInt(offer.subtotalCents)?offer.subtotalCents:null,totalCents:validInt(offer.totalCents,1)?offer.totalCents:null,date:iso(offer.date),source:offer.source==='conferência manual'?'conferência manual':'vitrine AliExpress'}
+ const row={variant:clean(offer.variant,120)||null,quantity:validInt(offer.quantity,1)&&offer.quantity<=100000?offer.quantity:null,seller:clean(offer.seller,100)||null,country:knownCountry(offer.country),countryVerified:offer.countryVerified===true&&!!knownCountry(offer.country),priceCents:offer.priceCents,priceEvidence:offer.priceEvidence||'display',priceBasis:offer.priceBasis||'display',packPriceCents:validInt(offer.packPriceCents,1)?offer.packPriceCents:null,quantitySource:offer.quantitySource||null,shippingCents:validInt(offer.shippingCents)?offer.shippingCents:null,taxCents:validInt(offer.taxCents)?offer.taxCents:null,subtotalCents:validInt(offer.subtotalCents)?offer.subtotalCents:null,totalCents:validInt(offer.totalCents,1)?offer.totalCents:null,date:iso(offer.date),source:offer.source==='conferência manual'?'conferência manual':'vitrine AliExpress'}
  row.variantKey=variantKey(row.variant,row.quantity)
  const previous=Array.isArray(history[id])?history[id]:[]
- const filtered=previous.filter(x=>!(x.variantKey===row.variantKey&&x.date===row.date&&x.priceCents===row.priceCents&&x.source===row.source&&(x.country??null)===row.country&&x.totalCents===row.totalCents&&x.shippingCents===row.shippingCents&&(x.taxCents??null)===row.taxCents))
+ const filtered=previous.filter(x=>!(x.variantKey===row.variantKey&&x.date===row.date&&x.priceCents===row.priceCents&&(x.priceBasis||'display')===row.priceBasis&&(x.priceEvidence||'display')===row.priceEvidence&&x.source===row.source&&(x.country??null)===row.country&&x.totalCents===row.totalCents&&x.shippingCents===row.shippingCents&&(x.taxCents??null)===row.taxCents))
  const latest=filtered.concat(row)
  const keys=[...new Set(latest.slice().reverse().map(x=>x.variantKey+'|'+(x.country||'')))].slice(0,50)
  const bounded=[]
@@ -157,4 +187,4 @@ function normalizeSpecifications(raw){
  return out
 }
 
-module.exports={priceBasis,explicitPrice,quoteEvidence,normalizeQuality,normalizeSpecifications,normalizeCountry,normalizePostal,knownCountry,MAX_CENTS,clean,parsePrice,parseQuantity,parseShipping,parseDelivered,normalizeOffer,safeImage,imagesFrom,appendHistory,normalizeCep}
+module.exports={priceBasis,explicitPrice,quoteEvidence,normalizeQuality,normalizeSpecifications,normalizeCountry,normalizePostal,knownCountry,packQuantityEvidence,MAX_CENTS,clean,parsePrice,parseQuantity,parseShipping,parseDelivered,normalizeOffer,safeImage,imagesFrom,appendHistory,normalizeCep}

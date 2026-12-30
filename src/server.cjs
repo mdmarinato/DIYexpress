@@ -9,18 +9,30 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
  visualService ||= createVisualService({lookupListing:id=>crawler.catalog().find(x=>String(x.id)===id)})
  const token=crypto.randomBytes(32).toString('hex')
  let active=null, closing=false, lastSeen=Date.now(),server
+ const closingCallbacks=new Set()
  const localState=path.join(root,'src','app-state.json'),legacyLocalState=path.join(root,'src','estado-local.json')
  function send(res,status,data,type='application/json; charset=utf-8'){
   const body=type.startsWith('application/json')?JSON.stringify(data):data
   res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: https://*.alicdn.com https://*.aliexpress-media.com https://*.aliexpress.com; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"})
   res.end(body)
  }
- function close(){if(closing)return;closing=true;crawler.cancel();clearInterval(timer);server.close();if(active)active.finally(()=>{}).catch(()=>{})}
+ function onClosing(fn){if(closing){fn();return ()=>{}}closingCallbacks.add(fn);return ()=>closingCallbacks.delete(fn)}
+ function close(){
+  if(closing)return;closing=true
+  for(const fn of closingCallbacks){try{fn()}catch{}}
+  closingCallbacks.clear()
+  crawler.cancel();clearInterval(timer)
+  // Keep the exclusive desktop bind until the collector has finished cancellation
+  // and its last checkpoint write. Reject further requests during that drain.
+  const finish=()=>server.close()
+  if(active)active.then(finish,finish);else finish()
+ }
  function run(opt){if(active)throw Error('Pesquisa já em andamento.');active=crawler.start(opt).catch(()=>{}).finally(()=>active=null)}
  server=http.createServer(async(req,res)=>{
   try{
    const port=server.address()?.port, host='127.0.0.1:'+port, origin='http://'+host
    if(req.headers.host!==host||req.socket.remoteAddress!=='127.0.0.1'||(req.headers.origin&&req.headers.origin!==origin)||req.headers['sec-fetch-site']==='cross-site')return send(res,403,{error:'Acesso local inválido.'})
+   if(closing)return send(res,503,{error:'Host is shutting down; wait for the collector to finish.'})
    lastSeen=Date.now()
    const url=new URL(req.url,origin)
    if(url.search)return send(res,400,{error:'Parâmetros não aceitos.'})
@@ -50,7 +62,8 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
     crawler.recordVariant(String(data.id),{name:data.name,cents:data.cents,quantity:data.quantity,shippingCents:data.shippingCents,taxCents:data.taxCents,totalCents:data.deliveredCents??data.totalCents,seller:data.seller,country:data.country,countryVerified:data.countryVerified===true});return send(res,200,{ok:true})
    }
    if(url.pathname!=='/api/command')return send(res,404,{error:'Comando não encontrado.'})
-   const country=normalizeCountry(data.country),postalCode=normalizePostal(country,data.postalCode??data.cep);const sessionOpt={country,...(postalCode?{postalCode}:{})}
+   const country=normalizeCountry(data.country),postalCode=normalizePostal(country,data.postalCode??data.cep);const sessionOpt={country,...(postalCode?{postalCode}:{}),...(data.confirmAccessRestored===true?{confirmAccessRestored:true}:{})}
+   if(crawler.status().state==='blocked'&&['start','resume','retry','refresh'].includes(data.action)&&data.confirmAccessRestored!==true)return send(res,409,{error:'Aguarde a loja liberar o acesso antes de retomar.'})
    switch(data.action){
     case 'start':{
      const opt={...sessionOpt,refresh:data.refresh===true}
@@ -60,7 +73,7 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
      if(!opt.term&&!opt.groups?.length&&!opt.terms?.length)return send(res,400,{error:'Informe uma busca ou categorias válidas.'})
      run(opt);break}
     case 'pause':crawler.pause();break
-    case 'resume':if(crawler.status().state==='blocked'&&data.confirmAccessRestored!==true)return send(res,409,{error:'Aguarde a loja liberar o acesso antes de retomar.'});if(!crawler.resume())run({resume:true,...sessionOpt});break
+    case 'resume':if(!crawler.resume())run({resume:true,...sessionOpt});break
     case 'retry':run({retry:true,...sessionOpt});break
     case 'refresh':if(!Array.isArray(data.ids)||!data.ids.length||data.ids.length>50||data.ids.some(x=>typeof x!=='string'||!/^\d{7,20}$/.test(x)))return send(res,400,{error:'Anúncios inválidos para atualização.'});run({ids:data.ids,refresh:true,...sessionOpt});break
     case 'cancel':crawler.cancel();break
@@ -71,8 +84,22 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
   }catch(e){if(!res.headersSent)send(res,400,{error:String(e.message).split('\n')[0].slice(0,160)})}
  })
  const timer=setInterval(()=>{if(!keepAlive&&Date.now()-lastSeen>120000&&!visualService.isBusy?.()){close()}},15000);timer.unref()
- function listen(){return new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>{let url='http://127.0.0.1:'+server.address().port+'/';if(launch&&process.platform==='win32'){spawn('rundll32.exe',['url.dll,FileProtocolHandler',url],{stdio:'ignore',windowsHide:true}).unref()}resolve(url)})})}
- return {listen,close,server}
+ function listen(port=0){return new Promise((resolve,reject)=>{
+  if(closing){reject(Error('Host is shutting down.'));return}
+  server.once('error',reject)
+  server.listen(port,'127.0.0.1',()=>{
+   server.removeListener('error',reject)
+   const url='http://127.0.0.1:'+server.address().port+'/'
+   if(launch&&process.platform==='win32'){
+    const opener=spawn('rundll32.exe',['url.dll,FileProtocolHandler',url],{stdio:'ignore',windowsHide:true})
+    opener.once('error',()=>console.warn('Could not open the desktop browser automatically. Open the printed URL.'))
+    opener.unref()
+   }
+   resolve(url)
+  })
+ })}
+ return {listen,close,onClosing,server}
 }
-if(require.main===module){const app=makeServer({launch:true});app.listen().then(url=>console.log('DIYexpress: '+url+' (Ctrl+C to exit)')).catch(e=>{console.error('Could not start the local DIYexpress server.');process.exitCode=1});process.on('SIGINT',()=>app.close());process.on('SIGTERM',()=>app.close())}
 module.exports={makeServer}
+// The Node package start script and both Windows launchers use one supervisor.
+if(require.main===module)require('./mobile-host.cjs').main().catch(e=>{console.error(e.message);process.exitCode=1})

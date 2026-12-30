@@ -1,0 +1,73 @@
+'use strict'
+// Standalone smoke for a disposable extracted release. On Windows this runs
+// the real .cmd launcher, not an imported server object or a checkout binary.
+const assert=require('node:assert/strict'),fs=require('node:fs'),net=require('node:net'),path=require('node:path'),{spawn,spawnSync}=require('node:child_process')
+const windows=process.platform==='win32',desktopPort=8786
+const wait=ms=>new Promise(r=>setTimeout(r,ms))
+async function reservePort(port=0){
+ const socket=net.createServer()
+ await new Promise((resolve,reject)=>socket.once('error',reject).listen(port,'127.0.0.1',resolve))
+ const assigned=socket.address().port
+ await new Promise(resolve=>socket.close(resolve))
+ return assigned
+}
+async function until(fn,message,ms=15000){
+ const end=Date.now()+ms
+ do{try{if(await fn())return}catch{}await wait(80)}while(Date.now()<end)
+ throw Error(message)
+}
+const request=(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(2000)})
+async function main(){
+ assert.ok(process.argv[2],'Pass the disposable extracted release directory.')
+ const root=path.resolve(process.argv[2]),binary=path.join(root,'mobile-gateway','bin',windows?'diyexpress-mobile.exe':'diyexpress-mobile')
+ for(const p of [binary,path.join(root,'src','mobile-host.cjs'),path.join(root,'start DIYexpress.cmd')])assert.ok(fs.statSync(p).isFile(),'Missing release file')
+ await reservePort(desktopPort) // fail safely if another host is already running
+ const port=await reservePort(),desktop='http://127.0.0.1:'+desktopPort,mobile='http://127.0.0.1:'+port
+ const env={...process.env}
+ // Force the gateway bundled in the extracted directory, not the CI checkout.
+ delete env.DIYEXPRESS_GATEWAY_BIN;delete env.DIYEXPRESS_MOBILE_TEST_BIN
+ delete env.DIYEXPRESS_MOBILE_ORIGIN;delete env.DIYEXPRESS_MOBILE_PORT
+ const args=windows?['/d','/s','/c','call "start DIYexpress.cmd" --port '+port]:[path.join(root,'src','mobile-host.cjs'),'--port',String(port)]
+ const child=spawn(windows?(process.env.ComSpec||'cmd.exe'):process.execPath,args,{cwd:root,env,stdio:['ignore','pipe','pipe'],windowsHide:true,windowsVerbatimArguments:windows})
+ let output='',finished=false,code=null,spawnError=null
+ child.stdout.on('data',data=>{output=(output+data.toString('utf8')).slice(-65536)})
+ child.stderr.on('data',()=>{}) // never log pairing codes or private settings on failure
+ child.once('error',e=>{spawnError=e;finished=true})
+ child.once('exit',value=>{finished=true;code=value})
+ let desktopToken=null
+ const stopHost=()=>request(desktop+'/api/command',{method:'POST',headers:{Origin:desktop,'Content-Type':'application/json','X-DIYexpress-Session':desktopToken},body:JSON.stringify({action:'exit'})})
+ try{
+  await until(()=>finished||/Pairing code\s*:\s*[a-f0-9]{32}/.test(output),'Packaged launcher did not announce gateway readiness.')
+  assert.ok(!finished&&!spawnError,'Packaged launcher exited before the gateway was ready.')
+  const pair=output.match(/Pairing code\s*:\s*([a-f0-9]{32})/)[1]
+  assert.ok(output.includes('Desktop URL  : '+desktop+'/'),'Desktop URL not announced by unified host.')
+  assert.ok(output.includes('Mobile URL   : '+mobile),'Mobile URL not announced by unified host.')
+  let response=await request(desktop+'/api/session')
+  assert.equal(response.status,200)
+  desktopToken=(await response.json()).token
+  assert.match(desktopToken,/^[a-f0-9]{64}$/)
+  response=await request(mobile+'/api/status')
+  assert.equal(response.status,401,'Remote read must require pairing.')
+  response=await request(mobile+'/pair',{method:'POST',headers:{Origin:mobile,'Content-Type':'application/json'},body:JSON.stringify({code:pair})})
+  assert.equal(response.status,200,'Pairing failed.')
+  const cookie=response.headers.get('set-cookie').split(';')[0],remoteHeaders={Cookie:cookie}
+  response=await request(mobile+'/api/session',{headers:remoteHeaders})
+  const remote=await response.json();assert.equal(response.status,200);assert.equal(remote.remote,true);assert.notEqual(remote.token,desktopToken)
+  const [a,b]=await Promise.all([request(desktop+'/api/status').then(r=>r.json()),request(mobile+'/api/status',{headers:remoteHeaders}).then(r=>r.json())])
+  assert.equal(b.state,a.state);assert.equal(b.catalogRevision,a.catalogRevision)
+  response=await stopHost()
+  assert.equal(response.status,200)
+  await until(()=>finished,'Desktop Exit did not terminate the packaged launcher.')
+  assert.equal(code,0)
+  // A successful fresh bind proves both ports were released.
+  await until(async()=>{await reservePort(desktopPort);await reservePort(port);return true},'Desktop or mobile port remained bound.')
+  console.log('PASS: extracted release launcher, desktop + bundled Rust gateway, authorized pairing, shared status, clean exit.')
+ }finally{
+  if(!finished&&desktopToken){try{await stopHost();await until(()=>finished,'Cleanup timeout.',3000)}catch{}}
+  if(!finished){
+   if(windows&&child.pid)spawnSync('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{stdio:'ignore',windowsHide:true,timeout:5000})
+   else child.kill('SIGTERM')
+  }
+ }
+}
+main().catch(e=>{console.error('Packaged runtime smoke failed: '+String(e.message).split('\n')[0]);process.exitCode=1})

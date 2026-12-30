@@ -111,6 +111,9 @@ jobs:
           python -m zipfile -e "dist/DIYexpress-$version.zip" "Bancada com espaços e acentuação"
           cd "Bancada com espaços e acentuação/src"
           node crawler.cjs --offline
+      - name: Start, pair and stop the packaged unified runtime
+        shell: bash
+        run: node src/runtime-smoke.cjs "Bancada com espaços e acentuação"
       - name: Verify Windows launcher in extracted package
         if: runner.os == 'Windows'
         shell: pwsh

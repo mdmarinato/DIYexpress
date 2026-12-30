@@ -116,7 +116,7 @@ function skuSnapshot({group,option}){
   const label=(e.getAttribute('title')||e.getAttribute('aria-label')||e.querySelector('[title]')?.getAttribute('title')||e.innerText||e.querySelector('img')?.alt||e.alt||'').trim()
   if(!label||label.length>120)continue
   const image=e.matches('img')?e:e.querySelector('img')
-  const info={index:all.indexOf(e),label,disabled:e.matches('[disabled],[aria-disabled="true"]')||/disabled|sold-out|unavailable/i.test(e.className),selected:e.matches('[aria-selected="true"],[aria-checked="true"]')||/(?:--selected(?:--|\b)|--active(?:--|\b)|\bselected\b)/.test(e.className),image:image?.currentSrc||image?.src||image?.getAttribute('data-src')||null}
+  const info={index:all.indexOf(e),label,disabled:e.matches('[disabled],[aria-disabled="true"]')||/disabled|sold-out|unavailable/i.test(e.className),selected:e.matches('[aria-selected="true"],[aria-checked="true"],[aria-pressed="true"],[data-selected="true"]')||/(?:--selected(?:--|\b)|--active(?:--|\b)|\bselected\b)/.test(e.className),image:image?.currentSrc||image?.src||image?.getAttribute('data-src')||null}
   if(!groups.has(g))groups.set(g,[]);groups.get(g).push(info)
  }
  return {groups:[...groups.values()].filter(x=>x.length),overflow:groups.size>20}
@@ -130,13 +130,66 @@ function exactTitle(t,title){
  if(t.family==='jack'&&(/\b(?:trs|stereo|estereo|male|macho|masculino)\b/.test(s)||!/\b(?:6[.,]35\s*(?:mm)?|6[.,]5\s*(?:mm)?|p10|1\/4)\b/.test(s)))return false
  return true
 }
-function onlyPack(label){return /^\s*\d{1,5}\s*(?:pcs?|pieces?|pecas?|p[çc]s?|unidades?)\s*$/i.test(normalize(label))?parseQuantity(label):null}
+function onlyPack(label){return /^(?:(?:pack of|package of|pacote de|lote de)\s+)?\d{1,5}\s*(?:pcs?|pieces?|pecas?|pcs?|unidades?|units?)$/i.test(normalize(label).trim())?parseQuantity(label):null}
+function selectedSkuEvidence(snapshot){
+ const groups=snapshot?.groups||[]
+ if(snapshot?.overflow||!groups.length)return null
+ const selected=groups.map(group=>group.filter(option=>option.selected&&!option.disabled))
+ if(selected.some(group=>group.length!==1))return null
+ const values=selected.flat(),labels=values.map(x=>x.label)
+ if(new Set(labels).size!==labels.length||labels.join(' / ').length>120)return null
+ const images=[...new Set(values.map(x=>safeImage(x.image)).filter(Boolean))]
+ return {label:labels.join(' / '),image:images.length===1?images[0]:null,labels}
+}
+// Support an independent exact nominal/model axis and a distinct explicit pack
+// axis. Unknown or unobserved axes must never be guessed, nor purchased.
+async function chooseIndependentPackSku(page,target,guard,snap,evidence){
+ if(snap.overflow||snap.groups.length!==2||!selectedSkuEvidence(snap)||snap.groups.some(g=>g.length>150))return {...evidence,status:'multi_axis'}
+ const plans=snap.groups.map((group,index)=>({group,index,pack:group.every(x=>onlyPack(x.label)!=null),exact:group.filter(x=>!x.disabled&&matchesTarget(target,x.label))}))
+ const packs=plans.filter(x=>x.pack),specs=plans.filter(x=>!x.pack)
+ if(packs.length!==1||specs.length!==1||specs[0].exact.length!==1)return {...evidence,status:'multi_axis'}
+ const spec=specs[0],pack=packs[0],available=pack.group.filter(x=>!x.disabled)
+ if(!available.length)return {...evidence,status:'unresolved'}
+ const min=Math.min(...available.map(x=>onlyPack(x.label))),packMatches=available.filter(x=>onlyPack(x.label)===min)
+ if(packMatches.length!==1)return {...evidence,status:'no_unique_match'}
+ const choices=new Map([[spec.index,spec.exact[0].label],[pack.index,packMatches[0].label]]),labels=snap.groups.map((_,i)=>choices.get(i))
+ if(labels.join(' / ').length>120)return {...evidence,status:'unresolved'}
+ let changed=false
+ // Select the exact specification before the pack because it can change offer availability.
+ for(const axis of [spec.index,pack.index]){
+  await guard(page)
+  const current=await inspectSku(page)
+  if(current.overflow||current.groups.length!==2||!selectedSkuEvidence(current))return {...evidence,status:'unresolved'}
+  const g=current.groups[axis],original=snap.groups[axis]
+  if(g.length!==original.length||g.some((x,i)=>x.label!==original[i].label))return {...evidence,status:'unresolved'}
+  const matches=g.filter(x=>x.label===choices.get(axis)&&!x.disabled)
+  if(matches.length!==1)return {...evidence,status:'unresolved'}
+  const option=matches[0]
+  if(option.selected)continue
+  const control=page.locator(OPTION).nth(option.index)
+  if(!await control.isVisible())return {...evidence,status:'unresolved'}
+  await control.click({timeout:2500});changed=true
+  let verified=false
+  for(let i=0;i<10;i++){
+   await new Promise(r=>setTimeout(r,250));await guard(page)
+   const again=await inspectSku(page),sel=again.groups.length===2&&again.groups[axis].filter(x=>x.selected&&!x.disabled)
+   if(sel&&sel.length===1&&sel[0].label===choices.get(axis)){verified=true;break}
+  }
+  if(!verified)return {...evidence,status:'unresolved'}
+ }
+ await guard(page)
+ const actual=selectedSkuEvidence(await inspectSku(page))
+ if(!actual||actual.label!==labels.join(' / '))return {...evidence,status:'unresolved'}
+ return {...evidence,status:changed?'matched':'already_selected',selectedVariant:actual.label,selectedVariantImage:actual.image,selectionBasis:'exact-option-independent-pack'}
+}
 async function chooseSku(page,target,guard,{title=''}={}){
  const evidence={term:target?.term||'',signature:target?.signature||null,status:'unsupported',selectedVariant:null}
  if(!target?.signature)return evidence
  if(!target.required&&!target.model&&!target.board&&!target.polarity&&!target.pair&&!target.dims&&!target.potCode&&!target.gauge&&!target.mass)return {...evidence,status:'unresolved'}
  const snap=await inspectSku(page),visible=snap.groups
- if(snap.overflow||visible.length!==1)return {...evidence,status:visible.length||snap.overflow?'multi_axis':'not_found'}
+ if(snap.overflow)return {...evidence,status:'multi_axis'}
+ if(visible.length===2)return chooseIndependentPackSku(page,target,guard,snap,evidence)
+ if(visible.length!==1)return {...evidence,status:visible.length?'multi_axis':'not_found'}
  if(visible[0].length>150)return {...evidence,status:'unresolved'}
  let matches=visible[0].filter(x=>!x.disabled&&matchesTarget(target,x.label)),selectionBasis='exact-option'
  if(!matches.length&&exactTitle(target,title)&&visible[0].every(x=>onlyPack(x.label)!=null)){
@@ -159,4 +212,4 @@ async function chooseSku(page,target,guard,{title=''}={}){
  }
  return {...evidence,status:'unresolved'}
 }
-module.exports={parseTarget,matchesTarget,relevantTitle,discoveryScore,chooseSku,inspectSku}
+module.exports={parseTarget,matchesTarget,relevantTitle,discoveryScore,chooseSku,inspectSku,selectedSkuEvidence,exactTitle}

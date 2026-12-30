@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.9.0
+
+- One desktop launcher and private Rust gateway share a single collector, with safe gateway restart and synchronized active quote progress.
+- Verified variant/pack evidence is required for automatic quote amounts; listing prices and OCR-only observations stay reviewable and pending.
+- More robust country, postal and currency selection through visible controls; pause immediately on explicit marketplace access denial and preserve checkpoint.
+- No external product API or paid service required.
+
 ## 3.8.0
 
 - Optional, private Rust gateway and installable browser PWA for mobile and desktop; pairing, narrow routes, exact origin checks, public-only offline shell, remote connection recovery and revision-based catalog sync.

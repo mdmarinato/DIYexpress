@@ -172,3 +172,42 @@ test('a visible store-owned iframe traffic notice also stops before product or p
   await assert.rejects(read(p,{id:'87654321'},{country:'BR',postalCode:'87654321'}),e=>e.code==='unusual_traffic')
  })
 })
+
+test('chosen spec and separately explicit pack selectors yield exact combination and observed price', {skip:!chrome},async()=>{
+ const {parseTarget}=require('./sku-target.cjs')
+ await fixture('<h1>Capacitor film assortment</h1><div data-role="product-current-price" id="price">R$ 9,90</div><div data-role="sku-group"><button data-role="sku-option" aria-selected="true">470nF</button><button data-role="sku-option" aria-selected="false">47nF<img src="https://ae01.alicdn.com/kf/spec.jpg"></button></div><div data-role="sku-group"><button data-role="sku-option" aria-selected="false">10pcs</button><button data-role="sku-option" aria-selected="true">20pcs</button></div><button id="cart">Comprar</button><script>document.querySelectorAll("[data-role=sku-option]").forEach(b=>b.onclick=()=>{b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-selected","false"));b.setAttribute("aria-selected","true");const selected=[...document.querySelectorAll("[aria-selected=true]")].map(e=>e.innerText.trim()).join(" / ");document.querySelector("#price").textContent=selected==="47nF / 10pcs"?"R$ 3,90":selected==="47nF / 20pcs"?"R$ 6,90":"R$ 9,90"});document.querySelector("#cart").onclick=()=>document.body.dataset.cart="yes"</script>',async p=>{
+  const d=await read(p,{id:'12345678',target:parseTarget('47nF film capacitor')})
+  const offer=d.offers[0]
+  assert.equal(d.targetEvidence.status,'matched');assert.equal(offer.variant,'47nF / 10pcs');assert.equal(offer.quantity,10);assert.equal(offer.packPriceCents,390);assert.equal(offer.unitPriceCents,39);assert.equal(offer.priceEvidence,'variant');assert.equal(offer.selectedVariantImage,'https://ae01.alicdn.com/kf/spec.jpg');assert.equal(await p.locator('body').getAttribute('data-cart'),null)
+ })
+})
+test('explicit visible product pack label supplies quantity; order quantity and title do not prove pack content',{skip:!chrome},async()=>{
+ const html='<h1>Resistor 10K pack of 100</h1><div data-role="product-current-price">R$ 9,90</div><div data-role="sku-group"><button data-role="sku-option" aria-selected="true">10K</button></div><div data-role="pack-quantity">Package quantity: 10 pieces</div><div class="quantity--selector"><input type="number" value="1"></div>'
+ await fixture(html,async p=>{const o=(await read(p,{id:'12345678'})).offers[0];assert.equal(o.quantity,10);assert.equal(o.quantitySource,'explicit-product-pack');assert.equal(o.packPriceCents,990)})
+ await fixture(html.replace('<div data-role="pack-quantity">Package quantity: 10 pieces</div>',''),async p=>{const o=(await read(p,{id:'12345678'})).offers[0];assert.equal(o.quantity,null);assert.equal(o.packPriceCents,null);assert.equal(o.unitPriceCents,null)})
+})
+test('late visible unusual-traffic modal after readable price halts before another product is navigated',{skip:!chrome},async()=>{
+ const {createCrawler}=require('./crawler.cjs'),fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+ const {chromium}=require('playwright-core'),browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox']})
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'diy-late-block-')),file=path.join(dir,'state.json'),page=await browser.newPage(),visited=[],ids=['87654321','87654322','87654323']
+ try{
+  await page.route('**/*',r=>{if(!r.request().isNavigationRequest())return r.abort();const id=new URL(r.request().url()).pathname.match(/\/item\/(\d+)\.html/)?.[1];visited.push(id)
+   const warn=id===ids[1]?'<script>setTimeout(()=>{const d=document.createElement("div");d.setAttribute("role","dialog");d.textContent="We have detected unusual traffic from your network, please try again later.";document.body.append(d)},1100)</script>':''
+   return r.fulfill({contentType:'text/html',body:'<h1>Resistor 10k</h1><div class="product-price-value">R$ 2,00</div>'+warn})})
+  const c=createCrawler({file,render:false,delay:0,reader:(t,ctx)=>read(page,t,{...ctx,country:null,postalCode:null})}),s=await c.start({ids})
+  assert.deepEqual(visited,ids.slice(0,2));assert.equal(s.state,'blocked');assert.equal(s.errorCode,'unusual_traffic');assert.equal(s.done,1);assert.equal(s.metrics.retries,0);assert.equal(s.metrics.blocked,1)
+  const saved=JSON.parse(fs.readFileSync(file,'utf8'));assert(saved.details[ids[0]]);assert(!saved.details[ids[1]]);assert(!saved.details[ids[2]])
+ }finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
+})
+test('fixed compatible listing needs a separately explicit pack field, not just quantity in title',{skip:!chrome},async()=>{
+ const {parseTarget}=require('./sku-target.cjs'),target=parseTarget('47nF film capacitor')
+ const html='<h1>47nF film capacitor 10pcs</h1><div data-role="product-current-price">R$ 3,90</div>'
+ await fixture(html+'<div data-role="pack-quantity">10pcs</div>',async page=>{
+  const d=await read(page,{id:'12345678',target}),o=d.offers[0]
+  assert.equal(d.targetEvidence.status,'fixed_listing');assert.equal(o.variantEvidence,'fixed');assert.equal(o.quantitySource,'explicit-product-pack');assert.equal(o.quantity,10);assert.equal(o.packPriceCents,390)
+ })
+ await fixture(html,async page=>{
+  const d=await read(page,{id:'12345678',target}),o=d.offers[0]
+  assert.equal(d.targetEvidence.status,'not_found');assert.equal(o.priceEvidence,'display');assert.equal(o.packPriceCents,null)
+ })
+})
