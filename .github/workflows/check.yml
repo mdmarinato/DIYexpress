@@ -40,13 +40,13 @@ jobs:
         shell: bash
         run: |
           python scripts/package.py dist
-          python -m zipfile -e dist/DIYexpress-3.4.1.zip "Bancada com espaços e acentuação"
+          python -m zipfile -e dist/DIYexpress-3.5.0.zip "Bancada com espaços e acentuação"
           cd "Bancada com espaços e acentuação/src"
-          node ali.cjs --offline
+          node crawler.cjs --offline
       - name: Verify Windows launcher in extracted package
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           Set-Location "Bancada com espaços e acentuação"
-          & .\INICIAR.cmd --verificar
+          & '.\Start DIYexpress.cmd' --verify
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

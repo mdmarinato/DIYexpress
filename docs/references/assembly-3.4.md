@@ -79,8 +79,8 @@ circuit designs, not verified marketplace listings. The assembly recommendation
 cannot certify seller variants, actual dimensions, pad fit, current capacity,
 thermal behavior, wiring, electrical function or performance.
 
-For the original nine circuits, see [Circuitos.txt](../Circuitos.txt) and
-[technical sources](FONTES.md). The three passive additions are documented in
+For the original nine circuits, see [circuits.txt](../circuits.txt) and
+[technical sources](SOURCES.md). The three passive additions are documented in
 [catalog-3.3.md](catalog-3.3.md); notably the RL low-pass has a comparatively
 low input impedance (~147 Ω before coil resistance), so requires a suitable
 current-capable buffered source. For CD40106BE and CD4017BE, consult the

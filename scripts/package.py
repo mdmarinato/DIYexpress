@@ -1,4 +1,4 @@
-"""Gera ZIP Windows versionado, somente código de execução e dependências fixadas."""
+"""Build the versioned Windows ZIP with runtime files and pinned dependencies."""
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import hashlib, json, sys
@@ -7,12 +7,12 @@ dest=Path(sys.argv[1] if len(sys.argv)>1 else root/'dist').resolve()
 dest.mkdir(parents=True,exist_ok=True)
 version=json.loads((root/'src/package.json').read_text())['version']
 name=f'DIYexpress-{version}.zip'
-files=[root/'INICIAR.cmd',root/'README.md',root/'Painel.html',root/'CHANGELOG.md',root/'AGENTS.md']
+files=[root/'Start DIYexpress.cmd',root/'README.md',root/'Dashboard.html',root/'CHANGELOG.md',root/'AGENTS.md']
 files += [p for p in (root/'docs').rglob('*') if p.is_file() and p.suffix!='.cjs']
-files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('abrir.cjs','ali.cjs','carrinho.cjs','livre.cjs','registro.cjs','server.cjs','modelo.html','optimizer.js','bom.js','sourcing.js','providers.js','circuit.js','kit.js','offer-data.cjs','market-locale.cjs','sku-target.cjs','search-url.js','buscas.txt','links.json','historico.txt','package.json','package-lock.json')]
+files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('browser.cjs','crawler.cjs','cart.cjs','search-cli.cjs','report.cjs','server.cjs','agent.cjs','mcp.cjs','dashboard-template.html','optimizer.js','bom.js','sourcing.js','providers.js','circuit.js','kit.js','offer-data.cjs','market-locale.cjs','sku-target.cjs','search-url.js','search-queries.txt','links.json','listing-history.txt','package.json','package-lock.json')]
 for dep in ('playwright-core','yazl','buffer-crc32'):
  folder=root/'src/node_modules'/dep
- if not (folder/'package.json').is_file():raise SystemExit(f'Dependência ausente: {dep}')
+ if not (folder/'package.json').is_file():raise SystemExit(f'Missing dependency: {dep}')
  files += [p for p in folder.rglob('*') if p.is_file()]
 out=dest/name
 with ZipFile(out,'w',ZIP_DEFLATED,compresslevel=8) as z:
@@ -26,8 +26,8 @@ with ZipFile(out,'w',ZIP_DEFLATED,compresslevel=8) as z:
   z.writestr(member,data,compress_type=ZIP_DEFLATED,compresslevel=8)
 with ZipFile(out) as z:
  assert z.testzip() is None
- assert 'INICIAR.cmd' in z.namelist()
- assert not any('progresso.json' in p or 'estado-local.json' in p or 'PROMPT-DOT' in p for p in z.namelist())
+ assert 'Start DIYexpress.cmd' in z.namelist()
+ assert not any(any(n in p for n in ('progress.json','app-state.json','progresso.json','estado-local.json')) or 'PROMPT-DOT' in p for p in z.namelist())
 digest=hashlib.sha256(out.read_bytes()).hexdigest()
 (dest/'SHA256SUMS.txt').write_text(f'{digest}  {name}\n')
 print(digest,name)

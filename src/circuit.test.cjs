@@ -13,7 +13,7 @@ test('CSV documentado soma valores equivalentes e usa componentes conhecidos',()
 })
 test('Estoque em texto e CSV de ponto e vírgula: extras e novos valores são estáveis',()=>{
   const a=parse('R 4k7 2\nL 10mH 3\nIC TL074 1\nD 1N4148 2',{filename:'estoque.txt'})
-  const b=parse('type;value;qty\nR;4700;2\nL;0.01H;3\nIC;tl074;1\nD;1N4148;2',{filename:'estoque.csv'})
+  const b=parse('type;value;qty\nR;4700;2\nL;0.01H;3\nIC;tl074;1\nD;1N4148;2',{filename:'inventory.csv'})
   assert.deepEqual(a.parts,b.parts)
   assert.equal(a.parts.D,2)
   assert.ok(codes(a).every(k=>/^[A-Z][A-Z0-9_-]{0,31}$/.test(k)))
@@ -91,7 +91,7 @@ test('JSON reconhecido do Circuit2DSP: version 1 e campos oficiais, envelope gra
   assert.equal(bad.parts.R10,undefined)
 })
 test('JSON de inspeção provisória, XML e dados inesperados são bloqueados',()=>{
-  assert.throws(()=>parse(JSON.stringify({mode:'image',components:[]}),{filename:'inspecao.json'}),/grafo reconhecido/i)
+  assert.throws(()=>parse(JSON.stringify({mode:'image',components:[]}),{filename:'inspection.json'}),/grafo reconhecido/i)
   assert.throws(()=>parse('<export><components/></export>',{filename:'ki.xml'}),/XML/i)
   assert.throws(()=>parse('x'.repeat(500001),{}),/grande/i)
   assert.throws(()=>parse('type,value,qty\nR,10k,1000000',{format:'csv'}),/quantidade/i)

@@ -85,5 +85,5 @@ EXPANSION IDEAS
 • Workbench: compare solderless options before buying soldering tools.
 
 Expansions need their own documented BOM. Project coverage in the dashboard
-refers to the nine experiments in Circuitos.txt. Until physical tests exist,
+refers to the nine experiments in circuits.txt. Until physical tests exist,
 each remains a prototype requiring validation.

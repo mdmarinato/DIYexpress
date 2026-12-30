@@ -8,7 +8,7 @@ function findChrome(executable){
  const windows=[process.env.ProgramFiles,process.env['ProgramFiles(x86)'],process.env.LOCALAPPDATA].filter(Boolean).map(d=>path.join(d,'Google','Chrome','Application','chrome.exe'))
  const candidates=executable?[executable]:[process.env.CHROME_PATH,...windows,'/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']
  const exe=candidates.find(f=>f&&fs.existsSync(f))
- if(!exe)throw Error('Chrome não encontrado. Instale o Google Chrome e tente novamente. O painel offline permanece disponível.')
+ if(!exe)throw Error('Google Chrome not found. Install Chrome and try again. The offline dashboard remains available.')
  return exe
 }
 async function start({managed=false,executable,headless=false}={}){
@@ -38,7 +38,7 @@ async function start({managed=false,executable,headless=false}={}){
  try{
   let endpoint=legacy
   for(let i=0;i<80;i++){
-   if(spawnError||exited)throw Error('Não foi possível abrir o Chrome. Feche as janelas de pesquisa e tente novamente.')
+   if(spawnError||exited)throw Error('Could not open Chrome. Close search windows and try again.')
    if(managed){
     try{const port=Number(fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split(/\r?\n/)[0]);if(Number.isInteger(port)&&port>0&&port<65536)endpoint='http://127.0.0.1:'+port;else throw Error('porta ausente')}
     catch{await sleep(250);continue}
@@ -46,7 +46,7 @@ async function start({managed=false,executable,headless=false}={}){
    if(await online(endpoint))return {endpoint,profile,close}
    await sleep(250)
   }
-  throw Error('Chrome não respondeu. O painel offline permanece disponível.')
+  throw Error('Chrome did not respond. The offline dashboard remains available.')
  }catch(e){if(managed)await close().catch(()=>{});throw e}
 }
 module.exports=start

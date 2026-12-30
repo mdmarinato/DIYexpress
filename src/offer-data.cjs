@@ -33,9 +33,9 @@ function parseQuantity(value){
 }
 function parseShipping(value){
  const v=clean(value,160)
- if(/^(?:frete|envio|entrega)\s*(?:grátis|gratuito|gratuita)$/i.test(v))return 0
- const m=/^(?:frete|envio|entrega)\s*:?\s*(R\$\s*[\d.,]+)$/i.exec(v)
- return m?(/^R\$\s*0(?:,00)?$/i.test(m[1])?0:parsePrice(m[1])):null
+ if(/^(?:(?:frete|env[ií]o|entrega)\s*(?:gr[aá]tis|gratuito|gratuita)|free\s+(?:shipping|delivery))$/i.test(v))return 0
+ const m=/^(?:frete|env[ií]o|entrega|shipping|delivery)\s*:?\s*((?:R\$|BRL)\s*[\d.,]+)$/i.exec(v)
+ return m?(/^(?:R\$|BRL)\s*0(?:[.,]00)?$/i.test(m[1])?0:parsePrice(m[1])):null
 }
 function parseTax(value){const v=clean(value,160);const m=/^(?:impostos?|tributos?|taxas? de importação)\s*:?\s*(R\$\s*[\d.,]+)$/i.exec(v);return m?(/^R\$\s*0(?:,00)?$/i.test(m[1])?0:parsePrice(m[1])):null}
 function parseDelivered(value){
@@ -57,19 +57,31 @@ function imagesFrom(value){
 function variantKey(variant,quantity){
  return JSON.stringify([clean(variant,120).toLocaleLowerCase('pt-BR'),validInt(quantity,1)&&quantity<=100000?quantity:null])
 }
+function normalizeStock(raw,variant,date){
+ if(!variant)return null
+ const saved=raw.stockEvidence,source='AliExpress visible product'
+ if(saved&&saved.source===source&&saved.scope==='variant'&&clean(saved.variant,120)===variant&&validInt(saved.availablePacks)&&saved.availablePacks<=100000&&Number.isFinite(Date.parse(saved.observedAt)))return {source,scope:'variant',variant,availablePacks:saved.availablePacks,observedAt:new Date(saved.observedAt).toISOString()}
+ const labels=Array.isArray(raw.stockTexts)?raw.stockTexts.slice(0,20):[]
+ const counts=labels.map(x=>{const text=clean(x,120)
+  const m=/^(?:(?:only\s+)?(\d{1,5})\s+(?:packs?|lots?)\s+(?:available|left|in stock)|(?:apenas\s+)?(\d{1,5})\s+(?:pacotes?|lotes?)\s+(?:dispon[ií]ve(?:l|is)|restantes?|em estoque)|(?:stock|estoque)\s*:\s*(\d{1,5})\s+(?:packs?|pacotes?|lotes?))$/i.exec(text)
+  return m?Number(m[1]||m[2]||m[3]):null
+ }).filter(x=>x!=null)
+ return counts.length&&counts.every(x=>x===counts[0])?{source,scope:'variant',variant,availablePacks:counts[0],observedAt:date}:null
+}
 function normalizeOffer(raw={},opts={}){
  const manual=opts.manual===true
- const variant=clean(raw.variant||raw.name,120)||null
+ const code=typeof raw.currency==='string'?raw.currency.trim().toUpperCase():null,currency=raw.currency==null?'BRL':code&&/^[A-Z]{3}$/.test(code)?code:null,brl=currency==='BRL'
+ const variant=clean(raw.variant||raw.name,120)||null,date=iso(opts.date||raw.date)
  const quantity=validInt(raw.quantity,1)&&raw.quantity<=100000?raw.quantity:parseQuantity(variant)
- const priceCents=manual?(validInt(raw.cents,1)?raw.cents:null):(parsePrice(raw.price)??(raw.source==='vitrine AliExpress'&&validInt(raw.priceCents,1)?raw.priceCents:null))
- const shippingCents=manual?(validInt(raw.shippingCents)?raw.shippingCents:null):(parseShipping(raw.shippingText)??(raw.source==='vitrine AliExpress'&&validInt(raw.shippingCents)?raw.shippingCents:null))
- const taxCents=manual?(validInt(raw.taxCents)?raw.taxCents:null):(parseTax(raw.taxText)??(raw.source==='vitrine AliExpress'&&validInt(raw.taxCents)?raw.taxCents:null))
- const totalCents=manual?(validInt(raw.totalCents,1)?raw.totalCents:null):(parseDelivered(raw.totalText)??(raw.source==='vitrine AliExpress'&&raw.totalSource==='total com frete e impostos informado na página'&&validInt(raw.totalCents,1)?raw.totalCents:null))
+ const priceCents=!brl?null:manual?(validInt(raw.cents,1)?raw.cents:null):(parsePrice(raw.price)??(raw.source==='vitrine AliExpress'&&validInt(raw.priceCents,1)?raw.priceCents:null))
+ const shippingCents=!brl?null:manual?(validInt(raw.shippingCents)?raw.shippingCents:null):(parseShipping(raw.shippingText)??(raw.source==='vitrine AliExpress'&&validInt(raw.shippingCents)?raw.shippingCents:null))
+ const taxCents=!brl?null:manual?(validInt(raw.taxCents)?raw.taxCents:null):(parseTax(raw.taxText)??(raw.source==='vitrine AliExpress'&&validInt(raw.taxCents)?raw.taxCents:null))
+ const totalCents=!brl?null:manual?(validInt(raw.totalCents,1)?raw.totalCents:null):(parseDelivered(raw.totalText)??(raw.source==='vitrine AliExpress'&&raw.totalSource==='total com frete e impostos informado na página'&&validInt(raw.totalCents,1)?raw.totalCents:null))
  const priceSource=priceCents!==null?(manual?'conferência manual':'preço de vitrine da página'):null
  const shippingSource=shippingCents!==null?(manual?'conferência manual':'frete informado na página'):null
  const totalSource=totalCents!==null?(manual?'conferência manual do total entregue':'total com frete e impostos informado na página'):null
  const subtotalCents=priceCents!==null&&shippingCents!==null&&validInt(priceCents+shippingCents)?priceCents+shippingCents:null
- return {variant,quantity,targetEvidence:raw.targetEvidence||null,priceBasis:manual?'lot':priceBasis(raw.price)==='lot'||raw.priceBasis==='lot'?'lot':'display',variantEvidence:manual?'manual':variant?'selected':'unknown',taxCents,taxSource:taxCents!==null?(manual?'conferência manual':'impostos informados na página'):null,variantKey:variantKey(variant,quantity),country:knownCountry(raw.country),countryVerified:raw.countryVerified===true&&!!knownCountry(raw.country),seller:clean(raw.seller,100)||null,priceCents,shippingCents,subtotalCents,totalCents,priceSource,shippingSource,totalSource,currency:'BRL',date:iso(opts.date||raw.date),source:manual?'conferência manual':'vitrine AliExpress'}
+ return {variant,quantity,stockEvidence:manual?null:normalizeStock(raw,variant,date),selectedVariantImage:safeImage(raw.selectedVariantImage),targetEvidence:raw.targetEvidence||null,priceBasis:manual?'lot':priceBasis(raw.price)==='lot'||raw.priceBasis==='lot'?'lot':'display',variantEvidence:manual?'manual':variant?'selected':'unknown',taxCents,taxSource:taxCents!==null?(manual?'conferência manual':'impostos informados na página'):null,variantKey:variantKey(variant,quantity),country:knownCountry(raw.country),countryVerified:raw.countryVerified===true&&!!knownCountry(raw.country),seller:clean(raw.seller,100)||null,priceCents,shippingCents,subtotalCents,totalCents,priceSource,shippingSource,totalSource,currency,date,source:manual?'conferência manual':'vitrine AliExpress'}
 }
 function appendHistory(history,id,offer){
  if(!/^\d{7,20}$/.test(String(id))||!offer||!validInt(offer.priceCents,1))return

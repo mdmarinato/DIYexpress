@@ -2,7 +2,7 @@
 
 - Preserve the public repository, versioned tags and existing published release assets. Do not enable Pages or modify other repositories.
 - Keep the default experience focused on one equipment selection, delivery destination, a single Quote action and results. Keep advanced features available separately rather than removing them.
-- Work in `src/modelo.html` and source modules; regenerate `Painel.html` with `npm run build`.
+- Work in `src/dashboard-template.html` and source modules; regenerate `Dashboard.html` with `npm run build`.
 - Never commit local state, browser profiles, credentials, postal codes, account screenshots or node_modules.
 - Distinguish listings, user-confirmed variants and delivered totals. Do not bypass CAPTCHA or blocks. Never place orders, make payments, remove cart items or add items without confirmation.
 - Use integer cents; never treat an unknown price as zero. Preserve A–E proposals and nine experiments; distinguish software, model and physical bench evidence.

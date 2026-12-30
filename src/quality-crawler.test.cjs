@@ -1,6 +1,6 @@
 'use strict'
 const test=require('node:test'),assert=require('node:assert/strict')
-const {read,managedPage}=require('./ali.cjs')
+const {read,managedPage}=require('./crawler.cjs')
 const chrome=process.env.CHROME_PATH
 async function fixture(body,fn){
  const {chromium}=require('playwright-core'),browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox']})
@@ -50,7 +50,7 @@ test('multi-axis or duplicate exact SKU choices are left unresolved without clic
  })
 })
 test('unverified destination requests one manual pause and resume re-observes actual visible confirmation',{skip:!chrome},async()=>{
- const {read}=require('./ali.cjs')
+ const {read}=require('./crawler.cjs')
  await fixture('<h1>resistor</h1><div class="price--current">R$ 10,00</div><div id="switcher-info">United States BRL</div>',async p=>{
   let attempted=false
   await assert.rejects(read(p,{id:'12345678'},{country:'BR',postalCode:'87654321',onLocale:()=>attempted=true}),e=>e.code==='destination')
@@ -64,4 +64,71 @@ test('two matching options in a single SKU axis are ambiguous, with no click',{s
  await fixture('<h1>Resistor</h1><div class="price--current">R$ 9,00</div><div data-role="sku-group"><button data-role="sku-option">10K 10pcs</button><button data-role="sku-option">10K 20pcs</button><button data-role="sku-option">100K 10pcs</button></div><script>document.querySelectorAll("button").forEach(b=>b.onclick=()=>document.body.dataset.clicked="yes")</script>',async p=>{
   const d=await read(p,{id:'12345678',target:parseTarget('10k ohm resistor')});assert.equal(d.targetEvidence.status,'no_unique_match');assert.equal(await p.locator('body').getAttribute('data-clicked'),null)
  })
+})
+test('native SKU text wrappers under one unlabelled parent support exact nominal and image evidence',{skip:!chrome},async()=>{
+ const {parseTarget}=require('./sku-target.cjs')
+ await fixture('<h1>Resistor de filme metálico axial 1% 10K ou 100K, pacote 10pcs</h1><div class="price--current" id="price">R$ 9,00</div><div class="sku-item--title--AbC">Resistência</div><div class="sku-item--values--xyz"><div class="sku-item--text--xyz sku-item--selected--abc"><span title="100K 10pcs">100K 10pcs</span></div><div class="sku-item--text--xyz"><span title="10K 10pcs">10K 10pcs</span><img src="https://ae-pic-a1.aliexpress-media.com/kf/S0123456.jpg"></div></div><button id="cart">Comprar agora</button><script>document.querySelectorAll(".sku-item--text--xyz").forEach(b=>b.onclick=()=>{document.querySelectorAll(".sku-item--text--xyz").forEach(x=>x.classList.remove("sku-item--selected--abc"));b.classList.add("sku-item--selected--abc");document.querySelector("#price").textContent="R$ 3,00"});document.querySelector("#cart").onclick=()=>document.body.dataset.cart="true"</script>',async p=>{
+  const d=await read(p,{id:'12345678',target:parseTarget('10k ohm metal film resistor axial 1/4W')})
+  assert.equal(d.targetEvidence.status,'matched');assert.equal(d.priceCents,300);assert.equal(d.offers[0].variant,'10K 10pcs');assert.equal(d.offers[0].quantity,10);assert.equal(d.offers[0].selectedVariantImage,'https://ae-pic-a1.aliexpress-media.com/kf/S0123456.jpg');assert.equal(d.extractionEvidence.skuGroups,1);assert.equal(d.extractionEvidence.skuOptions,2);assert.equal(await p.locator('body').getAttribute('data-cart'),null)
+ })
+})
+test('pack-only jack selector needs unambiguous title and chooses unique smallest pack, never a cart action',{skip:!chrome},async()=>{
+ const {parseTarget}=require('./sku-target.cjs')
+ await fixture('<h1>Jack 6.35mm TS mono fêmea montagem painel terminal solda</h1><div id="price" class="price--current">R$ 70,00</div><div class="sku-item--values--xyz"><div class="sku-item--text--xyz sku-item--selected--abc">100PCS</div><div class="sku-item--text--xyz">10PCS</div></div><button>Comprar</button><script>document.querySelectorAll(".sku-item--text--xyz").forEach(b=>b.onclick=()=>{document.querySelectorAll(".sku-item--text--xyz").forEach(x=>x.classList.remove("sku-item--selected--abc"));b.classList.add("sku-item--selected--abc");document.querySelector("#price").textContent="R$ 9,00"})</script>',async p=>{
+ const d=await read(p,{id:'12345678',target:parseTarget('6.35mm mono TS female panel jack solder terminal')})
+ assert.equal(d.targetEvidence.status,'matched');assert.equal(d.targetEvidence.selectionBasis,'exact-title-smallest-pack');assert.equal(d.offers[0].quantity,10);assert.equal(d.priceCents,900)
+ })
+})
+test('native sibling groups remain multi-axis; unsupported or ambiguous options are not clicked',{skip:!chrome},async()=>{
+ const {parseTarget}=require('./sku-target.cjs')
+ await fixture('<h1>Capacitor 47nF</h1><div class="price--current">R$ 9,00</div><div class="sku-item--values--xyz"><div class="sku-item--text--xyz">47nF</div><div class="sku-item--text--xyz">470nF</div></div><div class="sku-item--values--xyz"><div class="sku-item--text--xyz">10pcs</div><div class="sku-item--text--xyz">20pcs</div></div><script>document.querySelectorAll(".sku-item--text--xyz").forEach(b=>b.onclick=()=>document.body.dataset.clicked="yes")</script>',async p=>{
+ const d=await read(p,{id:'12345678',target:parseTarget('47nF film capacitor')});assert.equal(d.targetEvidence.status,'multi_axis');assert.equal(await p.locator('body').getAttribute('data-clicked'),null)
+ })
+})
+test('visible native reviewer/shipping/product description/specification and selected image evidence are scoped',{skip:!chrome},async()=>{
+ await fixture('<h1>Capacitor de filme</h1><div class="price--current">R$ 4,90</div><div data-role="sku-group"><button data-role="sku-option" aria-selected="true">10 pcs</button></div><div class="quantity--stock--abc">3 packs available</div><div class="reviewer--rating--abc">4,8</div><div class="reviewer--reviews--abc">Avaliações (92)</div><div class="reviewer--sold--abc">200+ vendidos</div><a class="store-info--name--abc">Loja Eletrônica</a><div class="store-info--positive--abc">98% avaliações positivas</div><div class="product-description--content--abc">Capacitor axial 100 nF, 50 V.</div><div class="specification--list--abc"><div class="specification--prop--abc"><span>Tensão nominal</span><span>50 V</span></div></div><div class="recommend--abc"><div class="reviewer--rating--abc">1</div><div class="product-description--content--abc">Unrelated product</div></div>',async p=>{
+ const d=await read(p,{id:'12345678'});assert.equal(d.offers[0].stockEvidence.availablePacks,3);assert.equal(d.offers[0].stockEvidence.variant,'10 pcs');assert.equal(d.quality.rating,4.8);assert.equal(d.quality.reviewCount,92);assert.equal(d.quality.soldCountLowerBound,200);assert.equal(d.quality.sellerPositivePercent,98);assert.equal(d.shop,'Loja Eletrônica');assert.equal(d.extractionEvidence.visibleDescription,1);assert.equal(d.description,'Capacitor axial 100 nF, 50 V.');assert.deepEqual(d.specifications,[{name:'Tensão nominal',value:'50 V'}])
+ })
+})
+test('separate image/title anchor and visible localized card metrics are associated only with one listing',{skip:!chrome},async()=>{
+ await fixture('<div class="search-card-item--abc"><a href="/item/12345678.html"><img alt="Capacitor radial 47nF 50V"></a><a href="/item/12345678.html">Capacitor radial 47nF 50V</a><span class="multi--price-sale">R$ 4,95</span><span class="multi--star--abc">4,7</span><span class="multi--trade--abc">100+ vendidos</span></div><div class="search-card-item--abc"><a href="/item/12345679.html">Fio isolado para circuito</a><a href="/item/12345680.html">Produto diferente</a><span class="multi--price-sale">R$ 50,00</span></div>',async p=>{
+ const d=await read(p,{q:'capacitor',group:'Circuito'}),first=d.find(x=>x.id==='12345678')
+ assert.equal(first.priceCents,495);assert.equal(first.quality.rating,4.7);assert.equal(first.quality.soldCountLowerBound,100)
+ assert.equal(d.find(x=>x.id==='12345679').priceCents,null)
+ })
+})
+test('three visible result pages are collected, first occurrence deduplicated, and three per page inspected',{skip:!chrome},async()=>{
+ const {createCrawler}=require('./crawler.cjs'),fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+ const {chromium}=require('playwright-core'),browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox']})
+ const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'diy-page-test-')),'state.json'),page=await browser.newPage(),pages=[],details=[]
+ const cards=[[1,2,3,4,5],[1,6,7,8,9],[6,10,11,12,13],[14,15,16]],card=n=>'<a href="/item/123456'+String(n).padStart(2,'0')+'.html">Capacitor 47nF filme axial '+n+'</a>'
+ try{
+  await page.route('**/*',r=>{if(!r.request().isNavigationRequest())return r.abort();const u=new URL(r.request().url()),n=Number(u.searchParams.get('page')||1);pages.push(n);return r.fulfill({contentType:'text/html; charset=utf-8',body:cards[n-1].map(card).join('')+'<nav class="pagination"><a href="?page='+(n+1)+'">'+(n+1)+'</a><a rel="next" href="?page='+(n+1)+'">Próxima</a></nav>'})})
+  const c=createCrawler({file,render:false,delay:0,reader:async(t,ctx)=>{if(t.id){details.push(t.id);return {name:'Capacitor 47nF',price:'R$ 2,00'}}return read(page,t,{...ctx,country:null})}})
+  const s=await c.start({term:'47nF film capacitor axial'})
+  assert.deepEqual(pages,[1,2,3]);assert.equal(details.length,9);assert.equal(new Set(details).size,9)
+  const rows=c.db.search['47nF film capacitor axial'];assert.equal(rows.length,13)
+  for(const i of [1,2,3])assert.equal(details.filter(id=>rows.find(x=>x.id===id).searchPage===i).length,3)
+  assert.equal(s.progress.products.total,9)
+ }finally{await browser.close();fs.rmSync(path.dirname(file),{recursive:true,force:true})}
+})
+test('marketplace block on second page preserves first-page cards and stops queue',{skip:!chrome},async()=>{
+ const {createCrawler}=require('./crawler.cjs'),fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+ const {chromium}=require('playwright-core'),browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox']})
+ const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'diy-page-block-')),'state.json'),page=await browser.newPage(),pages=[]
+ try{
+ await page.route('**/*',r=>{if(!r.request().isNavigationRequest())return r.abort();const n=Number(new URL(r.request().url()).searchParams.get('page')||1);pages.push(n);return r.fulfill(n===2?{status:403,body:'Access Denied'}:{contentType:'text/html',body:'<a href="/item/12345678.html">Capacitor 47nF filme axial</a><a rel="next" href="?page=2">Next</a>'})})
+ const c=createCrawler({file,render:false,delay:0,reader:(t,ctx)=>read(page,t,{...ctx,country:null})});const s=await c.start({term:'47nF film capacitor axial'})
+ assert.deepEqual(pages,[1,2]);assert.equal(s.state,'blocked');assert.equal(c.db.search['47nF film capacitor axial'].length,1)
+ }finally{await browser.close();fs.rmSync(path.dirname(file),{recursive:true,force:true})}
+})
+test('JS-only next navigation main-frame HTTP403 stops even without a standard error heading',{skip:!chrome},async()=>{
+ const {createCrawler}=require('./crawler.cjs'),fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+ const {chromium}=require('playwright-core'),browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox']})
+ const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'diy-button-block-')),'state.json'),page=await browser.newPage(),pages=[],products=[]
+ try{
+ await page.route('**/*',r=>{if(!r.request().isNavigationRequest())return r.abort();const n=Number(new URL(r.request().url()).searchParams.get('page')||1);pages.push(n);return r.fulfill(n===2?{status:403,body:'Request failed (nonstandard heading)'}:{contentType:'text/html',body:'<a href="/item/12345678.html">Capacitor 47nF filme axial</a><nav class="pagination"><button onclick="setTimeout(()=>location.href=\'?page=2\',300)">Next</button></nav>'})})
+ const c=createCrawler({file,render:false,delay:0,reader:(t,ctx)=>{if(t.id){products.push(t.id);return {name:'Capacitor',price:'R$ 2,00'}}return read(page,t,{...ctx,country:null})}});const s=await c.start({term:'47nF film capacitor axial'})
+ assert.deepEqual(pages,[1,2]);assert.deepEqual(products,[]);assert.equal(s.state,'blocked');assert.equal(c.db.search['47nF film capacitor axial'].length,1)
+ }finally{await browser.close();fs.rmSync(path.dirname(file),{recursive:true,force:true})}
 })

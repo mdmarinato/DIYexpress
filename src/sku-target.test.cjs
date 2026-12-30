@@ -27,3 +27,59 @@ test('PCB, hookup wire, solder, inductor, B100K and AAA family filters are sensi
  const rows=[['universal PCB isolated pad perfboard 70x90mm','PCB universal placa perfurada ilhas isoladas'],['22 AWG hookup wire electronics','fio rígido isolado 22 AWG'],['electronics rosin flux core solder wire','fio de solda estanho fluxo'],['inductor 100uH axial','indutor 100uH axial'],['B100K potentiometer linear','potenciômetro B100K'],['3 AAA battery holder','suporte 3 pilhas AAA'],['AAA alkaline batteries','pilha AAA alcalina']]
  for(const [q,title] of rows){const t=parseTarget(q);assert(t.family,q);assert(relevantTitle(t,title),title)}
 })
+test('Portuguese dimensions and explicit electronic feminine connectors are not treated as attire',()=>{
+ const jack=parseTarget('6.35mm mono TS female panel jack solder terminal')
+ assert(relevantTitle(jack,'Conector feminino de jack TS mono 6,35 mm para painel'))
+ assert(!relevantTitle(jack,'Suéter feminino roupa de inverno'))
+ const board=parseTarget('universal PCB isolated pad perfboard 70x90mm 2.54mm through hole')
+ assert(matchesTarget(board,'7 X 9 cm'))
+ const {discoveryScore}=require('./sku-target.cjs'),cap=parseTarget('100nF 104 nonpolar capacitor through hole 50V')
+ assert(discoveryScore(cap,{title:'10 peças 100nF capacitor filme radial 50V'})>discoveryScore(cap,{title:'5000PCS capacitor 100nF 47nF 50V axial'}))
+})
+test('wire gauge and solder mass get explicit exact selector signatures',()=>{
+ const wire=parseTarget('22 AWG insulated solid core hookup wire electronics 1 meter')
+ const solder=parseTarget('electronics rosin flux core solder wire 10g')
+ assert(wire.signature);assert(solder.signature)
+ assert(matchesTarget(wire,'22AWG 5m'));assert(!matchesTarget(wire,'20AWG 5m'));assert(!matchesTarget(wire,'22AWG or 24AWG'))
+ assert(!matchesTarget(wire,'22 corrente elétrica'));assert(!matchesTarget(wire,'22AWG 50cm'))
+ assert(matchesTarget(solder,'0.8mm 10g'));assert(!matchesTarget(solder,'0.8mm 100g'));assert(!matchesTarget(solder,'10g / 11g'))
+})
+test('discovery demotes stereo ambiguity and filters unrelated thermal sensors and optical plates',()=>{
+ const {discoveryScore}=require('./sku-target.cjs'),jack=parseTarget('6.35mm mono TS female panel jack solder terminal'),board=parseTarget('universal PCB isolated pad perfboard 70x90mm 2.54mm through hole'),res=parseTarget('15k ohm metal film resistor axial 0.25W 1 percent')
+ assert(discoveryScore(jack,{title:'Conector feminino Jack 6.35mm Mono TS para painel solda'})>discoveryScore(jack,{title:'REAN TRS estéreo 6.35mm fêmea jack 3 pólos TS mono painel PCB'}))
+ assert(!relevantTitle(board,'Placa plana óptica M4 M6, isolamento de vibração, plataforma experimental'))
+ assert(!relevantTitle(res,'Alta precisão resistor de platina PT1000 2B termômetro'))
+})
+test('page champions prefer reasonable observed pack display price and credible reviews at comparable nominal relevance',()=>{
+ const {discoveryScore}=require('./sku-target.cjs'),t=parseTarget('47nF film capacitor axial'),title='47nF capacitor axial filme 10pcs'
+ const q={source:'AliExpress visible listing',evidence:{rating:'4.8',reviewCount:'100 reviews'},observedAt:'2026-12-30T10:00:00Z',rating:4.8,reviewCount:100,soldCount:500}
+ const cheap={title,priceCents:500,quality:q},expensive={title,priceCents:25000,quality:q}
+ assert(discoveryScore(t,cheap)>discoveryScore(t,expensive))
+ assert(discoveryScore(t,cheap)>discoveryScore(t,{title,priceCents:500,quality:{...q,rating:2}}))
+ assert(discoveryScore(t,cheap)>discoveryScore(t,{title:'470nF capacitor axial filme 10pcs',priceCents:50,quality:{...q,rating:5,reviewCount:10000,soldCount:100000}}))
+})
+test('explicit SKU alternatives and contradictory dimensions/model/polarity are never exact matches',()=>{
+ const examples=[
+ ['6.35mm mono TS female panel jack solder terminal','TS mono / TRS stereo female'],
+ ['6.35mm mono TS female panel jack solder terminal','TS mono male female'],
+ ['6.35mm mono TS female panel jack solder terminal','TS mono female 3.5mm'],
+ ['22 AWG insulated solid core hookup wire electronics 1 meter','22AWG or 24'],
+ ['22 AWG insulated solid core hookup wire electronics 1 meter','22AWG / 24'],
+ ['electronics rosin flux core solder wire 10g','10g / 11'],
+ ['10k ohm resistor axial 0.25W','10K / 100'],
+ ['CD40106BE DIP14 through hole','CD40106BE CD4017BE'],
+ ['B100K potentiometer linear','A100K B100K'],
+ ['universal PCB isolated pad perfboard 70x90mm 2.54mm','7x9cm / 8x12cm']
+ ]
+ for(const [q,label] of examples)assert(!matchesTarget(parseTarget(q),label),label)
+ for(const [q,label] of [
+ ['6.35mm mono TS female panel jack solder terminal','6.35mm 1/4 mono TS female'],
+ ['22 AWG insulated solid core hookup wire electronics 1 meter','22AWG-1m'],
+ ['electronics rosin flux core solder wire 10g','0.8mm 10g'],
+ ['10k ohm resistor axial 0.25W','10K 1/4W'],
+ ['47nF film capacitor','0.047uF/630V 47nF'],
+ ['CD40106BE DIP14 through hole','CD40106BE DIP14'],
+ ['B100K potentiometer linear','B100K'],
+ ['universal PCB isolated pad perfboard 70x90mm 2.54mm','7x9 cm 2.54mm']
+ ])assert(matchesTarget(parseTarget(q),label),label)
+})

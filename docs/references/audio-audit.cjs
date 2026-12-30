@@ -32,7 +32,7 @@ const presets = {
   D:agg([0,1,2,3,4,5,6,7,8]),
   E:agg([1,3,6],true),
 };
-const docs = fs.readFileSync(path.join(__dirname,'../Projetos.txt'),'utf8');
+const docs = fs.readFileSync(path.join(__dirname,'../projects.txt'),'utf8');
 let checks=0;
 function test(label, f) {
   f();
@@ -40,7 +40,7 @@ function test(label, f) {
   console.log('PASS | '+label);
 }
 for (const [letter,bom] of Object.entries(presets)) {
-  test('BOM '+letter+' concorda com Projetos.txt',()=>{
+  test('BOM '+letter+' concorda com projects.txt',()=>{
     const line=docs.match(new RegExp('^'+letter+'  •[^\n]+\n(BOARD=[^\n]+)','m'))?.[1];
     assert.ok(line,'Faltou lista '+letter);
     const parsed=Object.fromEntries(line.split(' ').map(s=>s.split('=')).map(([k,v])=>[k,Number(v)]));

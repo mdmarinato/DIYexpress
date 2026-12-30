@@ -1,13 +1,21 @@
 node_modules/
-progresso.json
-Resultado-*
+progress.json
+Results-*
 
-Revisao-*.json
+Review-*.json
 plano*.json
-estado-local.json
+app-state.json
 *.tmp
 dist/
 *.zip
 *.bundle
 .env
 .env.*
+
+# Private local state from earlier releases (retain for migration).
+progresso.json
+estado-local.json
+Resultado-*
+Revisao-*.json
+plano*.json
+plan*.json

@@ -91,3 +91,21 @@ test('métricas de vendedor só aparecem com evidência real',()=>{
  assert.equal(S.qualityEvidence({quality}).sellerPositivePercent,98)
  assert.equal(S.qualityEvidence({quality,imported:true}).sellerRating,null)
 })
+test('nominal resistor labels include R notation and distinguish electrical values from pack counts',()=>{
+ assert.equal(S.nominalMatch('EXT_R_47EP0','47R').matched,true)
+ assert.equal(S.nominalMatch('EXT_R_47EP0','47R 100R').conflict,true)
+ assert.equal(S.nominalMatch('R10','100PCS-10K').matched,true)
+ assert.equal(S.nominalMatch('EXT_R_47EP0','47 unidades').matched,false)
+})
+test('poor ratings are not boosted by massive orders and review volume',()=>{
+ const quality={scope:'listing',source:'AliExpress visible product',observedAt:'2026-12-30T12:00:00Z',rating:1.4,reviewCount:12000,soldCount:50000}
+ assert.ok(S.qualityEvidence({quality}).score<0)
+})
+test('adjacent explicit voltage and capacitance units still identify exact capacitor',()=>{
+ assert.equal(S.nominalMatch('EXT_C_47EN9','630V0.047UF').matched,true)
+})
+test('shared trailing board units preserve all advertised sizes and do not make last size definitive',()=>{
+ const title='9x15 8x12 7x9 6x8 5x7 4x6 3x7 2x8 CM Placa de Circuito Impresso Prototipo DIY Universal de Dupla Face'
+ assert.equal(S.dimensions(title).length,8)
+ assert.equal(S.compatibility('PCB',{variant:title}).status,'provisório')
+})

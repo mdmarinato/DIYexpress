@@ -1,14 +1,14 @@
 {
   "name": "diyexpress",
-  "version": "3.4.1",
+  "version": "3.5.0",
   "private": true,
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "build": "node ali.cjs --offline",
+    "build": "node crawler.cjs --offline",
     "start": "node server.cjs",
-    "test": "node teste.cjs && node ../docs/referencias/auditoria-audio.cjs"
+    "test": "node run-tests.cjs && node ../docs/references/audio-audit.cjs"
   },
   "dependencies": {
     "playwright-core": "^1.66.1",

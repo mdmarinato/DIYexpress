@@ -60,8 +60,8 @@
   })
   const audioLoad='Prefer high-impedance 1 MΩ monitor or buffer; begin at low gain'
   const external='Compatible audio cables, multimeter, tools, monitor/buffer; PCB additionally requires soldering iron, holder, ventilation, eye protection and mounting plan; enclosure, standoffs, fasteners, strain relief and insulated mounting are not included in nominal BOM'
-  const basicSource='docs/Circuitos.txt; docs/referencias/FONTES.md'
-  const passiveSource='docs/referencias/catalog-3.3.md'
+  const basicSource='docs/circuits.txt; docs/references/SOURCES.md'
+  const passiveSource='docs/references/catalog-3.3.md'
   const ps=(source,signal,power,load,cautions)=>Object.freeze({source,signal,power,load,external,cautions})
   const generated='Internal low-voltage generator; AC-coupled output; never connect headphones directly'
   const passiveSignal='DC-free low-level audio from a suitable low-impedance source; no phantom power'

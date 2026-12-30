@@ -1,7 +1,7 @@
 const test=require('node:test'), assert=require('node:assert/strict')
 const fs=require('node:fs'), os=require('node:os'), path=require('node:path'), cp=require('node:child_process')
 function runnableChrome(){try{cp.execFileSync(process.env.CHROME_PATH||'/usr/bin/chromium',['--version'],{stdio:'ignore'});return true}catch{return false}}
-const {createCrawler,categories,parsePrice,safeImage}=require('./ali.cjs')
+const {createCrawler,categories,parsePrice,safeImage}=require('./crawler.cjs')
 const make=opts=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'Patch Hound-áudio-'))
  return [createCrawler({file:path.join(dir,'progress.json'),render:false,delay:0,...opts}),dir]
@@ -67,7 +67,7 @@ test('cancellation stops after active work and restart resumes unfinished tasks'
  assert.equal(calls.length,2)
 })
 test('managed browser reports a helpful missing-Chrome error',async()=>{
- await assert.rejects(require('./abrir.cjs')({managed:true,executable:'/not-real/chrome.exe'}),/Chrome não encontrado/)
+ await assert.rejects(require('./browser.cjs')({managed:true,executable:'/not-real/chrome.exe'}),/Google Chrome not found/)
 })
 test('variant confirmations persist by listing, option, quantity, and date',()=>{
  const [c,dir]=make({})
@@ -80,7 +80,7 @@ test('variant confirmations persist by listing, option, quantity, and date',()=>
  assert(variants.every(x=>x.date&&x.source==='conferência manual'))
 })
 test('managed Chrome owns random CDP endpoint and removes temporary profile on close',{skip:!runnableChrome()},async()=>{
- const s=await require('./abrir.cjs')({managed:true,executable:process.env.CHROME_PATH||'/usr/bin/chromium',headless:true})
+ const s=await require('./browser.cjs')({managed:true,executable:process.env.CHROME_PATH||'/usr/bin/chromium',headless:true})
  try{
   assert.match(s.endpoint,/^http:\/\/127\.0\.0\.1:\d+$/)
   assert.notEqual(s.endpoint,'http://127.0.0.1:9333')
@@ -98,12 +98,12 @@ const fixture=({captcha=false,login=false,visibleOptional=false}={})=>{
   evaluate:async()=>({name:'Componente de áudio',price:'R$ 3,25',image:'https://ae01.alicdn.com/kf/o123.jpg',options:['Kit 5']})}
 }
 test('CAPTCHA and actual login redirect halt without attempts to bypass',async()=>{
- const {read}=require('./ali.cjs')
+ const {read}=require('./crawler.cjs')
  await assert.rejects(read(fixture({captcha:true}),{id:'12345678'}),/VERIFICAR/)
  await assert.rejects(read(fixture({login:true}),{id:'12345678'}),/VERIFICAR/)
 })
 test('optional login prompt does not prevent reading visible product data',async()=>{
- const {read}=require('./ali.cjs')
+ const {read}=require('./crawler.cjs')
  const product=await read(fixture({visibleOptional:true}),{id:'12345678'})
  assert.equal(product.priceCents,325)
  assert.deepEqual(product.options,['Kit 5'])
@@ -164,13 +164,14 @@ test('CEP em sessão é omitido no estado, métricas, histórico e arquivos',asy
 test('read reconhece HTTP 403 antes de aguardar dados',async()=>{
  const p=fixture();const goto=p.goto
  p.goto=async u=>{await goto(u);return {status:()=>403}}
- await assert.rejects(require('./ali.cjs').read(p,{id:'12345678'}),/BLOQUEADO/)
+ await assert.rejects(require('./crawler.cjs').read(p,{id:'12345678'}),/BLOQUEADO/)
 })
 test('termos personalizados se combinam com categorias sem executar todas as categorias implicitamente',async()=>{
  const seen=[]
  const [c]=make({reader:async t=>{seen.push(t.q||t.id);return result(t)}})
  await c.start({groups:['Oscilador'],terms:['capacitor especial','capacitor especial']})
- assert.deepEqual(seen,[categories[0].pt,categories[0].en,'capacitor especial','12345678'])
+ // CD40106 now has a real exact SKU target, distinct from the unspecified capacitor query.
+ assert.deepEqual(seen,[categories[0].pt,categories[0].en,'capacitor especial','12345678','12345678'])
  const [d]=make({reader:async t=>{seen.push(t.q||t.id);return result(t)}})
  seen.length=0;await d.start({terms:['resistor personalizado']})
  assert.deepEqual(seen,['resistor personalizado','12345678'])
@@ -239,7 +240,7 @@ test('product shortlist prioritizes exact THT resistor and skips incompatible SM
 })
 
 test('search URL for jack and fractional wattage never encodes a slash in the slug',async()=>{
- const {read}=require('./ali.cjs');
+ const {read}=require('./crawler.cjs');
  let seen;
  const p=fixture();p.goto=async u=>{seen=u;return {status:()=>403}};
  await assert.rejects(read(p,{q:'6.35mm 1/4 mono TS female panel jack solder terminal'}),/BLOQUEADO/);
@@ -248,7 +249,7 @@ test('search URL for jack and fractional wattage never encodes a slash in the sl
  assert.match(new URL(seen).pathname,/0.25W/);assert.doesNotMatch(seen,/%2f|%25/i)
 })
 test('HTTP 404 and AliExpress error redirect fail before attempting destination verification',async()=>{
- const {read}=require('./ali.cjs');
+ const {read}=require('./crawler.cjs');
  for(const redirect of [false,true]){
   let countryCalls=0;const p=fixture(),go=p.goto;
   p.goto=async u=>{await go(redirect?'https://www.aliexpress.com/s/error/404':u);return {status:()=>redirect?200:404}}
@@ -262,7 +263,7 @@ test('missing page is counted once and crawler continues the rest of the quote',
  const s=c.status();assert.equal(s.state,'complete');assert.equal(s.failed,1);assert.equal(seen.filter(x=>x==='missing jack').length,1);assert.equal(s.recentFailures[0].code,'not_found');assert.equal(s.metrics.verification,0)
 })
 test('verified destination evidence stays session-scoped; explicit conflicting country invalidates it',()=>{
- const {mergeMarketEvidence}=require('./ali.cjs')
+ const {mergeMarketEvidence}=require('./crawler.cjs')
  assert.equal(mergeMarketEvidence({countryObserved:null,countryVerified:false},{countryObserved:'BR',countryVerified:true},'BR').countryVerified,true)
  assert.equal(mergeMarketEvidence({countryObserved:'US',countryVerified:false},{countryObserved:'BR',countryVerified:true},'BR').countryVerified,false)
  assert.equal(mergeMarketEvidence({countryObserved:null,countryVerified:false},{countryObserved:'CA',countryVerified:true},'BR').countryVerified,false)

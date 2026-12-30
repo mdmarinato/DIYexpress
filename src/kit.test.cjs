@@ -155,3 +155,219 @@ test('variante só de valor usa quantidade explícita única no título apenas c
  assert.equal(K.quoteEquipment({need:{R10:2},rows:[{...row,title:'10-100pcs Resistor 10k'}]}).totalCents,null)
  assert.equal(K.quoteEquipment({need:{R10:2},rows:[{...row,title:'100pcs Resistor 10k SMD'}]}).totalCents,null)
 })
+const seen=(id,title,variant,quantity,priceCents,options=[],extra={})=>({id,status:'read',title,name:title,options,offers:[{variant,quantity,priceCents,currency:'BRL',variantEvidence:'selected',source:'vitrine AliExpress',...extra}]})
+test('pack-only selected jack variant may use a single unambiguous listing title',()=>{
+ const row=seen('99000001','Conector fêmea de áudio jack 6,35 mm mono TS solda painel','10PCS',10,2500,['10PCS','100PCS'])
+ const q=K.quoteEquipment({need:{J:2},rows:[row]})
+ assert.equal(q.lines[0].choice?.quantity,10)
+ assert.equal(q.lines[0].choice?.compatibility.status,'provisório')
+ assert.equal(q.totalCents,2500)
+ const mixed={...row,title:'Conector jack 6,35 mm mono TS fêmea / estéreo TRS',name:'Conector jack 6,35 mm mono TS fêmea / estéreo TRS'}
+ assert.equal(K.quoteEquipment({need:{J:2},rows:[mixed]}).totalCents,null)
+})
+test('pack-only selected variant is not a nominal if other value variants or conflicting title occur',()=>{
+ const row=seen('99000002','100pcs resistor de filme metálico 10k axial 0,25W','100PCS',100,400,['100PCS','200PCS'])
+ assert.equal(K.quoteEquipment({need:{R10:1},rows:[row]}).totalCents,400)
+ assert.equal(K.quoteEquipment({need:{R10:1},rows:[{...row,options:['100PCS','100K']}]}).totalCents,null)
+ const mixed={...row,title:'Resistor 10K 100K',name:'Resistor 10K 100K'}
+ assert.equal(K.quoteEquipment({need:{R10:1},rows:[mixed]}).totalCents,null)
+})
+test('oversized lot remains reviewable but cannot automatically dominate a one-unit BOM',()=>{
+ const row=seen('99000003','5000PCS Capacitor cerâmico axial 50V 22NF 100NF','100NF',null,60799,['22NF','100NF'])
+ const q=K.quoteEquipment({need:{C100:1},rows:[row]})
+ assert.equal(q.pricedTypes,0)
+ assert.equal(q.subtotalCents,0)
+ assert.ok(q.lines[0].alternatives.some(x=>x.quantity===5000&&!x.eligible))
+ const manual={id:'99000003',name:'Capacitor',variant:'100nF',parts:{C100:5000},packSize:5000,maxPacks:1,priceCents:60799}
+ assert.equal(K.quoteEquipment({need:{C100:1},lots:[manual]}).totalCents,60799)
+})
+test('selected PCB dimension variant gives conservative one-board estimate, not a guessed lot count',()=>{
+ const row=seen('99000004','PCB universal placa de circuito impresso perfurada dupla face 7x9cm 8x12cm','7X9cm',null,799,['7X9cm','8X12cm','5X7cm'])
+ const q=K.quoteEquipment({need:{PCB:1},rows:[row]})
+ assert.equal(q.totalCents,799)
+ assert.equal(q.lines[0].choice?.quantity,1)
+ assert.equal(q.lines[0].choice?.deliveryPending,true)
+ const bad={...row,offers:[{...row.offers[0],variant:'5X7cm'}]}
+ assert.equal(K.quoteEquipment({need:{PCB:1},rows:[bad]}).totalCents,null)
+})
+test('Portuguese wire and PCB leads stay visible; related accessories are not leads',()=>{
+ const rows=[
+ {id:'99000004',title:'Placa de Circuito Impresso Prototipo DIY Universal de Dupla Face para Arduino 7x9 cm'},
+ {id:'99000005',title:'500 pces/1 lote suporte placa de circuito pc coluna isolamento espaçador plástico'},
+ {id:'99000006',title:'Fio PTFE 1/3M 28/26/24/22 AWG com Isolamento Plástico'},
+ {id:'99000007',title:'Fio de solda eletrônica com resina 10g'}]
+ const q=K.quoteEquipment({need:{PCB:1,WIRE:1,SOLDER:1},rows})
+ assert.deepEqual(q.lines.map(l=>l.leads.map(x=>x.id)),[['99000004'],['99000006'],['99000007']])
+ assert.equal(q.totalCents,null)
+})
+test('selected quantity plus voltage axes use only fixed nominal title, never mixed values',()=>{
+ const row=seen('99000008','10pcs-100pcs 0.047uf/630v 47nf capacitor de filme','10pcs / 630V',10,1799,['10pcs','20pcs','630V'])
+ assert.equal(K.quoteEquipment({need:{EXT_C_47EN9:1},rows:[row]}).totalCents,1799)
+ const mixed={...row,title:'47nF 470nF capacitor',name:'47nF 470nF capacitor'}
+ assert.equal(K.quoteEquipment({need:{EXT_C_47EN9:1},rows:[mixed]}).totalCents,null)
+})
+test('visible fixed listing with no SKU choices and explicit pack is provisional',()=>{
+ const row=seen('99000009','10 unidades capacitor de filme 47 nF 50 V',null,null,950,[],{targetEvidence:{status:'fixed_listing'}})
+ const q=K.quoteEquipment({need:{EXT_C_47EN9:1},rows:[row]})
+ assert.equal(q.totalCents,950);assert.equal(q.lines[0].choice?.quantity,10);assert.equal(q.lines[0].choice?.variant,null)
+ assert.equal(q.lines[0].choice?.compatibility.status,'provisório');assert.equal(q.deliveryPending,true)
+ assert.equal(K.quoteEquipment({need:{EXT_C_47EN9:1},rows:[{...row,options:['47nF','470nF']}]}).totalCents,null)
+})
+test('selected solder mass plus diameter is a conservative one-sale-unit estimate',()=>{
+ const row=seen('99000010','Fio de Solda Eletrônico Mini 10g com núcleo de resina','10g / 0.8mm Tin Wire',null,807,['10g','0.8mm Tin Wire'])
+ const q=K.quoteEquipment({need:{SOLDER:1},rows:[row]})
+ assert.equal(q.totalCents,807);assert.equal(q.lines[0].choice?.quantity,1)
+ assert.equal(q.lines[0].choice?.compatibility.status,'provisório')
+})
+test('multi-value listing including requested resistor remains a lead, not an incompatible choice',()=>{
+ const row=seen('99000011','100PCS Resistor 10K 15K 22K filme metálico axial 0,25W','22K',null,400,['10K','15K','22K'])
+ const q=K.quoteEquipment({need:{R10:1},rows:[row]})
+ assert.equal(q.totalCents,null)
+ assert.equal(q.lines[0].leads[0].compatibility.status,'provisório')
+ assert.deepEqual(q.lines[0].leads[0].matchingOptions,['10K'])
+})
+test('low-rated listing with representative review volume stays manual review only',()=>{
+ const row=seen('99000012','Resistor 10K axial 1/4W','10K 10pcs',10,100)
+ row.quality={rating:2.3,reviewCount:150,soldCount:5000,source:'AliExpress visible product',scope:'listing',observedAt:'2026-12-30T12:00:00Z'}
+ const q=K.quoteEquipment({need:{R10:1},rows:[row]})
+ assert.equal(q.totalCents,null)
+ assert.equal(q.lines[0].alternatives[0].eligible,false)
+})
+test('only variant-linked marketplace image can take priority over general listing image',()=>{
+ const row=seen('99000013','Resistor 10K axial 1/4W','10K 10pcs',10,100)
+ row.image='https://ae01.alicdn.com/kf/main.jpg'
+ row.selectedVariantImage='https://ae01.alicdn.com/kf/different.jpg'
+ row.offers[0].selectedVariantImage='https://ae01.alicdn.com/kf/exact.jpg'
+ const q=K.quoteEquipment({need:{R10:1},rows:[row]})
+ assert.equal(q.lines[0].choice.image,row.offers[0].selectedVariantImage)
+ const bad={...row,offers:[{...row.offers[0],selectedVariantImage:'https://example.com/bogus.png'}]}
+ const badChoice=K.quoteEquipment({need:{R10:1},rows:[bad]}).lines[0].choice
+ assert.equal(badChoice.image,row.image);assert.equal(badChoice.selectedVariantImage,null)
+})
+test('wire selected length and gauge prevail over other advertised gauges, never guess gauge',()=>{
+ const row=seen('99000014','Fio isolado PTFE 28 AWG / 26 AWG / 22 AWG / 18 AWG','White / 1 Meter / 22AWG',null,386,['White','1 Meter','22AWG','28AWG'])
+ const q=K.quoteEquipment({need:{WIRE:1},rows:[row]})
+ assert.equal(q.totalCents,386);assert.equal(q.lines[0].choice.quantity,1)
+ assert.equal(q.lines[0].choice.compatibility.status,'provisório')
+ const bad={...row,offers:[{...row.offers[0],variant:'White / 1 Meter / 28AWG'}]}
+ assert.equal(K.quoteEquipment({need:{WIRE:1},rows:[bad]}).totalCents,null)
+})
+test('fixed listing cannot turn raw count or landed price into proof without consistent title pack',()=>{
+ const row=seen('99000015','10 unidades capacitor de filme 47nF 50V',null,10,950,[],{targetEvidence:{status:'fixed_listing'},country:'BR',countryVerified:true,totalCents:1300,date:'2026-12-30T13:00:00Z'})
+ const common={need:{EXT_C_47EN9:1},country:'BR',deliveryEvidence:{country:'BR',since:'2026-12-30T12:00:00Z'}}
+ const q=K.quoteEquipment({...common,rows:[row]});assert.equal(q.totalCents,950);assert.equal(q.deliveryPending,true)
+ const bad={...row,offers:[{...row.offers[0],quantity:100}]}
+ assert.equal(K.quoteEquipment({...common,rows:[bad]}).totalCents,null)
+})
+test('reserve uses distinct eligible listing, known seller diversity when close, no double count',()=>{
+ const row=(id,priceCents,seller)=>seen(id,'Resistor de filme metálico axial 10k 1/4 W','10K 10PCS',10,priceCents,['10K 10PCS'],{seller})
+ const rows=[row('99000020',300,'Store A'),row('99000020',301,'Store A'),row('99000021',305,'Store A'),row('99000022',330,'Store B')]
+ const q=K.quoteEquipment({need:{R10:1},rows})
+ const line=q.lines[0];assert.equal(line.choice.id,'99000020');assert.equal(line.backup.id,'99000022')
+ assert.equal(line.backupReason,'different-seller-close');assert.equal(line.backup.availability.status,'unknown')
+ assert.equal(q.totalCents,300);assert.equal(q.pricedTypes,1)
+})
+test('reserve cannot choose same listing, import, oversized lot, low-rated listing or conflicting nominal',()=>{
+ const base=seen('99000023','Resistor axial 10k','10K 10pcs',10,300)
+ const same={...base,offers:[{...base.offers[0],priceCents:320,variant:'10K 20pcs',quantity:20}]}
+ const imported={...base,id:'99000024',imported:true}
+ const bulk=seen('99000025','Resistor 10k','10K 5000pcs',5000,200)
+ const low={...base,id:'99000026',quality:{rating:2,reviewCount:100,source:'AliExpress visible product',scope:'listing',observedAt:'2026-12-30T12:00:00Z'}}
+ const wrong=seen('99000027','Resistor 10k 100k','100K 10pcs',10,200)
+ const q=K.quoteEquipment({need:{R10:1},rows:[base,same,imported,bulk,low,wrong]})
+ assert.equal(q.lines[0].choice.id,'99000023');assert.equal(q.lines[0].backup,null)
+ assert.equal(q.totalCents,300)
+})
+test('observed variant-specific stock can disqualify inadequate packages; unknown never becomes in stock',()=>{
+ const row=seen('99000028','Resistor de filme metálico axial 10k','10K 10pcs',10,100)
+ const stock={source:'AliExpress visible product',scope:'variant',observedAt:'2026-12-30T13:00:00Z',variant:'10K 10pcs',availablePacks:1}
+ row.offers[0].stockEvidence=stock;row.offers[0].date='2026-12-30T13:00:00Z'
+ const fallback=seen('99000029','Resistor de filme metálico axial 10k','10K 10pcs',10,200)
+ let q=K.quoteEquipment({need:{R10:15},rows:[row,fallback]})
+ assert.equal(q.lines[0].choice.id,'99000029');assert.equal(q.lines[0].choice.availability.status,'unknown');assert.equal(q.lines[0].backup,null)
+ q=K.quoteEquipment({need:{R10:1},rows:[row,fallback]})
+ assert.equal(q.lines[0].choice.availability.status,'observed-sufficient');assert.equal(q.lines[0].backup.availability.status,'unknown')
+ const stale={...row,offers:[{...row.offers[0],stockEvidence:{...stock,variant:'100K 10pcs'}}]}
+ assert.equal(K.quoteEquipment({need:{R10:15},rows:[stale,fallback]}).lines[0].choice.availability.status,'unknown')
+})
+test('explicit max is hard cap: incomplete within cap, full-cost advisory separate, zero valid',()=>{
+ const rows=[seen('99000030','Resistor axial 10K','10K 10pcs',10,100),seen('99000031','Capacitor cerâmico 100NF','100NF 10pcs',10,150)]
+ let q=K.quoteEquipment({need:{R10:1,C100:1},rows,budgetCents:200})
+ assert.equal(q.pricedTypes,1);assert.equal(q.subtotalCents,100);assert.equal(q.totalCents,null)
+ assert.equal(q.portfolio.minimumCompleteCents,250);assert.equal(q.portfolio.withinBudget,true)
+ assert.equal(q.compatibilitySummary.complete,false)
+ q=K.quoteEquipment({need:{R10:1,C100:1},rows,budgetCents:0})
+ assert.equal(q.subtotalCents,0);assert.equal(q.pricedTypes,0);assert.equal(q.portfolio.minimumCompleteCents,250)
+ q=K.quoteEquipment({need:{R10:1,C100:1},rows,budgetCents:300,reserveCents:60})
+ assert.equal(q.pricedTypes,1);assert.equal(q.portfolio.minimumCompleteCents,250)
+ q=K.quoteEquipment({need:{R10:1,C100:1},rows,budgetCents:300,reserveCents:50})
+ assert.equal(q.totalCents,250);assert.equal(q.portfolio.withinBudget,true)
+})
+test('best within cap prioritizes more part types over one quality-heavy purchase',()=>{
+ const rows=[seen('99000032','Resistor axial 10K','10K 10pcs',10,120),seen('99000033','Capacitor cerâmico 100NF','100NF 10pcs',10,50),seen('99000034','Capacitor cerâmico 47NF','47NF 10pcs',10,50)]
+ const q=K.quoteEquipment({need:{R10:1,C100:1,EXT_C_47EN9:1},rows,budgetCents:120})
+ assert.equal(q.pricedTypes,2);assert.equal(q.subtotalCents,100);assert.equal(q.portfolio.minimumCompleteCents,220)
+ assert.equal(q.lines[0].choice,null)
+})
+test('manual preferred offer switches one part only and retains default choices elsewhere',()=>{
+ const rows=[seen('99000040','Resistor axial 10K','10K 10pcs',10,100),seen('99000041','Resistor axial 10K','10K 20pcs',20,160),seen('99000042','Capacitor cerâmico 100NF','100NF 10pcs',10,90)]
+ const common={need:{R10:1,C100:1},rows,budgetCents:260}
+ assert.equal(K.quoteEquipment(common).lines[0].choice.id,'99000040')
+ const q=K.quoteEquipment({...common,preferredOffers:{R10:{id:'99000041',variant:'10K 20pcs'}}})
+ assert.equal(q.totalCents,250)
+ assert.equal(q.lines[0].choice.id,'99000041');assert.equal(q.lines[0].preferredApplied,true);assert.equal(q.lines[0].preferredUnavailable,false)
+ assert.equal(q.lines[1].choice.id,'99000042');assert.equal(q.lines[1].preferredApplied,false)
+ assert.equal(q.lines[0].backup.id,'99000040')
+})
+test('manual preferred offer that cannot fit full quote under max is unavailable, not forced',()=>{
+ const rows=[seen('99000043','Resistor axial 10K','10K 10pcs',10,100),seen('99000044','Resistor axial 10K','10K 20pcs',20,160),seen('99000045','Capacitor cerâmico 100NF','100NF 10pcs',10,90)]
+ const q=K.quoteEquipment({need:{R10:1,C100:1},rows,budgetCents:200,preferredOffers:{R10:{id:'99000044',variant:'10K 20pcs'}}})
+ assert.equal(q.totalCents,190);assert.equal(q.lines[0].preferredApplied,false);assert.equal(q.lines[0].preferredUnavailable,true)
+ assert.equal(q.lines[0].choice.id,'99000043')
+})
+test('manual selection cannot pin bulk, imported, bad quality, wrong nominal, stock-short or wrong variant',()=>{
+ const base=seen('99000046','Resistor axial 10K','10K 10pcs',10,100)
+ const bulk=seen('99000047','Resistor axial 10K','10K 5000pcs',5000,40)
+ const imported={...base,id:'99000048',imported:true}
+ const poor={...base,id:'99000049',quality:{rating:2,reviewCount:100,source:'AliExpress visible product',scope:'listing',observedAt:'2026-12-30T12:00:00Z'}}
+ const wrong=seen('99000050','Resistor 10K 100K','100K 10pcs',10,40)
+ const unavailable=seen('99000051','Resistor axial 10K','10K 10pcs',10,40,[],{date:'2026-12-30T13:00:00Z',stockEvidence:{source:'AliExpress visible product',scope:'variant',observedAt:'2026-12-30T13:00:00Z',variant:'10K 10pcs',availablePacks:0}})
+ const rows=[base,bulk,imported,poor,wrong,unavailable]
+ for(const pin of [...rows.slice(1).map(x=>({id:x.id,variant:x.offers[0].variant})),{id:base.id,variant:'10K 20pcs'}]){
+   const q=K.quoteEquipment({need:{R10:1},rows,preferredOffers:{R10:pin}})
+   assert.equal(q.totalCents,100);assert.equal(q.lines[0].choice.id,base.id)
+   assert.equal(q.lines[0].preferredUnavailable,true);assert.equal(q.lines[0].preferredApplied,false)
+ }
+})
+test('explicit pin can select an eligible candidate below default beam shortlist',()=>{
+ const rows=Array.from({length:16},(_,i)=>seen(String(99000060+i),'Resistor axial 10K','10K 10pcs',10,100+i))
+ const q=K.quoteEquipment({need:{R10:1},rows,preferredOffers:{R10:{id:rows[15].id,variant:'10K 10pcs'}}})
+ assert.equal(q.lines[0].choice.id,rows[15].id);assert.equal(q.lines[0].preferredApplied,true)
+})
+test('two part pins cannot consume the same exact listing variant twice',()=>{
+ const rows=[seen('99000080','Resistor 10K','Resistor 10K 10pcs',10,100),seen('99000081','Resistor 10K','Resistor 10K 10pcs',10,150)]
+ const pin={id:rows[0].id,variant:rows[0].offers[0].variant}
+ const q=K.quoteEquipment({need:{X1:1,X2:1},terms:{X1:'Resistor 10K',X2:'Resistor 10K'},rows,preferredOffers:{X1:pin,X2:pin}})
+ assert.equal(q.totalCents,250);assert.notEqual(q.lines[0].choice.id,q.lines[1].choice.id)
+ assert.equal(q.lines.filter(l=>l.preferredApplied).length,1);assert.equal(q.lines.filter(l=>l.preferredUnavailable).length,1)
+})
+test('per-part spend cap filters primary and reserve but preserves over-cap offers for review',()=>{
+ const rows=[seen('99000100','Resistor axial 10K','10K 10pcs',10,100),seen('99000101','Resistor axial 10K','10K 20pcs',20,160),seen('99000102','Capacitor cerâmico 100NF','100NF 10pcs',10,90)]
+ const common={need:{R10:1,C100:1},rows,budgetCents:400}
+ let q=K.quoteEquipment({...common,partBudgets:{R10:120}})
+ assert.equal(q.totalCents,190);assert.equal(q.lines[0].partBudgetCents,120);assert.equal(q.lines[0].backup,null)
+ const over=q.lines[0].alternatives.find(x=>x.id==='99000101');assert.equal(over.overPartBudget,true);assert.equal(over.eligible,false)
+ q=K.quoteEquipment({...common,partBudgets:{R10:120},preferredOffers:{R10:{id:'99000101',variant:'10K 20pcs'}}})
+ assert.equal(q.lines[0].choice.id,'99000100');assert.equal(q.lines[0].preferredUnavailable,true)
+ q=K.quoteEquipment({...common,partBudgets:{R10:0}})
+ assert.equal(q.pricedTypes,1);assert.equal(q.lines[0].choice,null);assert.equal(q.lines[0].budgetExcluded,true);assert.equal(q.lines[0].partBudgetCents,0)
+ assert.equal(q.subtotalCents,90)
+ q=K.quoteEquipment({...common,partBudgets:{R10:null}})
+ assert.equal(q.totalCents,190);assert.equal(q.lines[0].partBudgetCents,null);assert.equal(q.lines[0].backup.id,'99000101')
+})
+test('part cap compares purchase outlay for all required packs, not advertised unit price',()=>{
+ const row=seen('99000103','Resistor axial 10K','10K 10pcs',10,100)
+ const q=K.quoteEquipment({need:{R10:15},rows:[row],partBudgets:{R10:100}})
+ assert.equal(q.totalCents,null);assert.equal(q.lines[0].budgetExcluded,true)
+ assert.equal(q.lines[0].alternatives[0].packs,2);assert.equal(q.lines[0].alternatives[0].overPartBudget,true)
+})

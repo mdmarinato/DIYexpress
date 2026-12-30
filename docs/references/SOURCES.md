@@ -1,6 +1,6 @@
 # Technical sources and verification scope
 
-Documentation reviewed on 2026-12-30. The circuits in `../Circuitos.txt` are original simplified proposals, not copies of third-party schematics. These links substantiate limits and topologies, not assembly certification.
+Documentation reviewed on 2026-12-30. The circuits in `../circuits.txt` are original simplified proposals, not copies of third-party schematics. These links substantiate limits and topologies, not assembly certification.
 
 | Primary source | Verification and application |
 |---|---|
@@ -27,8 +27,8 @@ Documentation reviewed on 2026-12-30. The circuits in `../Circuitos.txt` are ori
 ## Evidence levels
 
 1. **BOM / software:** arithmetic coverage of nine schematics and five cart targets. No physical measurement.
-2. **Ideal mathematical model:** run `node docs/referencias/auditoria-audio.cjs` from the project root. RC model with typical thresholds, ideal logic, approximate diode and divider/filter calculations. No vendor model, parasitics, thermal variation, electrolytic leakage, variable loading or real transients. It is an independent plausibility check, not a SPICE simulation.
+2. **Ideal mathematical model:** run `node docs/references/audio-audit.cjs` from the project root. RC model with typical thresholds, ideal logic, approximate diode and divider/filter calculations. No vendor model, parasitics, thermal variation, electrolytic leakage, variable loading or real transients. It is an independent plausibility check, not a SPICE simulation.
 3. **SPICE simulation:** not performed. Specific models and actual loads remain to be defined.
-4. **Physical bench:** not performed. Validate all nine breadboard circuits and then simultaneous trio E using the Circuitos.txt checklist before treating the musical device as functional.
+4. **Physical bench:** not performed. Validate all nine breadboard circuits and then simultaneous trio E using the circuits.txt checklist before treating the musical device as functional.
 
 Optional expansions are not automatically counted among the nine projects. Adafruit code references are optional and not loaded by the app. See their license and identity files.

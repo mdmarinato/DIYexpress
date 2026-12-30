@@ -1,49 +1,71 @@
 'use strict'
+const {parseQuantity,safeImage}=require('./offer-data.cjs')
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[µμ]/g,'u').replace(/ω/gi,'ohm').toLowerCase()
 function nominals(text,kind){const s=normalize(text),out=[]
  const re=kind==='resistor'?/\b(\d+(?:[.,]\d+)?)\s*(meg|[rkm])\s*(?:ohms?)?\b|\b(\d+)\s*ohms?\b/gi:kind==='inductor'?/\b(\d+(?:[.,]\d+)?)\s*(uh|mh|h)\b/gi:/\b(\d+(?:[.,]\d+)?)\s*(pf|nf|uf|mf)\b/gi
  for(const m of s.matchAll(re)){let value=Number((m[1]||m[3]).replace(',','.'));const unit=m[2]||'';value*=kind==='resistor'?({r:1,k:1000,m:1000000,meg:1000000}[unit]||1):(kind==='inductor'?({uh:1,mh:1000,h:1000000}[unit]||1):({pf:1,nf:1000,uf:1000000,mf:1000000000}[unit]||1));if(Number.isFinite(value))out.push(value)}
  return [...new Set(out)]
 }
+function dimensions(s){const m=normalize(s).match(/\b(\d{1,3})\s*(mm|cm)?\s*[x×]\s*(\d{1,3})\s*(mm|cm)\b/);if(!m)return null;const mm=(n,u)=>Number(n)*(u==='cm'?10:1);return [mm(m[1],m[2]||m[4]),mm(m[3],m[4])].sort((a,b)=>a-b).join('x')}
+function measure(text,kind){
+ const re=kind==='length'?/\b(\d+(?:[.,]\d+)?)\s*(meters?|metres?|metros?|cm|m)\b/g:/\b(\d+(?:[.,]\d+)?)\s*(grams?|gramas?|g)\b/g
+ const v=[...normalize(text).matchAll(re)].map(m=>Number(m[1].replace(',','.'))/(m[2]==='cm'?100:1))
+ return v.length===1?v[0]:null
+}
 function parseTarget(term){
  const text=normalize(term)
- let family=/resistor|resistencia/.test(text)?'resistor':/capacitor|condensador/.test(text)?'capacitor':/inductor|indutor|choke|bobina/.test(text)?'inductor':/jumper|dupont/.test(text)?'jumper':/protoboard|breadboard|perfboard|isolated pad|placa perfurada/.test(text)?'board':/jack|conector.*6\.35|female.*socket/.test(text)?'jack':/potenciomet|potentiomet|wh148|\bb100k\b/.test(text)?'potentiometer':/diod|diode|1n4148/.test(text)?'diode':/battery holder|suporte.*pilha|porta.?pilha/.test(text)?'holder':/\baaa\b.*(?:batter|pilha|alcalin)|(?:batter|pilha|alcalin).*\baaa\b/.test(text)?'battery':/solder wire|rosin flux|fio de solda|estanho.*solda/.test(text)?'solder':/hookup wire|solid core|\bawg\b|fio.*isolad|fio rigido/.test(text)?'wire':/\b(?:cd\d{4}|lm\d+|ne\d+|tl\d+)\w*/.test(text)?'chip':null
+ let family=/resistor|resistencia/.test(text)?'resistor':/capacitor|condensador/.test(text)?'capacitor':/inductor|indutor|choke|bobina/.test(text)?'inductor':/jumper|dupont/.test(text)?'jumper':/protoboard|breadboard|perfboard|isolated pad|placa perfurada/.test(text)?'board':/jack|conector.*6\.35|female.*socket/.test(text)?'jack':/potenciomet|potentiomet|wh148|\bb100k\b/.test(text)?'potentiometer':/diod|diode|1n4148/.test(text)?'diode':/battery holder|suporte.*pilha|porta.?pilha/.test(text)?'holder':/\baaa\b.*(?:batter|pilha|alcalin)|(?:batter|pilha|alcalin).*\baaa\b/.test(text)?'battery':/solder wire|rosin flux|fio de solda|estanho.*solda/.test(text)?'solder':/hookup wire|solid core|\bawg\b|fio.*isolad|fio rigido/.test(text)?'wire':/\b(?:cd\d{4,5}|lm\d+|ne\d+|tl\d+)\w*/.test(text)?'chip':null
  const values=['resistor','capacitor','inductor'].includes(family)?nominals(text,family):[]
- const model=text.match(/\b(?:cd\d{4}[a-z]*|lm\d+[a-z]*|ne\d+[a-z]*|tl\d+[a-z]*|1n4148)\b/)?.[0]||null
+ const model=text.match(/\b(?:cd\d{4,5}[a-z]*|lm\d+[a-z]*|ne\d+[a-z]*|tl\d+[a-z]*|1n4148)\b/)?.[0]||null
  const board=text.match(/\b(170|400|830)[ -]*(?:points?|pontos?|holes?|furos?)\b/)?.[1]||null
  const pair=(v=>{const m=v.match(/\b(male|female|macho|femea|m|f)\s*(?:to|para|[-/])?\s*(male|female|macho|femea|m|f)\b/);return m?[m[1],m[2]].map(x=>['male','macho','m'].includes(x)?'m':'f').sort().join(''):null})(text)
- const dims=family==='board'?text.match(/\b(\d{2,3})\s*[x×]\s*(\d{2,3})\s*mm\b/)?.slice(1).sort().join('x')||null:null
- const polarity=family==='jack'?(/\b(?:female|femea)\b/.test(text)?'female':/\b(?:male|macho)\b/.test(text)?'male':null):null
+ const dims=family==='board'?dimensions(text):null
+ const polarity=family==='jack'?(/\b(?:female|femea|feminino|feminina)\b/.test(text)?'female':/\b(?:male|macho|masculino|masculina)\b/.test(text)?'male':null):null
  const mono=family==='jack'&&/\b(?:mono|ts)\b/.test(text)
  const required=values.length===1?values[0]:null
  const potCode=family==='potentiometer'?text.match(/\b[ab]\d+(?:k|m)\b/)?.[0]||null:null
  const throughHole=/\b(?:through[ -]?hole|tht|axial|radial|pinos? passantes|furo passante)\b/.test(text)
- const signature=family&&(required!=null||model||board||polarity||pair||dims||potCode)?[family,required,model,board,polarity,mono,pair,dims,potCode,throughHole].join('|'):null
- return {term:String(term||'').slice(0,100),family,required,model,board,polarity,mono,pair,dims,potCode,throughHole,signature:signature||null}
+ const gauge=family==='wire'?Number(text.match(/\b(\d{1,2})\s*awg\b/)?.[1])||null:null
+ const length=family==='wire'?measure(text,'length'):null
+ const mass=family==='solder'?measure(text,'mass'):null
+ const signature=family&&(required!=null||model||board||polarity||pair||dims||potCode||gauge||mass)?[family,required,model,board,polarity,mono,pair,dims,potCode,throughHole,...(family==='wire'?[gauge,length]:family==='solder'?[mass]:[])].join('|'):null
+ return {gauge,length,mass,term:String(term||'').slice(0,100),family,required,model,board,polarity,mono,pair,dims,potCode,throughHole,signature:signature||null}
 }
 function matchesTarget(t,label){
  const s=normalize(label)
- if(!t?.family||!s||/\b(?:cart|checkout|purchase|buy now|carrinho|comprar|login)\b/.test(s))return false
+ if(!t?.family||!s||/\b(?:cart|checkout|purchase|buy now|carrinho|comprar|login|or|ou|either)\b/.test(s))return false
+ // Explicit bare alternate numbers after a marked dimension/nominal are not a SKU.
+ // Do not reject normal fractions (1/4W) or independent typed dimensions (22AWG-1m).
+ if(/\b\d+(?:[.,]\d+)?\s*(?:awg|g|grams?|gramas?|[rkm]|[pnum]f|[um]h|ohms?|mm|cm)\s*[/~–—-]\s*\d+(?:[.,]\d+)?\s*$/.test(s))return false
  if(t.required!=null){const nums=nominals(s,t.family);return nums.length===1&&nums[0]===t.required}
- if(t.potCode)return new RegExp('(?:^|[^a-z0-9])'+t.potCode+'(?:$|[^a-z0-9])','i').test(s)
- if(t.model){return new RegExp('(?:^|[^a-z0-9])'+t.model+'(?:$|[^a-z0-9])','i').test(s)}
- if(t.dims){const d=s.match(/\b(\d{2,3})\s*[x×]\s*(\d{2,3})\s*mm\b/)?.slice(1).sort().join('x');return d===t.dims}
+ if(t.gauge){const gs=[...s.matchAll(/\b(\d{1,2})\s*awg\b/g)].map(m=>Number(m[1]));const length=measure(s,'length');return gs.length===1&&gs[0]===t.gauge&&!(t.length&&length!=null&&length<t.length)&&!/\b(?:stranded|multifilar|bare wire|fio nu)\b/.test(s)}
+ if(t.mass)return measure(s,'mass')===t.mass
+ if(t.potCode){const codes=[...new Set(s.match(/\b[abc]\d+(?:k|m)\b/g)||[])];return codes.length===1&&codes[0]===t.potCode}
+ if(t.model){const models=[...new Set(s.match(/\b(?:cd\d{4,5}[a-z]*|lm\d+[a-z]*|ne\d+[a-z]*|tl\d+[a-z]*|1n4148[a-z]*)\b/g)||[])];return models.length===1&&models[0]===t.model}
+ if(t.dims){const pairs=[...s.matchAll(/\b(\d{1,3})\s*(?:mm|cm)?\s*[x×]\s*(\d{1,3})\s*(?:mm|cm)?\b/g)];return pairs.length===1&&dimensions(s)===t.dims}
  if(t.family==='jumper'&&t.pair){const m=s.match(/\b(male|female|macho|femea|m|f)\s*(?:to|para|[-/])?\s*(male|female|macho|femea|m|f)\b/);return !!m&&[m[1],m[2]].map(x=>['male','macho','m'].includes(x)?'m':'f').sort().join('')===t.pair}
  if(t.board)return new RegExp('\\b'+t.board+'\\s*(?:points?|pontos?|holes?|furos?)?\\b').test(s)&&!/\b(?:170|400|830)\b.*\b(?:170|400|830)\b/.test(s)
- if(t.family==='jack'&&t.polarity){const polar=t.polarity==='female'?/\b(?:female|femea)\b/:/\b(?:male|macho)\b/;return polar.test(s)&&(!t.mono||/\b(?:mono|ts)\b/.test(s))&&!/\b(?:cable|cabo|extension|extensao)\b/.test(s)}
+ if(t.family==='jack'&&t.polarity){
+  const female=/\b(?:female|femea|feminino|feminina)\b/.test(s),male=/\b(?:male|macho|masculino|masculina)\b/.test(s),mono=/\b(?:mono|ts)\b/.test(s),stereo=/\b(?:trs|trrs|stereo|estereo|3 polos?|3 poles?)\b/.test(s)
+  const sizes=[...s.matchAll(/\b(\d+(?:[.,]\d+)?)\s*mm\b/g)].map(m=>Number(m[1].replace(',','.')))
+  const wantedP10=/\b(?:6[.,]35\s*(?:mm)?|p10|1\/4)\b/.test(normalize(t.term)),wrongSize=wantedP10&&(sizes.some(n=>n===3.5||n===2.5)||/\b(?:p2|1\/8)\b/.test(s))
+  return (t.polarity==='female'?female&&!male:male&&!female)&&(!t.mono||mono&&!stereo)&&!wrongSize&&!/\b(?:cable|cabo|extension|extensao)\b/.test(s)
+ }
  return false
 }
-const FAMILY={jumper:/jumper|dupont|cabo.*protoboard|fio.*protoboard/,board:/protoboard|breadboard|solderless|perfboard|isolated pad|pcb universal|placa perfurada|ilhas? isoladas?/,jack:/jack|connector|conector|socket|plug/,resistor:/resistor|resistencia|ohm/,capacitor:/capacitor|condensador|\b[0-9]+\s*(?:pf|nf|uf)\b/,inductor:/inductor|indutor|bobina|choke|\b[0-9]+\s*(?:uh|mh)\b/,potentiometer:/potenciomet|potentiomet|wh148|\b[ab]\d+k\b/,holder:/battery holder|suporte.*pilha|porta.?pilha/,battery:/\baaa\b.*(?:batter|pilha|alcalin)|(?:batter|pilha|alcalin).*\baaa\b/,solder:/solder wire|rosin|flux core|fio de solda|estanho.*solda/,wire:/hookup wire|solid core|\bawg\b|fio.*isolad|fio rigido/,diode:/diode|diodo|1n4148/,chip:/integrated circuit|circuito integrado|\b(?:cd\d{4}|lm\d+|ne\d+|tl\d+)\w*/}
+const FAMILY={jumper:/jumper|dupont|cabo.*protoboard|fio.*protoboard/,board:/protoboard|breadboard|solderless|perfboard|isolated pad|pcb universal|placa perfurada|ilhas? isoladas?|placa (?:de )?(?:circuito impresso|pcb)|circuito impresso universal|universal pcb|prototype board/,jack:/jack|connector|conector|socket|plug/,resistor:/resistor|resistencia|ohm/,capacitor:/capacitor|condensador|\b[0-9]+\s*(?:pf|nf|uf)\b/,inductor:/inductor|indutor|bobina|choke|\b[0-9]+\s*(?:uh|mh)\b/,potentiometer:/potenciomet|potentiomet|wh148|\b[ab]\d+k\b/,holder:/battery holder|suporte.*pilha|porta.?pilha/,battery:/\baaa\b.*(?:batter|pilha|alcalin)|(?:batter|pilha|alcalin).*\baaa\b/,solder:/solder wire|rosin|flux core|fio de solda|estanho.*solda/,wire:/hookup wire|solid core|\bawg\b|fio.*isolad|fio rigido/,diode:/diode|diodo|1n4148/,chip:/integrated circuit|circuito integrado|\b(?:cd\d{4,5}|lm\d+|ne\d+|tl\d+)\w*/}
 const SMD=/\b(?:smd|smt|surface mount|montagem superficial|0402|0603|0805|1206|1812|2220)\b/
 const THT=/\b(?:through[ -]?hole|tht|axial|radial|furo passante|pinos? passantes)\b/
 function relevantTitle(t,title){
  const s=normalize(title)
- if(/\b(?:sueter|sweater|calca|vestido|feminino|women|woman|wool|roupa|clothing|hoodie|knitwear|harem)\b/.test(s))return false
+ if(/\b(?:sueter|sweater|calca|vestido|women|woman|wool|roupa|clothing|hoodie|knitwear|harem)\b/.test(s))return false
  if(!t?.family)return true
  if(t.throughHole&&SMD.test(s)&&!THT.test(s))return false
  if(t.family==='jumper'&&!FAMILY.jumper.test(s)&&/\b(?:kit|conjunto|set)\b/.test(s))return false
- if(t.family==='jack'&&/\b(?:extensao|extension|cabo|cable)\b/.test(s))return false
+ if(t.family==='jack'&&/\b(?:extensao|extension|cabo|cable)\b/.test(s)&&!/\b(?:painel|panel|chassi|chassis)\b/.test(s))return false
  if(t.family==='battery'&&FAMILY.holder.test(s))return false
+ if(t.family==='resistor'&&t.required!=null&&!/\b(?:pt1000?|thermistor|termistor|thermometer|termometro)\b/.test(normalize(t.term))&&/\b(?:pt1000?|thermistor|termistor|thermometer|termometro)\b/.test(s))return false
+ if(t.family==='board'&&/\b(?:optical|optica|vibration|vibracao|spacer|espacador|blank copper|placa cobreada)\b/.test(s)&&!/\b(?:perfboard|protoboard|breadboard|ilhas isoladas)\b/.test(s))return false
  const known=Object.entries(FAMILY).filter(([,re])=>re.test(s)).map(([k])=>k)
  return !FAMILY[t.family]||!known.length||known.includes(t.family)
 }
@@ -51,45 +73,90 @@ function discoveryScore(t,row={}){
  const s=normalize(row.title||row.name),term=normalize(t?.term)
  if(!relevantTitle(t,s))return -1e6
  let score=FAMILY[t?.family]?.test(s)?100:0
+ const count=parseQuantity(s);if(count!=null&&count>100)score-=Math.min(55,Math.log10(count/100)*35)
  const words=[...new Set(term.split(/[^a-z0-9]+/).filter(x=>x.length>=3))]
  score+=Math.min(20,words.reduce((n,w)=>n+Number(new RegExp('(?:^|[^a-z0-9])'+w+'(?:$|[^a-z0-9])').test(s)),0)*2)
  if(t?.required!=null){const values=nominals(s,t.family);score+=values.includes(t.required)?(values.length===1?130:75):values.length?-60:0}
  if(t?.model)score+=matchesTarget(t,s)?120:0
  if(t?.potCode)score+=matchesTarget(t,s)?120:0
- if(t?.board||t?.dims||t?.pair||t?.polarity)score+=matchesTarget(t,s)?80:0
+ if(t?.board||t?.dims||t?.pair||t?.polarity||t?.gauge||t?.mass)score+=matchesTarget(t,s)?80:0
+ if(t?.family==='jack'&&t.mono){const stereo=/\b(?:trs|stereo|estereo|3 polos?|3 poles?)\b/.test(s);if(stereo)score-=45;if(/\b(?:painel|panel|chassi|chassis)\b/.test(s))score+=20;if(/\b(?:6[.,]35\s*(?:mm)?|p10|1\/4)\b/.test(s))score+=15}
+ if(t?.family==='wire'){if(/\b(?:solid core|solid wire|fio rigido|fio solido)\b/.test(s))score+=45;if(/\b(?:insulated|isolado|isolamento)\b/.test(s))score+=15;if(/\b(?:stranded|multifilar|bare wire|fio nu)\b/.test(s))score-=100}
+ if(t?.family==='solder'&&/\b(?:flux core|rosin core|resin core|resina|com fluxo|nucleo de resina)\b/.test(s))score+=40
  if(t?.throughHole&&THT.test(s))score+=35
  if(t?.throughHole&&SMD.test(s))score-=50
+ // Card display price is only a discovery signal, never a verified variant or pack price.
+ // Favor reasonable package outlay without letting a cheap incompatible part beat an exact nominal.
+ if(Number.isSafeInteger(row.priceCents)&&row.priceCents>0)score+=10-Math.min(22,6*Math.log10(1+row.priceCents/100))
  // Verified visible marketplace evidence only, capped below any compatibility signal.
  const q=row.quality
- if(q&&['AliExpress visible listing','AliExpress visible product'].includes(q.source)&&q.evidence&&q.observedAt){const rating=Number(q.rating),reviews=q.reviewCount??q.reviewCountLowerBound??0,sales=q.soldCount??q.soldCountLowerBound??q.orderCount??q.orderCountLowerBound??0;score+=Math.min(4,Number.isFinite(rating)?rating/2:0)+Math.min(2,Math.log10(1+Math.max(0,reviews)))+Math.min(2,Math.log10(1+Math.max(0,sales)))}
+ if(q&&['AliExpress visible listing','AliExpress visible product'].includes(q.source)&&q.evidence&&Number.isFinite(Date.parse(q.observedAt))){
+  const rating=Number(q.rating),reviews=Math.max(0,q.reviewCount??q.reviewCountLowerBound??0),sales=Math.max(0,q.soldCount??q.soldCountLowerBound??q.orderCount??q.orderCountLowerBound??0)
+  if(q.rating!=null&&Number.isFinite(rating)&&rating>=1&&rating<=5)score+=(rating-3)*8*(reviews/(reviews+20))
+  score+=Math.min(7,2*Math.log10(1+reviews))+Math.min(7,2*Math.log10(1+sales))
+ }
  return score
 }
 const GROUP='[data-role="sku-group"],[role="radiogroup"][class*="sku"],[class*="sku-property"],[class*="sku--property"],[class*="sku--itemList"],[class*="sku-item--list"]'
-const OPTION='[data-role="sku-option"],button,[role="radio"],[role="option"],[class*="sku-item--item"]'
-async function chooseSku(page,target,guard){
+const OPTION='[data-role="sku-option"],[role="radio"],[role="option"],[class*="sku-item--item"],[class*="sku-item--text"],[class*="sku-item--image"],'+GROUP.split(',').map(x=>x+' button').join(',')
+// Gather only visible SKU-specific controls. Native AliExpress hashed classes often omit a
+// named group; use their common immediate sibling container, never a surrounding product panel.
+function skuSnapshot({group,option}){
+ const visible=e=>!!e?.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none'
+ const safe=e=>!e.closest('a,form,[class*="cart" i],[class*="checkout" i],[class*="recommend" i],[class*="related" i],[class*="review" i]')
+ const all=Array.from(document.querySelectorAll(option))
+ if(all.length>300)return {groups:[],overflow:true}
+ const nodes=all.filter(e=>visible(e)&&safe(e)&&(e.closest(group)||e.className?.toString().includes('sku-item--'))&&!all.some(other=>other!==e&&other.contains(e)&&visible(other)&&safe(other)))
+ const owner=e=>e.closest(group)||e.parentElement
+ const groups=new Map()
+ for(const e of nodes){
+  const g=owner(e);if(!g||g===document.body||g===document.documentElement)continue
+  const native=e.className?.toString().includes('sku-item--')
+  if(!e.closest(group)&&!native)continue
+  const label=(e.getAttribute('title')||e.getAttribute('aria-label')||e.querySelector('[title]')?.getAttribute('title')||e.innerText||e.querySelector('img')?.alt||e.alt||'').trim()
+  if(!label||label.length>120)continue
+  const image=e.matches('img')?e:e.querySelector('img')
+  const info={index:all.indexOf(e),label,disabled:e.matches('[disabled],[aria-disabled="true"]')||/disabled|sold-out|unavailable/i.test(e.className),selected:e.matches('[aria-selected="true"],[aria-checked="true"]')||/(?:--selected(?:--|\b)|--active(?:--|\b)|\bselected\b)/.test(e.className),image:image?.currentSrc||image?.src||image?.getAttribute('data-src')||null}
+  if(!groups.has(g))groups.set(g,[]);groups.get(g).push(info)
+ }
+ return {groups:[...groups.values()].filter(x=>x.length),overflow:groups.size>20}
+}
+async function inspectSku(page){const result=await page.evaluate(skuSnapshot,{group:GROUP,option:OPTION});return Array.isArray(result?.groups)?result:{groups:[],overflow:true}}
+function exactTitle(t,title){
+ const s=normalize(title)
+ if(!relevantTitle(t,s)||!FAMILY[t.family]?.test(s)||!matchesTarget(t,s))return false
+ if(t.family==='wire'&&(!/\b(?:solid core|solid wire|fio rigido|fio solido)\b/.test(s)||!/\b(?:insulated|isolado|isolamento)\b/.test(s)||!measure(s,'length')||measure(s,'length')<(t.length||1)))return false
+ if(t.family==='solder'&&!/\b(?:flux core|rosin core|resin core|nucleo de resina|com fluxo)\b/.test(s))return false
+ if(t.family==='jack'&&(/\b(?:trs|stereo|estereo|male|macho|masculino)\b/.test(s)||!/\b(?:6[.,]35\s*(?:mm)?|6[.,]5\s*(?:mm)?|p10|1\/4)\b/.test(s)))return false
+ return true
+}
+function onlyPack(label){return /^\s*\d{1,5}\s*(?:pcs?|pieces?|pecas?|p[çc]s?|unidades?)\s*$/i.test(normalize(label))?parseQuantity(label):null}
+async function chooseSku(page,target,guard,{title=''}={}){
  const evidence={term:target?.term||'',signature:target?.signature||null,status:'unsupported',selectedVariant:null}
  if(!target?.signature)return evidence
- if(!target.required&&!target.model&&!target.board&&!target.polarity&&!target.pair&&!target.dims&&!target.potCode)return {...evidence,status:'unresolved'}
- const groups=page.locator(GROUP),visible=[]
- for(let i=0,n=await groups.count();i<n&&n<=20;i++){const g=groups.nth(i);if(await g.isVisible()&&await g.locator(OPTION).count()&&!await g.evaluate((e,{group,option})=>Array.from(e.querySelectorAll(group)).some(q=>q.getClientRects().length&&q.querySelector(option)),{group:GROUP,option:OPTION}))visible.push(g)}
- if(visible.length!==1)return {...evidence,status:visible.length?'multi_axis':'not_found'}
- const opts=visible[0].locator(OPTION),matches=[]
- for(let i=0,n=await opts.count();i<n&&n<=150;i++){
-  const opt=opts.nth(i);if(!await opt.isVisible())continue
-  const info=await opt.evaluate((e,selector)=>({nested:!!e.parentElement?.closest(selector),label:e.getAttribute('title')||e.getAttribute('aria-label')||e.innerText||e.querySelector('img')?.alt||'',disabled:e.matches('[disabled],[aria-disabled="true"]')||/disabled|sold-out|unavailable/i.test(e.className),selected:e.matches('[aria-selected="true"],[aria-checked="true"]')||/(?:--selected|--active|\bselected\b)/.test(e.className),safe:!e.closest('a,[class*="cart"],[class*="checkout"],[class*="recommend"],[class*="related"]')}),OPTION)
-  if(!info.nested&&info.safe&&!info.disabled&&matchesTarget(target,info.label))matches.push({opt,info})
+ if(!target.required&&!target.model&&!target.board&&!target.polarity&&!target.pair&&!target.dims&&!target.potCode&&!target.gauge&&!target.mass)return {...evidence,status:'unresolved'}
+ const snap=await inspectSku(page),visible=snap.groups
+ if(snap.overflow||visible.length!==1)return {...evidence,status:visible.length||snap.overflow?'multi_axis':'not_found'}
+ if(visible[0].length>150)return {...evidence,status:'unresolved'}
+ let matches=visible[0].filter(x=>!x.disabled&&matchesTarget(target,x.label)),selectionBasis='exact-option'
+ if(!matches.length&&exactTitle(target,title)&&visible[0].every(x=>onlyPack(x.label)!=null)){
+  const packs=visible[0].filter(x=>!x.disabled),min=Math.min(...packs.map(x=>onlyPack(x.label)))
+  matches=packs.filter(x=>onlyPack(x.label)===min);selectionBasis='exact-title-smallest-pack'
  }
  if(matches.length!==1)return {...evidence,status:'no_unique_match'}
- const {opt,info}=matches[0];if(info.selected)return {...evidence,status:'already_selected',selectedVariant:info.label}
+ const info=matches[0],ok={...evidence,selectedVariant:info.label,selectionBasis,selectedVariantImage:safeImage(info.image)}
+ if(info.selected)return {...ok,status:'already_selected'}
  await guard(page)
- const label=await opt.evaluate(e=>e.getAttribute('title')||e.getAttribute('aria-label')||e.innerText||e.querySelector('img')?.alt||'')
- if(label!==info.label||!matchesTarget(target,label)||!await opt.isVisible())return {...evidence,status:'unresolved'}
+ const current=await inspectSku(page),before=current.groups.length===1&&current.groups[0].find(x=>x.index===info.index&&x.label===info.label&&!x.disabled)
+ if(!before||current.overflow||current.groups[0].length!==visible[0].length)return {...evidence,status:'unresolved'}
+ const opt=page.locator(OPTION).nth(info.index)
+ if(!await opt.isVisible())return {...evidence,status:'unresolved'}
  await opt.click({timeout:2500})
  for(let i=0;i<10;i++){
   await new Promise(r=>setTimeout(r,250));await guard(page)
-  const selected=await opt.evaluate(e=>e.matches('[aria-selected="true"],[aria-checked="true"]')||/(?:--selected|--active|\bselected\b)/.test(e.className)).catch(()=>false)
-  if(selected){await new Promise(r=>setTimeout(r,650));await guard(page);return {...evidence,status:'matched',selectedVariant:label}}
+  const now=await inspectSku(page),selected=now.groups.length===1&&now.groups[0].filter(x=>x.selected)
+  if(selected&&selected.length===1&&selected[0].label===info.label){await new Promise(r=>setTimeout(r,650));await guard(page);return {...ok,status:'matched',selectedVariantImage:safeImage(selected[0].image)||ok.selectedVariantImage}}
  }
  return {...evidence,status:'unresolved'}
 }
-module.exports={parseTarget,matchesTarget,relevantTitle,discoveryScore,chooseSku}
+module.exports={parseTarget,matchesTarget,relevantTitle,discoveryScore,chooseSku,inspectSku}

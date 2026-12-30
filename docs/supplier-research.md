@@ -55,4 +55,4 @@ Variants remain distinct. Unused data are discarded; external URLs, uncertain-cu
 
 ## 3.0 evolution
 
-The workbench consolidates pack quantities and per-variant history, accepts configurable budgets and supports seller-specific review. Listing-price observations and delivered totals stay separate. Local Circuit2DSP integration is described in [Import circuits and BOMs](integracao-circuit2dsp.md). No new paid API was added.
+The workbench consolidates pack quantities and per-variant history, accepts configurable budgets and supports seller-specific review. Listing-price observations and delivered totals stay separate. Local Circuit2DSP integration is described in [Import circuits and BOMs](circuit2dsp-integration.md). No new paid API was added.

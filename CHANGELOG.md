@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.5.0
+
+- Three-page, three-finalist-per-page research funnel, deduplicated and bounded, with visible progress and strict stop on marketplace blocks.
+- Match localized, exact SKU controls; compare whole-pack cost, surplus, specifications, visible ratings, sales, reviews and availability. Exclude excessive packs, clear incompatibility, explicitly inadequate stock and poor observed reputation from automatic choices.
+- Primary and distinct reserve offers; show selected-variant photos only when observed, otherwise identify general photos or illustrations. Correct listing links and variant labels, never fabricated deep links.
+- Set or revise the global or individual-part BRL ceiling, choose another eligible offer and recalculate existing research without rerunning the crawler. Show coverage and budget usage.
+- Export a privacy-minimized diagnostics report and improved CSV/PDF; local deterministic MCP/CLI agent with optional bounded live research and explicit human verification.
+- Standardize package, filenames and terminal text in English; retain EN/PT-BR/ES UI and read earlier local data formats without deleting them.
+
 ## 3.4.1
 
 - Normalize search slugs so component fractions and punctuation no longer generate encoded slashes in AliExpress routes. Jack and resistor queries use equivalent path-safe terms.

@@ -1,7 +1,7 @@
 Optional digital audio • two independent expansions
 
 Original Tony DiCola drivers for Adafruit Industries are in the subfolders,
-under MIT license with Git identifiers in ORIGEM.txt. Neither is loaded by
+under MIT license with Git identifiers in ORIGIN.txt. Neither is loaded by
 the collector. Use only with a CircuitPython-compatible microcontroller,
 available I²C and verified electrical levels. Choose an expansion only if
 you own the other equipment or the entire set fits the budget. Do not add
@@ -42,10 +42,10 @@ been physically tested. Adafruit board documentation:
 https://learn.adafruit.com/adafruit-20w-stereo-audio-amplifier-class-d-max9744
 
 2.0 AUDIT • Both references were inspected. Local Git blobs recomputed
-with git hash-object match all four identifiers in ORIGEM.txt
+with git hash-object match all four identifiers in ORIGIN.txt
 (two Python modules and their licenses). These identify content, not
 unverified version tags or commits. MCP4725 requires 2.7–5.5 V and decoupling
 per DS20002039E. The ramp reaches code 4000, ideally about 3.22 V at 3.3 V.
 MAX9744: the included API writes volume 0–63. The property is write-only.
-Neither driver is loaded by the runtime. See FONTES.md. No physical
+Neither driver is loaded by the runtime. See SOURCES.md. No physical
 microcontroller tests were performed.

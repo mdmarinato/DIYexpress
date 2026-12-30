@@ -149,4 +149,4 @@ VERIFICATION
 5. Record voltage, objective test, status and result. Do NOT confuse an
    adequate BOM, ideal model, SPICE simulation and physical bench evidence.
 
-Sources and model limits: referencias/FONTES.md
+Sources and model limits: references/SOURCES.md

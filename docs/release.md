@@ -1,3 +1,26 @@
+# DIYexpress 3.5.0
+
+## Evidence-driven research and buying plan
+
+- **Three pages, three champions:** collect visible listing observations from up to three results pages per required part, deduplicate, rank by relevance, nominal and observed quality/price, inspect at most nine finalists. A page may contain fewer suitable offers; no extra pages are silently assumed. On access denied, keep partial observations and stop.
+- **Actual variant:** localized SKU groups, exact nominal, pack-only fixed-title controls, dimensions, solder mass and wire gauge/length; ambiguous variants require review. Observe public description, specification pairs, rating, count, seller and selected-variant photo when available. Stock refers only to explicitly observed available packs for the exact selected variant, not sold quantity or a purchase limit.
+- **Best build, not cheapest component:** compare total outlay for purchase packs, surplus, compatible nominal requirements and quality evidence. Exclude industrial-size packs, explicit conflicts, insufficient observed inventory or representative poor reviews from automatic recommendations. One distinct reserve is available when eligible, not added to the total. No guaranteed authenticity or physical performance.
+- **Adjust the budget:** optional complete BRL ceiling including R$0, blank has no ceiling; per-part ceilings and compatible alternative switching reuse collected offers. If a complete quote cannot fit, retain the most coverage within the cap and report missing parts and the lowest complete estimate found, when available. Unknown delivery is excluded.
+- **Simple, graphic results:** quote coverage and budget bars, primary/reserve with whole-pack and per-unit cost, linked photo evidence, listing description and matching options when observed. General photos are labeled; where no exact SKU permalink is observed, use the actual listing and indicated variant rather than inventing a URL.
+- **Diagnostics:** privacy-minimized JSON report with search progress, read/selection status, evidence counts, variants, quote diagnostics and missing types. No raw postal code, login, cookies, browsing data or local account records. Review report before sharing.
+- **MCP/CLI:** [local agent tools](mcp.md) provide deterministic project BOM, quote, evidence and export, with optional managed live search, status, manual resume and cancel. Legacy MCP stdio; compatible hosts can connect local or hosted LLMs, without requiring a paid provider for the dashboard. No arbitrary file access, orders, cart, payments or CAPTCHA bypass.
+- **English project:** filenames, ZIP launcher, dashboard, source, docs and terminal output standardized. EN/PT-BR/ES still selectable in the interface. Previous releases and local data are preserved.
+
+## Verification and boundaries
+
+223 integrated software tests passed in Node.js and Chromium, zero failures or skips; 15 independent analytical checks passed. The controlled full Loaded RC ladder test exercises all nine part types through the localized SKU reader and quote engine. Regression cases cover partial pagination on HTTP 403, non-BRL currency rejection, explicit stock evidence, manual swaps, global and per-part limits, diagnostics exports, MCP transport, and legacy local-state migration.
+
+The real 3.4.1 Windows diagnostic showed all nine queries returning listings, 94 distinct advertisements and 32 readable product prices, but only one of nine part types priced with an unsuitable 5,000-piece capacitor lot. Replaying that private observation through the corrected quote engine provides three provisional estimates, a subtotal of BRL 52.75, and related listings for all nine types; it cannot establish the price of an unselected SKU. The full nine-part Loaded RC ladder flow is also exercised in controlled Chromium fixtures with exact variant choices. A normal cloud request to the live marketplace still returned `net::ERR_EMPTY_RESPONSE`. Actual local marketplace layout, availability, selected-variant prices and delivery must be confirmed through a fresh live run. No real user diagnostic file or private information is in the release. No physical assembly validation or purchase was performed.
+
+See [3.5 sourcing and visual evidence deep study](deep-study.md) for source-backed integration decisions and optional local visual adapters. See [installation](install.md), [local MCP](mcp.md), and [Changelog](../CHANGELOG.md). Extract the complete ZIP and launch **Start DIYexpress.cmd**. Preserve your earlier local state separately; no prior release was overwritten.
+
+---
+
 # DIYexpress 3.4.1
 
 ## Live-search and destination hotfix
@@ -21,7 +44,7 @@ All 3.4.0 equipment, PCB/breadboard, quality comparison, exact SKU and advanced 
 
 ## Integrated update
 
-- **Physical assembly:** built-in single-equipment quotes default to a soldered universal isolated-pad perfboard, wire and solder. Breadboard prototype remains selectable. The source-traced electronic BOM is unchanged, and previous breadboard stock/kit and imported BOM identities remain intact. [Assembly and compatibility guide](referencias/assembly-3.4.md).
+- **Physical assembly:** built-in single-equipment quotes default to a soldered universal isolated-pad perfboard, wire and solder. Breadboard prototype remains selectable. The source-traced electronic BOM is unchanged, and previous breadboard stock/kit and imported BOM identities remain intact. [Assembly and compatibility guide](references/assembly-3.4.md).
 - **Search intelligence:** precise electronic-part queries and bounded relevance shortlist prioritize target family, nominal value, requested through-hole form and visible quality evidence. Only a uniquely identified compatible visible SKU control is selected; ambiguous or multi-axis variants are left for review. No cart or checkout interaction.
 - **Complete quote:** compare exact nominal/physical requirements, coverage, confidence, seller evidence and cost using a bounded deterministic portfolio search. Actual visible product rating, review count and sold/order counts (including explicit lower bounds) and seller metrics are separated. Reviews are not proof of authenticity. Unavailable evidence remains unknown. No assumed combined shipping.
 - **Useful pending results:** exact BRL per-lot prices retained as listing evidence; title-derived pack counts with exact variant are provisional only. Real related listing images and URLs, reasons for unresolved price/quantity/specification, and a compact Review price flow provide a manual alternative. Unknown prices never become zero.
@@ -62,13 +85,13 @@ Local: 158 software tests passed, zero failures/skips, plus 15 analytical model 
 - CAPTCHA, login and other human verification pause the crawler and display a persistent, localized Action required notice. Complete the requested verification manually in the store browser, then select Resume; Cancel stops the search. No block or verification bypass.
 - Every new one-equipment quote requests a fresh search, with current destination evidence required for observed delivery totals. Multiple packs, delivery changes, or multiple cart lines remain provisional, rather than reusing stale or single-pack checkout totals.
 - Compare complete-pack outlay on comparable cost bases, prioritize reviewed/live evidence over provisional imports, show alternative offers and separate merchandise estimates from delivered evidence.
-- Three source-traced passive circuit examples added (12 independently selectable equipment entries). Existing A–E workbench and nine experiments unchanged; [catalog sources and physical requirements](referencias/catalog-3.3.md).
+- Three source-traced passive circuit examples added (12 independently selectable equipment entries). Existing A–E workbench and nine experiments unchanged; [catalog sources and physical requirements](references/catalog-3.3.md).
 - Export CSV with variant, quantity, seller, confidence, estimate, listing/search and image URLs; save printable PDF using the browser's PDF / Print control. No postal code included.
 - English default, Brazilian Portuguese and Spanish selectable; country and optional postal code editable. BRL requested, other currencies not converted.
 
 ## Evidence and limits
 
-117 software tests passed locally on Node.js/Chromium Linux (zero failed or skipped), including real browser desktop/mobile, the loopback API, controlled CAPTCHA pause/resume, progress, blocked states, CSV downloads and PDF rendering; 15 analytical software/model checks passed. See [mobile progress](screens/quick-progress.png) and [verification alert](screens/quick-attention.png), both from controlled test fixtures, not real store results. A live unauthenticated marketplace search using the collector's page reader returned `net::ERR_EMPTY_RESPONSE` in the cloud environment; no live price, availability or delivered total was verified. No physical circuit assembly/measurement or order/payment performed. The [Circuit2DSP integration](integracao-circuit2dsp.md) remains roadmap-only.
+117 software tests passed locally on Node.js/Chromium Linux (zero failed or skipped), including real browser desktop/mobile, the loopback API, controlled CAPTCHA pause/resume, progress, blocked states, CSV downloads and PDF rendering; 15 analytical software/model checks passed. See [mobile progress](screens/quick-progress.png) and [verification alert](screens/quick-attention.png), both from controlled test fixtures, not real store results. A live unauthenticated marketplace search using the collector's page reader returned `net::ERR_EMPTY_RESPONSE` in the cloud environment; no live price, availability or delivered total was verified. No physical circuit assembly/measurement or order/payment performed. The [Circuit2DSP integration](circuit2dsp-integration.md) remains roadmap-only.
 
 ## Install
 

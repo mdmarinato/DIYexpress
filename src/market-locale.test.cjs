@@ -1,6 +1,6 @@
 'use strict'
 const test=require('node:test'),assert=require('node:assert/strict'),cp=require('node:child_process')
-const {applyCep}=require('./market-locale.cjs'),{read}=require('./ali.cjs')
+const {applyCep}=require('./market-locale.cjs'),{read}=require('./crawler.cjs')
 const chrome=process.env.CHROME_PATH||'/usr/bin/chromium'
 let chromium
 try{cp.execFileSync(chrome,['--version'],{stdio:'ignore'});({chromium}=require('playwright-core'))}catch{}
