@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.3.0
+
+- Live two-phase progress, current task, failure counters and actionable verification alerts in the local dashboard and Windows terminal; no fictitious percentages.
+- CAPTCHA and login pause the collector for manual resolution. Resume checks the existing page; blocked store access stays explicit.
+- Exact variant, quantity, observed shipping/tax and current destination evidence govern delivery estimates; multiple packs or cart lines remain provisional.
+- Comparable-price and confidence-based offer selection; provisional imported fallback, estimated merchandise subtotal, and optional alternative offers.
+- Twelve selectable circuit BOMs, including three source-traced passive network examples. Original nine workbench experiments remain unchanged.
+- Local CSV with confidence, links and image URLs; printable PDF via browser Save as PDF.
+- Preserved simple first screen and English, Brazilian Portuguese and Spanish UI.
+
 ## 3.2.0
 
 - One-device quick quote is the default: select equipment, choose destination country and optional postal code, and use one Quote action to view results.

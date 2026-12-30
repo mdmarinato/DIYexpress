@@ -15,13 +15,20 @@
     OSC:['IC','CD40106BE','Confirme o sufixo BE, encapsulamento DIP14 e pinagem.'],
     SEQ:['IC','CD4017BE','Confirme o sufixo BE, encapsulamento DIP16 e pinagem.'],
     D:['D','1N4148','Confirme tipo e encapsulamento axial.'],
+    EXT_R_15EP3:['R','15k','Confira resistência, tolerância e potência.'],
+    EXT_R_22EP3:['R','22k','Confira resistência, tolerância e potência.'],
+    EXT_C_47EN9:['C','47nF','Confira tensão nominal, tipo e tolerância.'],
+    EXT_R_1EP3:['R','1k','Confira resistência, tolerância e potência.'],
+    EXT_L_1EN2:['L','10mH','Confira indutância, corrente nominal, resistência DC e núcleo.'],
+    EXT_R_47EP0:['R','47','Confira resistência, tolerância e potência.'],
+    EXT_R_1EP2:['R','100','Confira resistência, tolerância e potência.'],
     BOARD:['BOARD','830pt','Confirme protoboard e contatos.'],
     JUMP:['JUMP','set','Confirme conjunto de jumpers suficiente por placa.'],
     HOLDER:['HOLDER','3AAA','Confirme suporte 3 AAA com chave e fios.'],
     CELL:['CELL','AAA','Confirme pilhas AAA adequadas.'],
     J:['JACK','P10-TS','Confirme jack fêmea TS mono com fios/adaptação.']
   }
-  const circuitTypes=new Set(['R','C','VR','IC','D'])
+  const circuitTypes=new Set(['R','C','L','VR','IC','D'])
   function parseRows(text) {
     if(typeof text!=='string'||text.length>500000)throw Error('CSV muito grande ou inválido.')
     text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n')
@@ -66,9 +73,10 @@
   }
   function codeFor(type,value) {
     const t=type.toUpperCase(),v=value.trim()
-    if(t==='R')return ({10000:'R10',100000:'R100'})[resistance(v)]||null
+    if(t==='R')return ({10000:'R10',100000:'R100',15000:'EXT_R_15EP3',22000:'EXT_R_22EP3',1000:'EXT_R_1EP3',47:'EXT_R_47EP0',100:'EXT_R_1EP2'})[resistance(v)]||null
     if(t==='VR')return resistance(v)===100000||v.toUpperCase()==='B100K'?'P':null
-    if(t==='C')return ({10000:'C10',100000:'C100',1000000:'C1',10000000:'E10'})[capacitance(v)]||null
+    if(t==='C')return ({10000:'C10',100000:'C100',1000000:'C1',10000000:'E10',47000:'EXT_C_47EN9'})[capacitance(v)]||null
+    if(t==='L')return /^(?:10(?:\.0+)?m[hH]?|0\.01(?:0*)[hH]?)$/.test(v)?'EXT_L_1EN2':null
     if(t==='IC')return ({CD40106BE:'OSC',CD4017BE:'SEQ'})[v.toUpperCase()]||null
     if(t==='D')return v.toUpperCase()==='1N4148'?'D':null
     for(const [code,[kind,val]]of Object.entries(definitions))if(!circuitTypes.has(kind)&&t===kind&&v.toUpperCase()===val.toUpperCase())return code

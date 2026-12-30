@@ -11,7 +11,9 @@
     J:'Jack P10 TS fêmea com fios', HOLDER:'Suporte para 3 AAA com chave e fios', CELL:'Pilha AAA',
     OSC:'CD40106BE DIP14', SEQ:'CD4017BE DIP16', R10:'Resistor 10 kΩ', R100:'Resistor 100 kΩ',
     C10:'Capacitor 10 nF', C100:'Capacitor 100 nF', C1:'Capacitor 1 µF não polar',
-    E10:'Capacitor 10 µF radial', D:'Diodo 1N4148 axial'
+    E10:'Capacitor 10 µF radial', D:'Diodo 1N4148 axial',
+    EXT_R_15EP3:'Resistor 15 kΩ', EXT_R_22EP3:'Resistor 22 kΩ', EXT_C_47EN9:'Capacitor 47 nF',
+    EXT_R_1EP3:'Resistor 1 kΩ', EXT_L_1EN2:'Indutor 10 mH', EXT_R_47EP0:'Resistor 47 Ω', EXT_R_1EP2:'Resistor 100 Ω'
   })
   const keys = Object.keys(labels)
   const base = {BOARD:1,JUMP:1,P:1,J:1}
@@ -26,14 +28,18 @@
     Filtro:{...base,J:2,C10:1,R10:1},
     'Mixer passivo':{...base,J:3,R100:2},
     'Tremolo quadrado':{...osc,J:2,P:2,R10:2,R100:2,E10:1,C1:2,D:1},
-    'Sirene de 2 tons':{...osc,P:3,R10:2,R100:3,E10:1,C10:2,C1:1,D:2}
+    'Sirene de 2 tons':{...osc,P:3,R10:2,R100:3,E10:1,C10:2,C1:1,D:2},
+    // Documented Circuit2DSP v0.10.1 passive examples + local breadboard/jacks.
+    'Loaded RC ladder':{BOARD:1,JUMP:1,J:2,R10:1,EXT_R_15EP3:1,C100:1,EXT_C_47EN9:1,EXT_R_22EP3:1},
+    'Parallel LC resonator':{BOARD:1,JUMP:1,J:2,EXT_R_1EP3:1,C100:1,EXT_L_1EN2:1},
+    'RL low-pass':{BOARD:1,JUMP:1,J:2,EXT_R_47EP0:1,EXT_L_1EN2:1,EXT_R_1EP2:1}
   })
   const names = Object.keys(projects)
   const presets = Object.freeze({
     'A · FX passivos':['Clipper','Filtro','Mixer passivo'],
     'B · Drone':['Synth','Drone','Sirene de 2 tons'],
     'C · Ritmo':['Synth','Drone','8 passos','Drum gate','Sirene de 2 tons'],
-    'D · Bancada reconfigurável':names.slice(),
+    'D · Bancada reconfigurável':names.slice(0,9),
     'E · Trio ao vivo':['Drone','Drum gate','Mixer passivo']
   })
   Object.values(projects).forEach(Object.freeze)

@@ -22,6 +22,7 @@ function parseShipping(value){
  const m=/^(?:frete|envio|entrega)\s*:?\s*(R\$\s*[\d.,]+)$/i.exec(v)
  return m?(/^R\$\s*0(?:,00)?$/i.test(m[1])?0:parsePrice(m[1])):null
 }
+function parseTax(value){const v=clean(value,160);const m=/^(?:impostos?|tributos?|taxas? de importação)\s*:?\s*(R\$\s*[\d.,]+)$/i.exec(v);return m?(/^R\$\s*0(?:,00)?$/i.test(m[1])?0:parsePrice(m[1])):null}
 function parseDelivered(value){
  const v=clean(value,160)
  const m=/^total\s+(?:com\s+(?:frete|envio|entrega)\s+e\s+impostos(?:\s+incluídos)?|entregue\s+com\s+impostos(?:\s+incluídos)?)\s*:?\s*(R\$\s*[\d.,]+)$/i.exec(v)
@@ -47,19 +48,20 @@ function normalizeOffer(raw={},opts={}){
  const quantity=validInt(raw.quantity,1)&&raw.quantity<=100000?raw.quantity:parseQuantity(variant)
  const priceCents=manual?(validInt(raw.cents,1)?raw.cents:null):(parsePrice(raw.price)??(raw.source==='vitrine AliExpress'&&validInt(raw.priceCents,1)?raw.priceCents:null))
  const shippingCents=manual?(validInt(raw.shippingCents)?raw.shippingCents:null):(parseShipping(raw.shippingText)??(raw.source==='vitrine AliExpress'&&validInt(raw.shippingCents)?raw.shippingCents:null))
+ const taxCents=manual?(validInt(raw.taxCents)?raw.taxCents:null):(parseTax(raw.taxText)??(raw.source==='vitrine AliExpress'&&validInt(raw.taxCents)?raw.taxCents:null))
  const totalCents=manual?(validInt(raw.totalCents,1)?raw.totalCents:null):(parseDelivered(raw.totalText)??(raw.source==='vitrine AliExpress'&&raw.totalSource==='total com frete e impostos informado na página'&&validInt(raw.totalCents,1)?raw.totalCents:null))
  const priceSource=priceCents!==null?(manual?'conferência manual':'preço de vitrine da página'):null
  const shippingSource=shippingCents!==null?(manual?'conferência manual':'frete informado na página'):null
  const totalSource=totalCents!==null?(manual?'conferência manual do total entregue':'total com frete e impostos informado na página'):null
  const subtotalCents=priceCents!==null&&shippingCents!==null&&validInt(priceCents+shippingCents)?priceCents+shippingCents:null
- return {variant,quantity,variantKey:variantKey(variant,quantity),country:knownCountry(raw.country),countryVerified:raw.countryVerified===true&&!!knownCountry(raw.country),seller:clean(raw.seller,100)||null,priceCents,shippingCents,subtotalCents,totalCents,priceSource,shippingSource,totalSource,currency:'BRL',date:iso(opts.date||raw.date),source:manual?'conferência manual':'vitrine AliExpress'}
+ return {variant,quantity,variantEvidence:manual?'manual':variant?'selected':'unknown',taxCents,taxSource:taxCents!==null?(manual?'conferência manual':'impostos informados na página'):null,variantKey:variantKey(variant,quantity),country:knownCountry(raw.country),countryVerified:raw.countryVerified===true&&!!knownCountry(raw.country),seller:clean(raw.seller,100)||null,priceCents,shippingCents,subtotalCents,totalCents,priceSource,shippingSource,totalSource,currency:'BRL',date:iso(opts.date||raw.date),source:manual?'conferência manual':'vitrine AliExpress'}
 }
 function appendHistory(history,id,offer){
  if(!/^\d{7,20}$/.test(String(id))||!offer||!validInt(offer.priceCents,1))return
- const row={variant:clean(offer.variant,120)||null,quantity:validInt(offer.quantity,1)&&offer.quantity<=100000?offer.quantity:null,seller:clean(offer.seller,100)||null,country:knownCountry(offer.country),countryVerified:offer.countryVerified===true&&!!knownCountry(offer.country),priceCents:offer.priceCents,shippingCents:validInt(offer.shippingCents)?offer.shippingCents:null,subtotalCents:validInt(offer.subtotalCents)?offer.subtotalCents:null,totalCents:validInt(offer.totalCents,1)?offer.totalCents:null,date:iso(offer.date),source:offer.source==='conferência manual'?'conferência manual':'vitrine AliExpress'}
+ const row={variant:clean(offer.variant,120)||null,quantity:validInt(offer.quantity,1)&&offer.quantity<=100000?offer.quantity:null,seller:clean(offer.seller,100)||null,country:knownCountry(offer.country),countryVerified:offer.countryVerified===true&&!!knownCountry(offer.country),priceCents:offer.priceCents,shippingCents:validInt(offer.shippingCents)?offer.shippingCents:null,taxCents:validInt(offer.taxCents)?offer.taxCents:null,subtotalCents:validInt(offer.subtotalCents)?offer.subtotalCents:null,totalCents:validInt(offer.totalCents,1)?offer.totalCents:null,date:iso(offer.date),source:offer.source==='conferência manual'?'conferência manual':'vitrine AliExpress'}
  row.variantKey=variantKey(row.variant,row.quantity)
  const previous=Array.isArray(history[id])?history[id]:[]
- const filtered=previous.filter(x=>!(x.variantKey===row.variantKey&&x.date===row.date&&x.priceCents===row.priceCents&&x.source===row.source&&(x.country??null)===row.country&&x.totalCents===row.totalCents&&x.shippingCents===row.shippingCents))
+ const filtered=previous.filter(x=>!(x.variantKey===row.variantKey&&x.date===row.date&&x.priceCents===row.priceCents&&x.source===row.source&&(x.country??null)===row.country&&x.totalCents===row.totalCents&&x.shippingCents===row.shippingCents&&(x.taxCents??null)===row.taxCents))
  const latest=filtered.concat(row)
  const keys=[...new Set(latest.slice().reverse().map(x=>x.variantKey+'|'+(x.country||'')))].slice(0,50)
  const bounded=[]

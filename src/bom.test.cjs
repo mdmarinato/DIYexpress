@@ -13,7 +13,7 @@ test('accepts headerless space and semicolon lists, with honest nominal review n
  assert.deepEqual(B.importCSV('type;value;qty\nR;100k;2').parts,{R100:2})
 })
 test('unsupported package/value cannot silently become matching inventory; unresolved rows remain visible',()=>{
- const a=B.importCSV('type,value,qty\nIC,CD40106BM,1\nR,10M,2\nR,1k,4\nC,100uF,2\nVR,10k,1\nIC,4017,1')
+ const a=B.importCSV('type,value,qty\nIC,CD40106BM,1\nR,10M,2\nR,1.2k,4\nC,100uF,2\nVR,10k,1\nIC,4017,1')
  assert.deepEqual(a.parts,{})
  assert.equal(a.unmapped.length,6)
 })
@@ -31,4 +31,9 @@ test('explicit complete DIYexpress exchange includes physical accessories and no
  const x=B.exportReport({BB:1,BAT:2,J:3,P:2},{includeExtras:true})
  assert.deepEqual(B.importCSV(x.csv).parts,{BOARD:1,JUMP:1,HOLDER:2,CELL:6,J:3,P:2})
  assert.deepEqual(x.omitted,{})
+})
+test('new passive catalog nominal values and inductor units are conservative',()=>{
+ const x=B.importCSV('R,15k,1\nR,22000,1\nC,0.047uF,1\nL,10mH,1\nL,0.01H,1\nL,10M,1\nL,10uH,1')
+ assert.deepEqual(x.parts,{EXT_R_15EP3:1,EXT_R_22EP3:1,EXT_C_47EN9:1,EXT_L_1EN2:2})
+ assert.equal(x.unmapped.length,2)
 })

@@ -16,3 +16,11 @@ test('importação conserva quantidade de variante explícita em BRL para estima
  assert.equal(r.rows[0].offers[0].totalCents,null)
  assert.equal(importOffers([{id:'12345678',title:'Resistor 10k',variant:'10pcs',currency:'USD',quantity:10,priceCents:500}]).rows[0].offers.length,0)
 })
+test('importação não concede prova de entrega, identidade de vendedor ou verificação fornecida pelo arquivo',()=>{
+ const r=importOffers([{id:'12345678',title:'Kit',variant:'Resistor 10k',quantity:2,currency:'BRL',priceCents:100,country:'BR',countryVerified:true,confirmed:true,totalCents:200,seller:'Loja A'}]).rows[0]
+ assert.equal(r.offers[0].confidence,'importado')
+ assert.equal(r.offers[0].countryVerified,false)
+ assert.equal(r.offers[0].confirmed,false)
+ assert.equal(r.offers[0].totalCents,null)
+ assert.equal(r.offers[0].seller,'Loja A')
+})

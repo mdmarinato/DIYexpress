@@ -65,8 +65,10 @@
   const groups=new Map(Object.entries(aliases).flatMap(([k,a])=>a.map(x=>[x,k])))
   function tokens(s){return clean(s).replace(/[^a-z0-9]+/g,' ').trim().split(/\s+/).filter(v=>v&&!stop.has(v)).map(x=>groups.get(x)||x)}
   function priceOf(row){
+    if(row.currency!=null&&row.currency!=='BRL')return null
+    if(row.currency==null&&!row.parts&&!row.confirmed)return null
     const value=row.deliveredCents??row.priceCents
-    return Number.isSafeInteger(value)&&value>0?value:null
+    return Number.isSafeInteger(value)&&value>0&&value<=1e12?value:null
   }
   function usefulUnit(row,wanted,price){
     if(!row.parts||price==null||!optimizer)return null
@@ -110,13 +112,14 @@
       const useful=new Set([...r.hints.map(x=>x.code),...Object.keys(row.parts??{})].filter(k=>wantedKeys.includes(k))).size
       // Exact known package/suffix first, then normalized search tokens and wanted families.
       const exact=queryLooksMpn&&r.hints.some(x=>normalizePartNumber(x.evidence)===targetMpn)
-      const score=(exact?100:0)+matched*12+useful*18+(priceOf(row)!=null?2:0)
+      const confidence=row.imported===true||String(row.source||'').includes('não conferid')?'importado':row.confirmed===true||row.parts&&String(row.source||'').includes('conferência')?'conferido':'vitrine'
+      const score=(exact?100:0)+matched*12+useful*18+(priceOf(row)!=null?2:0)+(confidence==='conferido'?4:confidence==='importado'?-3:0)
       const price=priceOf(row)
       const unitUsefulCents=usefulUnit(row,wanted,price)
       const checklist=['Confirme variante, fabricante e encapsulamento.', 'Confirme o conteúdo do pacote e quantidade de cada valor.', 'Confira preço entregue; frete, tributos e desconto podem variar.']
       if(r.pack?.ambiguous)checklist.unshift('Título exibe mais de uma quantidade; escolha a variante real.')
       if(r.hints.length)checklist.unshift('Correspondência nominal é uma hipótese de busca, não compatibilidade verificada.')
-      return {row,index,available,sourcing:{...r,score,priceKnown:price!=null,priceCents:price,unitUsefulCents,trend:priceTrend(row,opts.trend??{}),checklist}}
+      return {row,index,available,sourcing:{...r,score,priceKnown:price!=null,priceCents:price,confidence,priceVerified:confidence==='conferido'&&price!=null,unitUsefulCents,trend:priceTrend(row,opts.trend??{}),checklist}}
     }).filter(x=>!exclude.some(t=>x.available.has(t))&&!(Number.isInteger(opts.maxPriceCents)&&x.sourcing.priceKnown&&x.sourcing.priceCents>opts.maxPriceCents))
       .sort((a,b)=>b.sourcing.score-a.sourcing.score||(a.sourcing.unitUsefulCents??Infinity)-(b.sourcing.unitUsefulCents??Infinity)||a.index-b.index)
       .map(x=>({...x.row,sourcing:x.sourcing}))

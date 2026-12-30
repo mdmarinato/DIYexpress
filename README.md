@@ -1,6 +1,6 @@
 # DIYexpress
 
-**[Download 3.2.0](https://github.com/mdmarinato/DIYexpress/releases/tag/v3.2.0)** · [Windows ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v3.2.0/DIYexpress-3.2.0.zip) · [Install and verify](docs/install.md) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v3.2.0/SHA256SUMS.txt)
+**[Download 3.3.0](https://github.com/mdmarinato/DIYexpress/releases/tag/v3.3.0)** · [Windows ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v3.3.0/DIYexpress-3.3.0.zip) · [Install and verify](docs/install.md) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v3.3.0/SHA256SUMS.txt)
 
 [![Build and tests](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml)
 [![Latest release](https://img.shields.io/github/v/release/mdmarinato/DIYexpress?label=version)](https://github.com/mdmarinato/DIYexpress/releases/latest)
@@ -15,9 +15,9 @@ A local shopping workspace for electronic projects: choose one device, check the
 
 1. Extract the entire ZIP and run **INICIAR.cmd** on Windows. Node.js 20+ and Chrome are required for marketplace searches; you can also open **Painel.html** directly for the offline workspace.
 2. Select one equipment type, choose the destination country (Brazil by default), and optionally enter a postal code.
-3. Choose **Find parts & quote** to see the parts, quantities and indicative costs for one build. Review the results, open listings and verify the delivered total. Missing prices remain pending rather than becoming zero.
+3. Choose **Find parts & quote** to see the parts, quantities and indicative costs for one build. Watch real search progress as the crawler discovers and inspects listings. If a store requests CAPTCHA, login or another verification, a visible alert and terminal status explain how to resume manually. Review the results, open listings and verify the delivered total. Export the shopping list as CSV or use PDF / Print to save a printable quote. Missing prices remain pending rather than becoming zero.
 
-[Offline example quote with pending prices](docs/screens/quick-results.png).
+[Offline example quote with pending prices](docs/screens/quick-results.png) · [Live progress UI (controlled example)](docs/screens/quick-progress.png) · [Human verification alert (controlled example)](docs/screens/quick-attention.png).
 
 The full workbench remains available in Advanced mode for inventory, extended BOM import, A–E kits, seller comparison, pack optimization and optional Circuit2DSP imports. The app does not place orders or make payments. It requests BRL; currency mismatches are reported, not converted. English is the default interface language, with Brazilian Portuguese and Spanish options.
 
@@ -26,7 +26,7 @@ The full workbench remains available in Advanced mode for inventory, extended BO
 | Task | Documentation |
 | --- | --- |
 | Install, run offline and verify | [Installation](docs/install.md) · [Release notes](docs/release.md) |
-| Build electronic projects | [A–E proposals](docs/Projetos.txt) · [Circuits](docs/Circuitos.txt) |
+| Build electronic projects | [A–E proposals](docs/Projetos.txt) · [Circuits](docs/Circuitos.txt) · [Additional circuit catalog](docs/referencias/catalog-3.3.md) |
 | Search suppliers and compare parts | [Supplier research](docs/pesquisa-sourcing.md) · [Technical sources](docs/referencias/FONTES.md) |
 | Import a circuit or bill of materials | [Circuit2DSP integration and roadmap](docs/integracao-circuit2dsp.md) |
 

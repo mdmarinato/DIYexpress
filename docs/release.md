@@ -1,3 +1,25 @@
+# DIYexpress 3.3.0
+
+## Changes
+
+- Real search progress with discovered-query and inspected-listing counts, current task, failures, and a determinate percentage only when the task queue is known. The Windows terminal also reports progress.
+- CAPTCHA, login and other human verification pause the crawler and display a persistent, localized Action required notice. Complete the requested verification manually in the store browser, then select Resume; Cancel stops the search. No block or verification bypass.
+- Every new one-equipment quote requests a fresh search, with current destination evidence required for observed delivery totals. Multiple packs, delivery changes, or multiple cart lines remain provisional, rather than reusing stale or single-pack checkout totals.
+- Compare complete-pack outlay on comparable cost bases, prioritize reviewed/live evidence over provisional imports, show alternative offers and separate merchandise estimates from delivered evidence.
+- Three source-traced passive circuit examples added (12 independently selectable equipment entries). Existing A–E workbench and nine experiments unchanged; [catalog sources and physical requirements](referencias/catalog-3.3.md).
+- Export CSV with variant, quantity, seller, confidence, estimate, listing/search and image URLs; save printable PDF using the browser's PDF / Print control. No postal code included.
+- English default, Brazilian Portuguese and Spanish selectable; country and optional postal code editable. BRL requested, other currencies not converted.
+
+## Evidence and limits
+
+117 software tests passed locally on Node.js/Chromium Linux (zero failed or skipped), including real browser desktop/mobile, the loopback API, controlled CAPTCHA pause/resume, progress, blocked states, CSV downloads and PDF rendering; 15 analytical software/model checks passed. See [mobile progress](screens/quick-progress.png) and [verification alert](screens/quick-attention.png), both from controlled test fixtures, not real store results. A live unauthenticated marketplace search using the collector's page reader returned `net::ERR_EMPTY_RESPONSE` in the cloud environment; no live price, availability or delivered total was verified. No physical circuit assembly/measurement or order/payment performed. The [Circuit2DSP integration](integracao-circuit2dsp.md) remains roadmap-only.
+
+## Install
+
+[Installation and verification](install.md). Extract the complete ZIP, then launch INICIAR.cmd. Verify SHA256SUMS.txt; use Painel.html directly for offline use. Only indicative prices and unverified links are displayed until actual evidence is available.
+
+---
+
 # DIYexpress 3.2.0
 
 ## Changes

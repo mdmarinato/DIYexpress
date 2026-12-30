@@ -54,3 +54,9 @@ test('histórico nunca mistura preço de vitrine com total entregue',()=>{
  assert.equal(t.deltaCents,200)
  assert.equal(t.direction,'alta')
 })
+test('ranking explicita confiança da origem e rejeita moeda estrangeira',()=>{
+ const a=S.rankOffers([{title:'Resistor 10k',priceCents:100,imported:true,currency:'BRL'},{title:'Resistor 10k',priceCents:200,currency:'BRL'},{title:'Resistor 10k',priceCents:1,currency:'USD'}],'resistor')
+ assert.equal(a[0].sourcing.confidence,'vitrine')
+ assert.equal(a.find(x=>x.imported).sourcing.confidence,'importado')
+ assert.equal(a.find(x=>x.currency==='USD').sourcing.priceKnown,false)
+})

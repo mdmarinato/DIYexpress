@@ -45,3 +45,17 @@ test('destination never types a postal code for an unverified country',{skip:!ch
  const {applyDestination}=require('./market-locale.cjs')
  await fixture('<div id="switcher-info">Brasil</div><label for="zip">Postal code</label><input id="zip"><button>Apply</button>',async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'CA',postalCode:'H2B 1A0'});assert.equal(r.countryVerified,false);assert.equal(r.postal,'not_applied');assert.equal(await p.locator('#zip').inputValue(),'')})
 })
+test('DOM com dois valores de vitrine não atribui preço arbitrário; imposto explícito permanece separado',{skip:!chromium},async()=>{
+ await fixture('<h1>Kit 5 peças</h1><div class="price--current">R$ 10,00</div><div class="price--current">R$ 20,00</div><div class="tax--info">Impostos: R$ 2,50</div>',async p=>{
+  const data=await read(p,{id:'12345678'})
+  assert.equal(data.offers[0].priceCents,null);assert.equal(data.offers[0].taxCents,250);assert.equal(data.offers[0].totalCents,null)
+ })
+})
+test('retomada após intervenção mantém o anúncio atual em vez de recarregá-lo',{skip:!chromium},async()=>{
+ await fixture('<h1>Componente</h1><div class="price--current">R$ 10,00</div>',async p=>{
+  let nav=0;p.on('framenavigated',f=>{if(f===p.mainFrame())nav++})
+  await p.goto('https://pt.aliexpress.com/item/12345678.html')
+  const out=await read(p,{id:'12345678'},{resumeVerification:true})
+  assert.equal(out.priceCents,1000);assert.equal(nav,1)
+ })
+})

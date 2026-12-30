@@ -195,3 +195,20 @@ test('changed destination forces fresh observations and does not retain postal c
  assert.ok(seen.length>n);assert.equal(c.status().locale.country,'CA');assert.equal(c.status().locale.postal,'applied')
  const raw=fs.readFileSync(path.join(dir,'progress.json'),'utf8');assert(!raw.includes('H2B 1A0'));assert(!JSON.stringify(c.status()).includes('H2B 1A0'))
 })
+test('progress counts finished attempts without presenting a final total during discovery',async()=>{
+ let release
+ const [c]=make({reader:t=>new Promise(r=>release=()=>r(result(t)))})
+ const p=c.start({term:'chip'});await new Promise(r=>setTimeout(r,30))
+ assert.equal(c.status().totalFinal,false);assert.equal(c.status().progress.completed,0)
+ release();await new Promise(r=>setTimeout(r,30))
+ assert.equal(c.status().totalFinal,true);assert.equal(c.status().progress.queries.completed,1);assert.equal(c.status().progress.products.total,1)
+ release();await p;assert.equal(c.status().completed,2);assert.equal(c.status().progress.remaining,0)
+})
+test('captcha attention remains stable until user resumes; errors and failures are distinguishable',async()=>{
+ let n=0
+ const [c]=make({reader:async t=>{if(++n===1)throw Object.assign(Error('VERIFICAR'),{code:'captcha'});if(t.id)throw Object.assign(Error('Timeout'),{name:'TimeoutError'});return result(t)}})
+ const p=c.start({term:'chip'});await new Promise(r=>setTimeout(r,30))
+ const attention=c.status().attention;assert.equal(attention.kind,'captcha');assert.equal(c.status().attention.id,attention.id)
+ c.resume();await p;assert.equal(c.status().attention,null);assert.equal(c.status().completed,2)
+ assert.equal(c.status().recentFailures[0].code,'timeout');assert.equal(c.status().progress.products.completed,1)
+})

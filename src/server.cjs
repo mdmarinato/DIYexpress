@@ -2,7 +2,9 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{spawn}=require('node:child_process')
 const {createCrawler,categories}=require('./ali.cjs')
 const {normalizeCountry,normalizePostal}=require('./offer-data.cjs')
-function makeServer({crawler=createCrawler(),root=path.resolve(__dirname,'..'),launch=false}={}){
+function terminalLogger(){let prior='';return s=>{const raw=s.current?.query||s.current?.id||'',term=String(raw).replace(/\b\d{5}-?\d{3}\b/g,'[postal redacted]').replace(/[\p{Cc}\p{Cf}]/gu,' ').slice(0,100);const progress=s.completed??((s.done||0)+(s.failed||0)),total=s.total??0;const line='['+s.state+' / '+s.phase+'] '+progress+'/'+total+(s.totalFinal===false?' known tasks (discovering listings)':' tasks')+' | '+(s.failed||0)+' failed'+(term?' | '+term:'')+(s.attention?' | ACTION: '+s.attention.message:s.error?' | '+s.error:'');if(line!==prior){prior=line;console.log(line)}}}
+function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false}={}){
+ crawler ||= createCrawler({onStatus:launch?terminalLogger():undefined})
  const token=crypto.randomBytes(32).toString('hex')
  let active=null, closing=false, lastSeen=Date.now(),server
  const localState=path.join(root,'src','estado-local.json')
@@ -41,13 +43,13 @@ function makeServer({crawler=createCrawler(),root=path.resolve(__dirname,'..'),l
    }
    if(url.pathname==='/api/variant'){
     if(data.confirmed!==true)return send(res,400,{error:'Confirme a oferta.'})
-    crawler.recordVariant(String(data.id),{name:data.name,cents:data.cents,quantity:data.quantity,shippingCents:data.shippingCents,totalCents:data.deliveredCents??data.totalCents,seller:data.seller,country:data.country,countryVerified:data.countryVerified===true});return send(res,200,{ok:true})
+    crawler.recordVariant(String(data.id),{name:data.name,cents:data.cents,quantity:data.quantity,shippingCents:data.shippingCents,taxCents:data.taxCents,totalCents:data.deliveredCents??data.totalCents,seller:data.seller,country:data.country,countryVerified:data.countryVerified===true});return send(res,200,{ok:true})
    }
    if(url.pathname!=='/api/command')return send(res,404,{error:'Comando não encontrado.'})
    const country=normalizeCountry(data.country),postalCode=normalizePostal(country,data.postalCode??data.cep);const sessionOpt={country,...(postalCode?{postalCode}:{})}
    switch(data.action){
     case 'start':{
-     const opt={...sessionOpt}
+     const opt={...sessionOpt,refresh:data.refresh===true}
      if(typeof data.term==='string'&&data.term.trim()&&data.term.length<=100)opt.term=data.term
      if(Array.isArray(data.groups)&&data.groups.length<=48&&data.groups.every(x=>categories.some(c=>c.group===x)))opt.groups=data.groups
      if(Array.isArray(data.terms)&&data.terms.length<=40&&data.terms.every(x=>typeof x==='string'&&x.trim()&&x.length<=100))opt.terms=data.terms

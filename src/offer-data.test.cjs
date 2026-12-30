@@ -61,3 +61,8 @@ test('shipping destination supports valid ISO country, BR CEP and international 
  assert.equal(normalizePostal('US','90210-1234'),'90210-1234')
  assert.throws(()=>normalizePostal('CA','<bad>'))
 })
+test('taxa explicitamente observada e preço de variante não inventam total entregue',()=>{
+ const o=normalizeOffer({price:'R$ 10,00',variant:'5 peças',taxText:'Impostos: R$ 1,25',shippingText:'Frete: R$ 2,00'})
+ assert.equal(o.taxCents,125);assert.equal(o.totalCents,null);assert.equal(o.variantEvidence,'selected')
+ assert.equal(normalizeOffer({price:'R$ 10,00',taxText:'Impostos estimados no checkout'}).taxCents,null)
+})

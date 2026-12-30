@@ -22,14 +22,15 @@ function importOffers(json){
   if(!id||!title){rejected++;continue}
   const variant=clean(x.variant??x.sku_name,120),currency=clean(x.currency??x.price_currency,6).toUpperCase(),raw=x.priceCents??x.price_cents
   // Only explicit integer centavos with BRL. No conversion or inferred price range.
-  const cents=currency==='BRL'&&Number.isSafeInteger(raw)&&raw>0?raw:null
+  const cents=currency==='BRL'&&Number.isSafeInteger(raw)&&raw>0&&raw<=1e12?raw:null
   const date=clean(x.date??x.observed_at,50),stamp=date&&Number.isFinite(Date.parse(date))?new Date(date).toISOString():undefined
   const qty=x.quantity??x.packQty??x.pack_qty,quantity=Number.isSafeInteger(qty)&&qty>0&&qty<=100000?qty:null
   const shippingCents=Number.isSafeInteger(x.shippingCents)&&x.shippingCents>=0&&x.shippingCents<=1e12?x.shippingCents:null
-  const offers=cents&&variant&&quantity?[{variant,quantity,priceCents:cents,shippingCents,totalCents:null,currency:'BRL',date:stamp,source:'importação não conferida'}]:[]
-  out.push({id,title,variant,group:'Importados • dados públicos',image:image(x.image??x.image_url??x.imageUrl??x.product_image),offers,priceCents:cents,price:cents?'R$ '+(cents/100).toFixed(2).replace('.',',')+' (importado)':'',imported:true,date:date&&Number.isFinite(Date.parse(date))?new Date(date).toISOString():undefined,source:'arquivo do usuário; não conferido'})
+  const seller=clean(x.seller??x.shop??x.store_name,120)||null,countryRaw=clean(x.country??x.ship_to_country,2).toUpperCase(),country=/^[A-Z]{2}$/.test(countryRaw)?countryRaw:null
+  const offers=cents&&variant&&quantity?[{variant,quantity,priceCents:cents,shippingCents,totalCents:null,currency:'BRL',date:stamp,source:'importação não conferida',confidence:'importado',confirmed:false,country,countryVerified:false,seller}]:[]
+  out.push({id,title,variant,seller,country,countryVerified:false,confidence:'importado',currency,group:'Importados • dados públicos',image:image(x.image??x.image_url??x.imageUrl??x.product_image),offers,priceCents:cents,price:cents?'R$ '+(cents/100).toFixed(2).replace('.',',')+' (importado)':'',imported:true,date:date&&Number.isFinite(Date.parse(date))?new Date(date).toISOString():undefined,source:'arquivo do usuário; não conferido'})
  }
- const unique=[...new Map(out.map(x=>[x.id+'|'+x.variant,x])).values()]
+ const unique=[...new Map(out.map(x=>[x.id+'|'+x.variant+'|'+(x.country||'')+'|'+(x.seller||''),x])).values()]
  return {rows:unique,rejected,duplicates:out.length-unique.length}
 }
 return Object.freeze({importOffers})

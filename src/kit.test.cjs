@@ -32,22 +32,88 @@ test('cotação evita variantes ambíguas, só de título ou moeda desconhecida'
 test('cotação não trata faltas ou entregas desconhecidas como preço zero',()=>{
  const q=K.quoteEquipment({need:{R10:2,C10:1},rows:[offer('12345678','Resistor 10k 2pcs',2,500,{shippingCents:100,totalCents:null})]})
  assert.equal(q.totalCents,null)
- assert.equal(q.subtotalCents,600)
+ assert.equal(q.subtotalCents,500)
  assert.equal(q.pricedTypes,1)
  assert.equal(q.missingTypes,2)
  assert.equal(q.deliveryPending,true)
 })
-test('estoque cobre gratuitamente, lote conferido usa preço entregue e quantidade real',()=>{
+test('estoque cobre gratuitamente, lote conferido usa quantidade real sem extrapolar frete',()=>{
  const q=K.quoteEquipment({need:{R10:4,C10:2},stock:{C10:2},lots:[{id:'12345678',name:'Resistor',variant:'10k',parts:{R10:2},packSize:2,maxPacks:2,priceCents:300,deliveredCents:400}]})
- assert.equal(q.totalCents,800)
+ assert.equal(q.totalCents,600)
  assert.equal(q.lines[0].choice.packs,2)
  assert.equal(q.lines[1].missing,0)
- assert.equal(q.deliveryPending,false)
+ assert.equal(q.deliveryPending,true)
 })
 test('quote does not compare a price from another delivery country and marks unverified destination pending',()=>{
  const rows=[offer('12345678','Resistor 10k 1pcs',1,100,{country:'BR',countryVerified:true,totalCents:200}),offer('12345679','Resistor 10k 1pcs',1,300,{country:'CA',countryVerified:false,totalCents:400})]
  const q=K.quoteEquipment({need:{R10:1},country:'CA',rows})
  assert.equal(q.lines[0].choice.id,'12345679')
  assert.equal(q.totalCents,300)
+ assert.equal(q.deliveryPending,true)
+})
+test('cached landed cost is not reused after a destination change, but a fresh one-pack observation may be used',()=>{
+ const rows=[offer('12345678','Resistor 10k 2pcs',2,400,{country:'BR',countryVerified:true,totalCents:900,shippingCents:300,source:'vitrine AliExpress'})]
+ const common={need:{R10:2},country:'BR',rows}
+ const cached=K.quoteEquipment(common)
+ assert.equal(cached.totalCents,400);assert.equal(cached.deliveryPending,true);assert.equal(cached.lines[0].choice.totalCents,null)
+ const fresh=K.quoteEquipment({...common,deliveryEvidence:{country:'BR',since:'2026-12-30T00:59:00Z'}})
+ assert.equal(fresh.totalCents,900);assert.equal(fresh.deliveryPending,false)
+ const stale=K.quoteEquipment({...common,deliveryEvidence:{country:'BR',since:'2026-12-30T01:01:00Z'}})
+ assert.equal(stale.totalCents,400);assert.equal(stale.deliveryPending,true)
+ const two=K.quoteEquipment({...common,need:{R10:4},deliveryEvidence:{country:'BR',since:'2026-12-30T00:59:00Z'}})
+ assert.equal(two.totalCents,800);assert.equal(two.deliveryPending,true)
+})
+test('manual one-pack delivered quote can be used only with same-session destination proof',()=>{
+ const lot={id:'12345678',name:'Resistor',variant:'10k',parts:{R10:2},packSize:2,maxPacks:2,priceCents:300,deliveredCents:400,country:'BR',countryVerified:true}
+ const common={need:{R10:2},lots:[lot],country:'BR'}
+ assert.equal(K.quoteEquipment(common).totalCents,300)
+ assert.equal(K.quoteEquipment({...common,deliveryEvidence:{manualLots:[lot]}}).totalCents,400)
+ const two=K.quoteEquipment({...common,need:{R10:4},deliveryEvidence:{manualLots:[lot]}})
+ assert.equal(two.totalCents,600);assert.equal(two.deliveryPending,true)
+})
+test('comparação usa a mesma base, preserva alternativas e não chama subtotal de entrega',()=>{
+ const rows=[offer('12345678','Resistor 10k 2pcs',2,300,{country:'BR',countryVerified:true,totalCents:700,source:'vitrine AliExpress'}),offer('12345679','Resistor 10k 2pcs',2,500)]
+ const q=K.quoteEquipment({need:{R10:2},country:'BR',rows,deliveryEvidence:{country:'BR',since:'2026-12-30T00:59:00Z'}})
+ assert.equal(q.lines[0].choice.id,'12345678')
+ assert.equal(q.lines[0].comparisonBasis,'mercadoria')
+ assert.equal(q.lines[0].alternatives.length,2)
+ assert.match(q.lines[0].recommendation,/mercadoria/)
+ assert.equal(q.merchandiseSubtotalCents,300)
+ assert.equal(q.verifiedDeliveredTotalCents,700,'a escolha possui entrega comprovada, mesmo com alternativa pendente')
+})
+test('alternativa com entrega certa ganha se for menor até que mercadoria das demais',()=>{
+ const rows=[offer('12345678','Resistor 10k 2pcs',2,300,{country:'BR',countryVerified:true,totalCents:350,source:'vitrine AliExpress'}),offer('12345679','Resistor 10k 2pcs',2,500)]
+ const q=K.quoteEquipment({need:{R10:2},country:'BR',rows,deliveryEvidence:{country:'BR',since:'2026-12-30T00:59:00Z'}})
+ assert.equal(q.lines[0].choice.id,'12345678')
+ assert.equal(q.lines[0].comparisonBasis,'entregue')
+ assert.equal(q.verifiedDeliveredTotalCents,350)
+})
+test('importação sem conferência é apenas alternativa e não conta no subtotal',()=>{
+ const rows=[offer('12345678','Resistor 10k 2pcs',2,50,{source:'importação não conferida'}),offer('12345679','Resistor 10k 2pcs',2,100)]
+ const q=K.quoteEquipment({need:{R10:2},rows})
+ assert.equal(q.lines[0].choice.id,'12345679')
+ assert.equal(q.lines[0].alternatives.find(x=>x.id==='12345678').eligible,false)
+ assert.equal(q.unverifiedImports,1)
+})
+test('composição de preço desconhecido não representa custo zero',()=>{
+ const q=K.composition({parts:{R10:2},packSize:2},{R10:2})
+ assert.equal(q.costCents,null)
+ assert.equal(q.costUsefulCents,null)
+ assert.equal(q.deliveryKnown,false)
+})
+test('importação precisa permanece disponível como estimativa quando não há cotação atual',()=>{
+ const rows=[offer('12345678','Resistor 10k 2pcs',2,250,{source:'importação não conferida',totalCents:300})]
+ const q=K.quoteEquipment({need:{R10:2},rows})
+ assert.equal(q.totalCents,250)
+ assert.equal(q.verifiedDeliveredTotalCents,null)
+ assert.equal(q.lines[0].choice.confidence,'importado')
+ assert.match(q.lines[0].recommendation,/provisória/)
+})
+test('múltiplas entregas individuais não comprovam total do carrinho conjunto',()=>{
+ const rows=[offer('12345678','Resistor 10k 1pcs',1,100,{country:'BR',countryVerified:true,totalCents:200,source:'vitrine AliExpress'}),{...offer('12345679','Capacitor 10nF 1pcs',1,150,{country:'BR',countryVerified:true,totalCents:250,source:'vitrine AliExpress'}),title:'Capacitor 10nF'}]
+ const q=K.quoteEquipment({need:{R10:1,C10:1},rows,country:'BR',deliveryEvidence:{country:'BR',since:'2026-12-30T00:59:00Z'}})
+ assert.equal(q.totalCents,450)
+ assert.equal(q.landedLineSubtotalCents,450)
+ assert.equal(q.verifiedDeliveredTotalCents,null)
  assert.equal(q.deliveryPending,true)
 })
