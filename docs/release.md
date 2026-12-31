@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 27 (unreleased)
+
+Further controlled Chromium checks on checkpoint 26 exposed two false success notices (a question and a negation), a second click after an intervening basket change, and a dashboard ranking that included a cheaper result from a different basket. All four regressions and three related control cases passed after correction. Only affirmative whole success messages can confirm a same-price replacement. All five amounts must match the last settled observation before the next trial. The dashboard keeps the history but ranks only applied attempts with the current reconciled merchandise, shipping and tax basis. Equal amounts alone cannot identify the items, so manual review remains essential.
+
+The local checkpoint 26 run passed 422 of 423 product tests with one Windows-only skip, plus 15 analytical checks. An extracted Linux build was tested in three languages at six viewport widths from 320 to 1366 pixels, with a zero cap and unresolved prices. The seven-part list printed on one A4 page in each language and the CSV omitted the synthetic postal code. The package verifier rejected altered code, an incorrect native binary, a wrong manifest and an unexpected member. Cargo-audit 0.23.0 checked 99 locked dependencies against RustSec with no advisories reported. Final CI and artifact evidence are recorded in [PR 1](https://github.com/mdmarinato/DIYexpress/pull/1). No live shopping, physical electronics or release publication is part of this validation.
+
 ## Development checkpoint 26 (unreleased)
 
 Linux x64 setup now includes the native gateway build and verification. The matrix checks the platform-specific ZIP against the exact Git checkout and locked runtime files, then extracts and tests the bundled host. This is a development candidate within the existing version line. No release tag or published artifact was changed.

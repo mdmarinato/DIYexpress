@@ -1,6 +1,6 @@
 'use strict'
 const test=require('node:test'),assert=require('node:assert/strict')
-const {parseCodes,remainingCodes,testCodes,assessCoupon}=require('./coupons.cjs')
+const {parseCodes,remainingCodes,testCodes,assessCoupon,couponOutcome}=require('./coupons.cjs')
 const chrome=process.env.CHROME_PATH
 const base={subtotal:5000,shipping:100,tax:200,discount:null,total:5300}
 const options={check:async()=>{},read:async()=>({...base}),delayMs:0,onResult:async()=>{},codes:['A','B']}
@@ -178,6 +178,8 @@ test('dashboard and desktop use identical bounded coupon parsing code',()=>{
 })
 
 for(const [name,initial,change] of [
+ ['negated success','','<p>No coupon applied</p>'],
+ ['question about success','','<p>Coupon applied?</p>'],
  ['transparent notice','','<aside style="opacity:0"><p>Invalid coupon</p></aside>'],
  ['inert notice','','<aside inert><p>Coupon applied</p></aside>'],
  ['hidden caption','','<p>Coupon <span style="opacity:0">applied</span></p>'],
@@ -229,4 +231,20 @@ test('the same native Apply button can become enabled after typing',{skip:!chrom
  await page.setContent('<div><input placeholder="Coupon" oninput="this.nextElementSibling.disabled=false"><button disabled type="button" onclick="this.nextElementSibling.innerText=\'Invalid coupon\'">Apply</button><span></span></div>')
  await testCodes(page,{...options,codes:['A'],onResult:r=>results.push(r)})
  assert.deepEqual(results.map(r=>[r.code,r.status]),[['A','rejected']])
+})
+
+test('a different order between trials must not receive the next code',{skip:!chrome},async t=>{
+ const page=await fixture(t),results=[]
+ await page.setContent('<div><input placeholder="Coupon"><button onclick="this.nextElementSibling.innerText=\'Invalid coupon\'">Apply</button><span></span></div>')
+ const read=async()=>results.length?{...base,subtotal:5100,total:5400}:{...base}
+ await assert.rejects(testCodes(page,{...options,read,onResult:r=>results.push(r)}),/changed/)
+ assert.deepEqual(results.map(r=>[r.code,r.status]),[['A','rejected']])
+ assert.equal(await page.locator('input').inputValue(),'A')
+})
+
+test('only affirmative whole coupon messages prove a same-price replacement',()=>{
+ const summary={...base,discount:100,total:5200}
+ const status=text=>couponOutcome(summary,summary,[],{errors:[],successes:[text]})
+ for(const text of ['coupon applied successfully','cupom aplicado com sucesso','cupón aplicado correctamente'])assert.equal(status(text),'applied')
+ for(const text of ['no coupon applied','nenhum cupom aplicado','¿cupón aplicado?','coupon applied if eligible'])assert.equal(status(text),'pending')
 })

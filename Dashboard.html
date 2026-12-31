@@ -3124,7 +3124,9 @@ function renderCartReview(q){
     lines.push(msg[s.budget]+' · '+cash(s.cost)+(budget==null?'':' / '+cash(budget)))
    }else lines.push(msg[state]||msg.pending)
    for(const a of attempts)lines.push(a.code+' · '+(msg[a.status]||pending)+' · '+cash(a.summary?.total))
-   const best=attempts.filter(a=>a.status==='applied'&&Number.isSafeInteger(a.summary?.total)).sort((a,b)=>a.summary.total-b.summary.total)[0]
+   // Keep the history, but rank only comparable, reconciled orders.
+   const comparable=a=>s&&s.budget!=='pending'&&['subtotal','shipping','tax'].every(k=>Number.isSafeInteger(s[k])&&s[k]===a.summary?.[k])
+   const best=attempts.filter(a=>a.status==='applied'&&comparable(a)&&Number.isSafeInteger(a.summary?.total)).sort((a,b)=>a.summary.total-b.summary.total)[0]
    if(best)lines.push(tr('Lowest observed with a coupon. Check which code is active','Menor valor observado com cupom. Confira o código ativo','Menor total observado con cupón. Verifica el código activo')+' · '+best.code+' · '+cash(best.summary.total))
    output.textContent=lines.join('\n')
   }catch(e){output.textContent=e.message||msg.pending}

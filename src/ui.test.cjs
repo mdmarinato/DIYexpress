@@ -167,11 +167,17 @@ test('Quick quote connects to local server, submits destination, and shows price
   let request
   await p.route('**/api/checkout',r=>{
    request=r.request().postDataJSON()
-   return r.fulfill({json:{state:'summary',current:{subtotal:250,shipping:100,tax:20,discount:70,total:300,cost:300,budget:'within'},attempts:[]}})
+   return r.fulfill({json:{state:'summary',current:{subtotal:250,shipping:100,tax:20,discount:70,total:300,cost:300,budget:'within'},attempts:[
+    {code:'PREVIOUS',status:'applied',summary:{subtotal:200,shipping:100,tax:20,discount:70,total:250}},
+    {code:'SAVE',status:'applied',summary:{subtotal:250,shipping:100,tax:20,discount:70,total:300}}
+   ]}})
   })
   p.once('dialog',d=>d.accept())
   await p.locator('#couponTest').click()
   await p.waitForFunction(()=>document.querySelector('#cartStatus').innerText.includes('Within budget'))
+  const report=await p.locator('#cartStatus').innerText()
+  assert.match(report,/Lowest observed[^\n]+SAVE/)
+  assert.doesNotMatch(report,/Lowest observed[^\n]+PREVIOUS/)
   assert.equal(request.action,'test')
   assert.equal(request.text,'OLD\nSAVE')
   assert.equal(request.extra,0)

@@ -7,6 +7,9 @@ const field=/^(?:(?:enter|type|add|use|insira|digite|adicione|introduce|introduz
 const apply=/^(?:apply(?: (?:promo code|code|coupon|discount code|voucher))?|aplicar(?: (?:cupom|cup[oó]n|c[óo]digo(?: promocional)?))?)$/i
 const rejected=/(?:promo(?:tional)? code|coupon|discount code|voucher|cupom|cup[oó]n|c[óo]digo).{0,55}(?:invalid|expired|not valid|not applicable|already used|cannot be applied|does not apply|inv[áa]lid|expirad|vencid|n[ãa]o [ée] v[áa]lido|n[ãa]o se aplica|no es v[áa]lido|no se aplica|caducad)|(?:invalid|expired) (?:promo(?:tional)? code|coupon|voucher|discount code)|^(?:invalid code|c[óo]digo inv[áa]lido)[.!]?$/i
 const accepted=/(?:promo(?:tional)? code|coupon|discount code|voucher|cupom|cup[oó]n|c[óo]digo) (?:was |has been |successfully |foi |se ha )?(?:applied|aplicado)\b/i
+// A match inside a question, a negation or instructions is ambiguous.
+const positive=new RegExp('^(?:(?:your|the|seu|o|tu|el) )?'+accepted.source+'(?: successfully| com sucesso| con [ée]xito| correctamente)?$','i')
+const sameAmounts=(a,b)=>['subtotal','shipping','tax','discount','total'].every(key=>a[key]===b[key])
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 const busy=new WeakSet()
 
@@ -79,7 +82,7 @@ async function messages(page){
 }
 function outcome(before,summary,previous,current){
  const {errors,successes}=current
- if(errors.length>1||successes.length>1)return 'pending'
+ if(errors.length>1||successes.length>1||successes.some(text=>!positive.test(text)))return 'pending'
  const fresh=(key,list)=>list.length===1&&!previous.some(sample=>sample[key].includes(list[0]))
  return assess(before,summary,fresh('errors',errors),fresh('successes',successes))
 }
@@ -114,7 +117,7 @@ async function testCodes(page,{codes,check,read,delayMs=1600,onResult}){
  }
  busy.add(page)
  try{
-  let previousCode=null
+  let previousCode=null,previousAmounts=null
   for(const code of normalized){
    if(previousCode)await sleep(delayMs)
    await guard()
@@ -122,6 +125,9 @@ async function testCodes(page,{codes,check,read,delayMs=1600,onResult}){
    // No attempt is recorded when the prerequisite review is incomplete;
    // the user can resolve it and then retry this untouched code.
    if(!reconciles(before))throw Error('Review the complete BRL order summary before checking coupons.')
+   // The next code is authorized for the same order, even if the site
+   // refreshes amounts after an apparently settled response.
+   if(previousAmounts&&!sameAmounts(previousAmounts,before))throw Error('The order changed between coupon trials.')
    let summary=before,status='pending',sent=false
    try{
     await guard()
@@ -136,7 +142,7 @@ async function testCodes(page,{codes,check,read,delayMs=1600,onResult}){
      await input.fill(code,{timeout:1500})
      await guard()
      const ready=await read()
-     if(!reconciles(ready)||!['subtotal','shipping','tax','discount','total'].every(key=>before[key]===ready[key]))
+     if(!reconciles(ready)||!sameAmounts(before,ready))
       throw Error('The order changed while entering the code.')
      previous.push(await messages(page))
      await guard()
@@ -166,6 +172,7 @@ async function testCodes(page,{codes,check,read,delayMs=1600,onResult}){
     await guard()
     throw Error('Coupon check interrupted. Review the visible promo field and total manually.')
    }
+   previousAmounts={...summary}
    await onResult({code,status,summary})
    if(status==='pending')break
    previousCode=code
