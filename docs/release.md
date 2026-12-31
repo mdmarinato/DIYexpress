@@ -1,3 +1,22 @@
+# DIYexpress 4.0.0
+
+## Review a complete purchase
+
+Use **start DIYexpress.cmd**. Choose a device or kit, assembly and budget. The desktop [cart review](checkout.md) supports manual sign-in, explicitly authorized additions and one coupon per line. Check the active delivered total before purchasing. No orders or payments are submitted.
+
+A manual delivery confirmation no longer loops when the store hides the postal code. Unverified delivery remains pending. The collector preserves completed work on store blocks. The quote compares compatible baskets and retains lower-cost options. Desktop and paired browsers share budget changes and results. Optional engines migrate to reusable local storage.
+
+## Verification and limits
+
+- Controlled Chromium pages reproduce the 0/7 failure after a manual challenge, late localized headers, incorrect variants, unavailable products, delayed traffic notices, HTTP 429, recovery and a simulated coupon list. The BRL 250 boundary includes shipping, taxes and the applied discount.
+- The 12 presets run in PCB and prototype modes. Simulated Loaded RC Ladder merchandise costs BRL 53 for nine part types under a BRL 200 cap. Delivery is pending. No live AliExpress price, checkout or Windows user account was tested.
+- Linux qualification includes native Rust contracts, local OCR and CPU vision, MCP, optional-tool migration, ZIP extraction, paired loopback access and shutdown. The [CI matrix](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml) runs Windows and Linux. Verify the exact Windows artifact with `python scripts/verify-package.py path/to/DIYexpress-4.0.0.zip` at the release commit after installing the locked src dependencies.
+- Browser checks use fixtures. A mobile viewport does not establish physical phone connectivity. Bounded search does not guarantee a global optimum. Marketplace changes, locked coupon fields and incomplete summaries may require manual review.
+
+[Install and upgrade](install.md) · [Test checklist](test-checklist.md) · [Recovery](browser-stability.md) · [Changes](../CHANGELOG.md)
+
+---
+
 # DIYexpress 3.9.0
 
 - Single launcher: desktop and local private browser preview share one collector and progress.

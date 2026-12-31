@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.0
+
+- Add desktop cart review with manual login, one confirmed pack at a time, a plain-text coupon prompt and sequential visible-field checks. Compare the reconciled order total plus extras to the budget. No automated orders or payment.
+- Fix the repeated destination prompt after CAPTCHA. Resume with pending delivery when the saved summary cannot be verified.
+- Retain per-page price and quality candidates, compare complete alternatives and preserve affordable kits under bounded search. Improve SKU, unit-price, stock, specification and selected-photo checks. Keep display-only prices out of cache-only MCP estimates.
+- Stop on late traffic blocks, recognize additional localized robot and 404 pages and resume canonical paginated checkpoints. Reject stale workspace writes from a second device.
+- Keep one Windows start command. Retire only recognized unmodified mobile shortcuts. Migrate compatible optional tools to per-user storage, with portable mode, versioned checksums and dependency audits.
+- Bring kit selection and complete alternative baskets into quick quotes. Keep the existing desktop and paired browser on a shared collector. Improve reconnection and final-budget visibility.
+
 ## 3.9.0
 
 - One desktop launcher and private Rust gateway share a single collector, with safe gateway restart and synchronized active quote progress.

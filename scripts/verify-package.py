@@ -20,7 +20,7 @@ from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMANDS = {'Install optional tools.cmd', 'start DIYexpress.cmd'}
-CHECKOUT = {'src/checkout.cjs', 'src/checkout-summary.cjs', 'src/coupons.cjs', 'docs/checkout.md'}
+CHECKOUT = {'src/checkout.cjs', 'src/checkout-ui.js', 'src/checkout-summary.cjs', 'src/coupons.cjs', 'docs/checkout.md'}
 
 
 def require(ok, reason):

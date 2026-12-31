@@ -1,6 +1,6 @@
 # DIYexpress
 
-**[Download 3.9.0](https://github.com/mdmarinato/DIYexpress/releases/download/v3.9.0/DIYexpress-3.9.0.zip)** · [Release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v3.9.0) · [Install and verify](docs/install.md) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v3.9.0/SHA256SUMS.txt)
+**[Download 4.0.0](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.0/DIYexpress-4.0.0.zip)** · [Release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.0) · [Install and verify](docs/install.md) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.0/SHA256SUMS.txt)
 
 [![Build and tests](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml)
 [![Latest release](https://img.shields.io/github/v/release/mdmarinato/DIYexpress?label=version)](https://github.com/mdmarinato/DIYexpress/releases/latest)
@@ -13,10 +13,11 @@ A local shopping workspace for DIY audio: choose a circuit, compare compatible A
 ## Quick start
 
 1. Extract the ZIP and run **start DIYexpress.cmd** (Windows, Node.js 20+ and Chrome).
-2. Choose an equipment, assembly type, delivery destination and optional BRL budget.
+2. Choose a device or kit, assembly type, delivery destination and optional BRL budget.
 3. Select **Find parts & quote**, review the exact variants and quantities, and export your list.
+4. To check the delivered budget on desktop, open **Cart, coupons & final budget**, sign in manually and review the [checkout instructions](docs/checkout.md). Paste one coupon per line or load a TXT file.
 
-Upgrading? Close DIYexpress, extract over your existing folder, and replace the files. **Install optional tools.cmd** verifies your previous installations, updates missing or outdated engines and preserves your downloaded model. Option **D** exports a local diagnostic.
+Upgrading? Close DIYexpress, extract over your existing folder, and replace the files. **Install optional tools.cmd** verifies your previous installations, updates missing or outdated engines and preserves your verified model. Tools are shared between ZIPs in `%LOCALAPPDATA%\DIYexpress\tools` by default. Option **D** exports a local diagnostic.
 
 ## Features
 
@@ -30,10 +31,11 @@ Upgrading? Close DIYexpress, extract over your existing folder, and replace the 
 | Task | Documentation |
 | --- | --- |
 | Install, upgrade or test | [Installation](docs/install.md) · [Test checklist](docs/test-checklist.md) |
+| Check the final budget | [Cart and coupons](docs/checkout.md) · [Browser recovery](docs/browser-stability.md) |
 | Work offline | [Dashboard](Dashboard.html) · [Circuit catalog](docs/references/catalog-3.3.md) |
 | Compare and verify parts | [Sourcing](docs/supplier-research.md) · [Technical sources](docs/references/SOURCES.md) |
 | Private mobile/browser access | [Mobile access](docs/mobile-access.md) |
-| Optional engines and agent | [OCR](docs/visual-evidence.md) · [Vision](docs/visual-triage.md) · [MCP](docs/mcp.md) |
+| Optional engines and agent | [OCR](docs/visual-evidence.md) · [Vision](docs/visual-triage.md) · [Desktop vision research](docs/vision-research.md) · [MCP](docs/mcp.md) |
 | BOM and inventory | [CAD interchange](docs/kicad-inventree-interchange.md) · [Roadmap](docs/circuit2dsp-integration.md) |
 
 ## Development

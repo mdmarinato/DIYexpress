@@ -423,6 +423,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
    if(html.includes('/*SOURCING*/')){const source=fs.readFileSync(path.join(__dirname,'sourcing.js'),'utf8');html=html.replace('/*SOURCING*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    if(html.includes('/*PROVIDERS*/')){const source=fs.readFileSync(path.join(__dirname,'providers.js'),'utf8');html=html.replace('/*PROVIDERS*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    if(html.includes('/*CIRCUIT*/')){const source=fs.readFileSync(path.join(__dirname,'circuit.js'),'utf8');html=html.replace('/*CIRCUIT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
+   if(html.includes('/*CHECKOUT*/'))html=html.replace('/*CHECKOUT*/',()=>fs.readFileSync(path.join(__dirname,'checkout-ui.js'),'utf8'))
    if(html.includes('/*KIT*/')){const source=fs.readFileSync(path.join(__dirname,'kit.js'),'utf8');html=html.replace('/*KIT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    atomic(path.join(__dirname,'../Dashboard.html'),html)
   }

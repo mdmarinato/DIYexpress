@@ -1,10 +1,11 @@
 'use strict'
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{spawn}=require('node:child_process')
+const {createCheckout}=require('./checkout.cjs')
 const {createCrawler,categories,terminalMessage}=require('./crawler.cjs')
 const {normalizeCountry,normalizePostal}=require('./offer-data.cjs')
 const {createVisualService,MAX_BYTES}=require('./visual-service.cjs')
 function terminalLogger(){let prior='';return s=>{const raw=s.current?.query||s.current?.id||'',term=String(raw).replace(/\b\d{5}-?\d{3}\b/g,'[postal redacted]').replace(/[\p{Cc}\p{Cf}]/gu,' ').slice(0,100);const progress=s.completed??((s.done||0)+(s.failed||0)),total=s.total??0;const line='['+String(s.state).padEnd(12)+' / '+String(s.phase).padEnd(8)+'] '+String(progress).padStart(3)+'/'+String(total).padStart(3)+(s.totalFinal===false?' known':' tasks')+' | OK '+String(s.done||0).padStart(3)+' | FAIL '+String(s.failed||0).padStart(3)+(term?' | '+term:'')+(s.browserDiagnostic?.transport?' | Browser: '+s.browserDiagnostic.transport+' / '+s.browserDiagnostic.stage:'')+(s.attention?' | ACTION: '+terminalMessage(s.attention.kind):s.error?' | '+terminalMessage(s.errorCode):'');if(line!==prior){prior=line;console.log(line)}}}
-function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visualService,keepAlive=false}={}){
+function makeServer({crawler,checkout=createCheckout(),root=path.resolve(__dirname,'..'),launch=false,visualService,keepAlive=false}={}){
  crawler ||= createCrawler({onStatus:launch?terminalLogger():undefined})
  visualService ||= createVisualService({lookupListing:id=>crawler.catalog().find(x=>String(x.id)===id)})
  const token=crypto.randomBytes(32).toString('hex')
@@ -37,7 +38,8 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
   // Keep the exclusive desktop bind until the collector has finished cancellation
   // and its last checkpoint write. Reject further requests during that drain.
   const finish=()=>server.close()
-  if(active)active.then(finish,finish);else finish()
+  if(active||checkout.active())Promise.allSettled([active,checkout.close()]).then(finish)
+  else finish()
  }
  function run(opt){if(active)throw Error('A search is already running.');active=crawler.start(opt).catch(()=>{}).finally(()=>active=null)}
  server=http.createServer(async(req,res)=>{
@@ -92,6 +94,12 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
     if(data.confirmed!==true)return send(res,400,{error:'Confirm the offer first.'})
     crawler.recordVariant(String(data.id),{name:data.name,cents:data.cents,quantity:data.quantity,shippingCents:data.shippingCents,taxCents:data.taxCents,totalCents:data.deliveredCents??data.totalCents,seller:data.seller,country:data.country,countryVerified:data.countryVerified===true});return send(res,200,{ok:true})
    }
+   // The paired gateway deliberately does not forward this route.
+   if(url.pathname==='/api/checkout'){
+    if(data.action!=='close'&&(active||crawler.status().state==='blocked'))return send(res,409,{error:'Finish search or resolve the store block before reviewing the cart.'})
+    return send(res,200,await checkout.run(data))
+   }
+   if(checkout.active()&&['start','resume','retry','refresh'].includes(data.action))return send(res,409,{error:'Close cart review before starting another search.'})
    if(url.pathname!=='/api/command')return send(res,404,{error:'Command not found.'})
    const country=normalizeCountry(data.country),postalCode=normalizePostal(country,data.postalCode??data.cep);const sessionOpt={country,...(postalCode?{postalCode}:{}),...(data.confirmAccessRestored===true?{confirmAccessRestored:true}:{})}
    if(crawler.status().state==='blocked'&&['start','resume','retry','refresh'].includes(data.action)&&data.confirmAccessRestored!==true)return send(res,409,{error:'Wait until store access is restored before resuming.'})

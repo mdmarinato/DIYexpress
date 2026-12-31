@@ -30,6 +30,7 @@ test('gateway requires pairing and CSRF, serves only allowed routes',{skip:!bina
  const headers={Cookie:cookie};const data=await (await fetch(origin+'/api/session',{headers})).json();assert.equal(data.remote,true)
  assert.equal((await fetch(origin+'/api/status',{headers})).status,200)
  const command=(action,token,source=origin)=>fetch(origin+'/api/command',{method:'POST',headers:{...headers,Origin:source,'Content-Type':'application/json','X-DIYexpress-Session':token},body:JSON.stringify({action})})
+ assert.equal((await fetch(origin+'/api/checkout',{method:'POST',headers:{...headers,Origin:origin,'Content-Type':'application/json','X-DIYexpress-Session':data.token},body:JSON.stringify({action:'open'})})).status,404)
  assert.equal((await command('cancel','wrong')).status,403)
  assert.equal((await command('cancel',data.token,'https://other.example')).status,403)
  assert.equal((await command('exit',data.token)).status,403)

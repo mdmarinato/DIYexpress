@@ -26,7 +26,7 @@ for part in ('MAX9744','MCP4725'):
 for guide in ('vision-research.md','browser-stability.md','checkout.md'):
  p=root/'docs'/guide
  if p.is_file(): files.append(p)
-files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('launcher.cjs','checkout.cjs','checkout-summary.cjs','coupons.cjs','optional-store.cjs','browser.cjs','crawler.cjs','cart.cjs','search-cli.cjs','report.cjs','server.cjs','agent.cjs','mcp.cjs','visual-service.cjs','visual-evidence.cjs','visual-triage.cjs','install-optional.cjs','optional-diagnostics.cjs','mobile-host.cjs','offer-crop.cjs','dashboard-template.html','optimizer.js','bom.js','sourcing.js','providers.js','circuit.js','kit.js','offer-data.cjs','market-locale.cjs','sku-target.cjs','search-url.js','search-queries.txt','links.json','listing-history.txt','package.json','package-lock.json')]
+files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('launcher.cjs','checkout.cjs','checkout-ui.js','checkout-summary.cjs','coupons.cjs','optional-store.cjs','browser.cjs','crawler.cjs','cart.cjs','search-cli.cjs','report.cjs','server.cjs','agent.cjs','mcp.cjs','visual-service.cjs','visual-evidence.cjs','visual-triage.cjs','install-optional.cjs','optional-diagnostics.cjs','mobile-host.cjs','offer-crop.cjs','dashboard-template.html','optimizer.js','bom.js','sourcing.js','providers.js','circuit.js','kit.js','offer-data.cjs','market-locale.cjs','sku-target.cjs','search-url.js','search-queries.txt','links.json','listing-history.txt','package.json','package-lock.json')]
 for folder,names in {
  'visual-tools':('package.json','package-lock.json','assets-manifest.json','prepare-assets.cjs'),
  'vision-tools':('package.json','package-lock.json','model-manifest.json','setup-model.cjs'),

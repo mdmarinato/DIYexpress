@@ -1,0 +1,29 @@
+# Cart, coupons and final budget
+
+The desktop dashboard opens a temporary Chrome session for review. The paired gateway cannot start it or send checkout commands. Finish the search first. A store block must be resolved before continuing. Never send account details, verification screenshots or payment information to a code finder.
+
+## Review the cart
+
+1. Choose an equipment or kit, the assembly, country, optional postal code and a BRL budget. Select **Find parts & quote**. A quote is an estimate. A blank budget means no cap. Zero is a real cap.
+2. Resolve missing offers and verify the exact variant and package. In the results, open **Cart, coupons & final budget**. A complete selection of listing IDs, variants and pack prices enables **Open & sign in**. If the initial estimate exceeds the kit cap, you can review a complete pre-discount selection without changing the cap. Individual price limits still apply.
+3. Log in yourself in the new Chrome window. Solve verification requests yourself. Check for existing items first. Select a line, choose **Open item**, then select the exact SKU in Chrome. Use **Confirm addition** only for an item you want added. One click is allowed for a matching SKU, one pack and a matching visible price. Check the result in the store. Add repeated packs or ambiguous listings manually. DIYexpress never removes anything.
+4. Choose **View cart** and select only the planned items. Confirm quantities and delivery destination. **Review order** can open a recognized Checkout control on the cart page. If the control is unavailable, navigate to order review manually in that same tab. Stop before buying or paying.
+
+## Optional coupon list
+
+Choose **Copy prompt** to ask an external assistant of your choice to research active codes. DIYexpress copies a short request with the country and known merchandise subtotal. It never contacts that assistant. You can also source codes yourself. Paste the plain reply or load a UTF-8 TXT file, one code per line. For example, these are fictional test codes.
+
+```text
+EXAMPLE10
+EXAMPLE20
+```
+
+Use letters, digits, underscores and hyphens. Omit headings, commas, Markdown and commentary. Open the store's coupon field, leave it empty, then choose **Test list**. Each distinct code is attempted in order when the previous result is clear and the field is still editable. Testing can change the active discount. It does not remove an existing coupon. If the site locks the field, requires manual verification, returns a denial or shows an ambiguous result, testing stops. Never retry a block. After legitimate verification, check the current coupon and resume with the remaining codes. The lowest recorded total may differ from the active one. Check the active code yourself.
+
+## Check the final amount
+
+Select **Read final total** after checking the basket and destination. The active BRL order total must reconcile with merchandise plus shipping and tax less the discount shown by the store. A missing discount row can only reconcile if no savings are needed to explain the total. Missing shipping or tax, a changing total, another currency or inconsistent amounts leave the decision pending. The comparison adds any separately configured extras once. The store's discount is never subtracted twice.
+
+For example, BRL 240 + 15 shipping + 5 tax − 10 applied discount = **BRL 250**. That fits a BRL 250 cap exactly. One additional cent exceeds it. This example uses simulated prices.
+
+Choose **Close session** to discard the temporary profile and in-memory results. The real store cart may retain authorized changes. Use the same desktop tab throughout review. No order submission or payment is automated.

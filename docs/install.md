@@ -20,7 +20,7 @@ Keep `src/app-state.json` and `src/progress.json` private. These files hold loca
 ### Offline and manual review
 
 - Open Dashboard.html directly to work without the server. Offline inventory stays in browser local storage when available; export CSV to keep a copy. Select Export → PDF / Print in the quick results and choose Save as PDF in the browser print dialog; the report retains the component images, listing/search URLs, counts and indicative totals.
-- Assisted review provides links by variant and quantity and asks for the final total. It does not automatically modify the store. Compare values per seller and confirm each quote's items. The legacy CLI remains in `src/cart.cjs`; it does not repeat clicks for multiple packs.
+- The desktop [cart and coupon review](checkout.md) requires a manual login. It can add a single verified pack after explicit approval, test pasted codes and compare the active total against your cap. Confirm quantities and seller in the store. The legacy CLI remains in `src/cart.cjs`; it does not repeat clicks for multiple packs.
 
 ## Verify and package
 
