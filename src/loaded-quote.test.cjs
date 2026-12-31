@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict')
 const O=require('./optimizer'),K=require('./kit'),{read}=require('./crawler.cjs'),{parseTarget}=require('./sku-target.cjs')
 const chrome=process.env.CHROME_PATH
-test('Loaded RC ladder: nine compatible part types from localized SKU controls, no oversized pack substitution',{skip:!chrome},async()=>{
+test('Loaded RC ladder with BRL 200 cap: nine compatible part types from localized SKU controls, no oversized pack substitution',{skip:!chrome},async()=>{
  const {chromium}=require('playwright-core'),browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox']})
  const fixtures=[
  ['J','6.35mm mono TS female panel jack solder terminal','Jack fêmea 6,35mm TS mono montagem em painel','100PCS','10PCS',1290],
@@ -34,7 +34,11 @@ test('Loaded RC ladder: nine compatible part types from localized SKU controls, 
   rows.push({id:'90020000',title:'5000PCS capacitor filme radial 100nF 50V',status:'read',offers:[{variant:'100nF',priceCents:60799,currency:'BRL',source:'vitrine AliExpress',variantEvidence:'selected'}]})
   const need=O.needFor(['Loaded RC ladder'],'serial',{}, {},'pcb')
   const terms=Object.fromEntries(fixtures.map(([code,q])=>[code,q]))
-  const quote=K.quoteEquipment({need,rows,terms,requirements:O.partSpecs,country:'BR'})
+  const input={need,rows,terms,requirements:O.partSpecs,country:'BR'}
+  const quote=K.quoteEquipment({...input,budgetCents:20000})
+  assert.equal(quote.portfolio.withinBudget,true)
+  assert.equal(quote.totalCents,5300)
+  assert.equal(K.quoteEquipment({...input,budgetCents:5299}).totalCents,null)
   assert.equal(quote.missingTypes,9)
   assert.equal(quote.pricedTypes,9)
   assert.equal(quote.merchandiseSubtotalCents,fixtures.reduce((a,x)=>a+x[5],0))

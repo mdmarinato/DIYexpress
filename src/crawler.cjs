@@ -341,14 +341,34 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
  }
  throw Error('Sem dados legíveis')
 }
+// Separate discovery from quotation. Reserve inspection slots for a low
+// display price and credible quality among similarly relevant titles. Neither
+// a card price nor a title count becomes a quote without a product inspection.
+function pageCandidates(rows,target){
+ const {qualityEvidence}=require('./sourcing.js')
+ const ranked=rows.map(row=>({row,score:discoveryScore(target,row),
+  relevance:discoveryScore(target,{title:row.title}),quality:qualityEvidence(row).score
+ })).sort((a,b)=>b.score-a.score)
+ if(ranked.length<=CHAMPIONS_PER_PAGE)return ranked.map(x=>x.row)
+ const closest=Math.max(...ranked.map(x=>x.relevance))
+ const comparable=ranked.filter(x=>x.relevance>=closest-10)
+ const cost=comparable.filter(({row})=>row.priceBasis!=='unit'&&Number.isSafeInteger(row.priceCents)&&row.priceCents>0)
+  .sort((a,b)=>a.row.priceCents-b.row.priceCents)[0]
+ const quality=comparable.filter(x=>x.quality>0).sort((a,b)=>b.quality-a.quality)[0]
+ const selected=new Map()
+ for(const x of [ranked[0],cost,quality,...ranked]){
+  if(x)selected.set(x.row.id,x.row)
+  if(selected.size===CHAMPIONS_PER_PAGE)break
+ }
+ return [...selected.values()]
+}
 function productTasks(db,queries){
  const out=new Map()
  for(const t of queries){
   const target=parseTarget(t.q)
-  const score=x=>discoveryScore(target,x)
   const rows=[...(db.search[t.q]||[])].filter(x=>relevantTitle(target,x.title)),selected=new Set()
   for(let pageNo=1;pageNo<=PAGE_LIMIT;pageNo++){
-   const list=rows.filter(x=>(x.searchPage||1)===pageNo&&idRE.test(x.id)&&!selected.has(x.id)).sort((a,b)=>score(b)-score(a)).slice(0,CHAMPIONS_PER_PAGE)
+   const list=pageCandidates(rows.filter(x=>(x.searchPage||1)===pageNo&&idRE.test(x.id)&&!selected.has(x.id)),target)
    for(const x of list){selected.add(x.id);const key=x.id+'|'+(target.signature||'');out.set(key,{id:x.id,group:x.group||t.group,searchPage:pageNo,...(target.signature?{target}:{})})}
   }
  }
