@@ -177,8 +177,9 @@
     const sentiment=rating==null?0:(rating-3.5)*24*reviews/(reviews+30)
     const volumeScore=rating==null?0:Math.max(0,Math.min(1,(rating-3)/1.5))*(Math.min(24,Math.log10(1+reviews)*8)+Math.min(18,Math.log10(1+volume)*6))
     const sellerScore=trusted&&Number.isFinite(q.sellerPositivePercent)&&q.sellerPositivePercent>=0&&q.sellerPositivePercent<=100?Math.max(-12,Math.min(4,(q.sellerPositivePercent-95)*.8)):0
-    const score=trusted?Math.round(sentiment+volumeScore+sellerScore):0
-    return {score, rating,reviewCount,soldCount,orderCount,sellerRating:trusted&&Number.isFinite(q.sellerRating)&&q.sellerRating>=1&&q.sellerRating<=5?q.sellerRating:null,sellerPositivePercent:trusted&&Number.isFinite(q.sellerPositivePercent)&&q.sellerPositivePercent>=0&&q.sellerPositivePercent<=100?q.sellerPositivePercent:null,reviewCountLowerBound:count('reviewCountLowerBound'),soldCountLowerBound:count('soldCountLowerBound'),orderCountLowerBound:count('orderCountLowerBound'),source:trusted?q.source:null,observedAt:trusted?q.observedAt:null,confidence:trusted?'observado no anúncio':'sem evidência observada'}
+    const sellerRating=trusted&&Number.isFinite(q.sellerRating)&&q.sellerRating>=1&&q.sellerRating<=5?q.sellerRating:null
+    const score=trusted?Math.round(sentiment+volumeScore+sellerScore+(sellerRating==null?0:(sellerRating-4)*3)):0
+    return {score, rating,reviewCount,soldCount,orderCount,sellerRating,sellerPositivePercent:trusted&&Number.isFinite(q.sellerPositivePercent)&&q.sellerPositivePercent>=0&&q.sellerPositivePercent<=100?q.sellerPositivePercent:null,reviewCountLowerBound:count('reviewCountLowerBound'),soldCountLowerBound:count('soldCountLowerBound'),orderCountLowerBound:count('orderCountLowerBound'),source:trusted?q.source:null,observedAt:trusted?q.observedAt:null,confidence:trusted?'observado no anúncio':'sem evidência observada'}
   }
   function compatibility(code,row={},requirement={}){
     const text=clean(row.variant||row.name||row.title||'').replace(/[μµ]/g,'u')
@@ -193,23 +194,46 @@
     if(external)check('valor nominal exato',external.matched||row.parts?.[code]>0||row.nominalMatched===true&&row.titleContext===true,external.conflict)
     else if(known)check('valor ou modelo nominal',hint.includes(code)||row.parts?.[code]>0||row.nominalMatched===true&&row.titleContext===true,hint.length>0&&!hint.includes(code))
     else check('modelo nominal exato',!!row.parts?.[code]||!!requirement.nominal&&normalizePartNumber(text).includes(normalizePartNumber(requirement.nominal)),false)
-    const smd=/\b(?:smd|smt|soic|sop|tssop|qfn|0603|0805|1206|sod[- ]?\d+)\b/.test(evidence)
+    const smd=/\b(?:smd|smt|surface[ -]mount|montagem superficial|(?:soic|sop|tssop|qfn)(?:[- ]?\d+)?|0402|0603|0805|1206|1812|2220|sod[- ]?\d+)\b/.test(evidence)
     const tht=/\b(?:tht|through hole|through-hole|axial|radial|dip[- ]?1[46]|pinos|terminal lead)\b/.test(evidence)
     if(['OSC','SEQ'].includes(code))check(code==='OSC'?'DIP14':'DIP16',new RegExp(code==='OSC'?'\\bdip[- ]?14\\b':'\\bdip[- ]?16\\b').test(evidence),smd||new RegExp(code==='OSC'?'\\bdip[- ]?16\\b':'\\bdip[- ]?14\\b').test(evidence))
+    if(/^EXT_L_/.test(code))check('Through-hole inductor',tht,smd)
     if(isResistor||code==='D')check('terminal axial / THT',tht,smd)
     if(isCap){
       const nonpolar=/\b(?:non[- ]?polari[sz]ed|nao polar(?:izado)?|bipolar|ceramic[oa]?|film|filme)\b/.test(evidence)
       const polar=/\b(?:electrolytic|eletrolitico|polarizado|polari[sz]ed)\b/.test(evidence)&&!nonpolar
       check(code==='E10'?'eletrolítico polar':'não polar',code==='E10'?polar:nonpolar,code==='E10'?nonpolar:polar)
       const ratedSpecs=(Array.isArray(row.specifications)?row.specifications:[]).filter(x=>/rated voltage|voltage rating|tensao nominal|tensao de trabalho/i.test(clean(x.name))).map(x=>x.value).join(' ')
-      const volts=[...(text+' '+clean(ratedSpecs)).matchAll(/(?<![\d.,])\b(\d+(?:[.,]\d+)?)\s*v(?:dc)?\b/g)].map(m=>Number(m[1].replace(',','.')))
-      check('tensão nominal ≥10 V',volts.length>0&&volts.every(v=>v>=10),volts.some(v=>v<10))
-      if(/^EXT_C_/.test(code))check('encapsulamento THT',tht,smd)
+      const voltageText=text+' '+clean(ratedSpecs)
+      const volts=[...voltageText.matchAll(/(?<![\d.,])\b(\d+(?:[.,]\d+)?)\s*v(?:dc)?\b/g)].map(m=>Number(m[1].replace(',','.')))
+      // A single fixed listing voltage can reveal an unsafe part. A title
+      // advertising several ratings cannot establish the selected rating.
+      const titleVolts=[...new Set([...titleEvidence.matchAll(/(?<![\d.,])\b(\d+(?:[.,]\d+)?)\s*v(?:dc)?\b/g)].map(m=>Number(m[1].replace(',','.'))))]
+      const minimum=clean(requirement.voltage).match(/^≥\s*(\d+(?:[.,]\d+)?)\s*v\b/)
+      const minVolts=minimum?Number(minimum[1].replace(',','.')):10
+      if(!volts.length&&titleVolts.length===1&&titleVolts[0]<minVolts)volts.push(titleVolts[0])
+      check('Rated voltage ≥ '+minVolts+' V',volts.length>0&&volts.every(v=>v>=minVolts),volts.some(v=>v<minVolts))
+      if(/^EXT_C_/.test(code)||/through[ -]hole/i.test(requirement.package))check('encapsulamento THT',tht,smd)
       else if(smd)conflicts.push('encapsulamento SMD incompatível com montagem THT')
     }
     if(isResistor){
-      const low=/\b(?:1\/8|1\/16|0[.,]125|0[.,]0625)\s*w\b/.test(evidence)
-      check('potência ≥1/4 W',/\b(?:1\/4|1\/2|0[.,]25|0[.,]5|1|2)\s*w\b/.test(evidence),low)
+      const watts=[...(text+' '+specText+' '+titleEvidence).matchAll(/(?<![\d.,/])\b(\d+(?:[.,]\d+)?)(?:\s*\/\s*(\d+))?\s*(mw|w|watts?)\b/g)]
+       .map(m=>Number(m[1].replace(',','.'))/Number(m[2]||1)/(m[3]==='mw'?1000:1)).filter(Number.isFinite)
+      check('Rated power ≥ 1/4 W',watts.length>0&&watts.every(w=>w>=.25),watts.some(w=>w<.25))
+    }
+    const tolerance=clean(requirement.tolerance).match(/^(?:±|≤|\+\/-)?\s*(\d+(?:[.,]\d+)?)\s*%(?:\s+(preferred))?$/)
+    if(tolerance&&(isResistor||isCap||/^EXT_L_/.test(code))){
+      const max=Number(tolerance[1].replace(',','.'))
+      const tolerances=value=>[...new Set([...value.matchAll(/(?<![\d.,])\b(\d+(?:[.,]\d+)?)\s*(?:%|percent\b)(?!\s*(?:off|desconto|discount))/g)]
+       .map(m=>Number(m[1].replace(',','.'))).filter(x=>x>0&&x<=100))]
+      const explicit=tolerances(text)
+      const specs=(Array.isArray(row.specifications)?row.specifications:[]).filter(x=>/toleran/.test(clean(x.name))).map(x=>x.value).join(' ')
+      const observed=explicit.length?explicit:tolerances(clean(specs))
+      const fixed=observed.length?observed:tolerances(titleEvidence)
+      const single=fixed.length===1?fixed[0]:null
+      // A preferred tolerance is a ranking preference. A mandatory
+      // tolerance disqualifies an observed looser part.
+      check('Tolerance ≤ '+max+'%'+(tolerance[2]?' preferred':''),single!=null&&single<=max,!tolerance[2]&&single!=null&&single>max)
     }
     if(code==='P')check('curva linear B100K',/\bb\s*100\s*k\b/.test(evidence),/\b(?:a|c)\s*100\s*k\b/.test(evidence))
     if(code==='D')check('1N4148 axial',/\b1n[ -]?4148\b/.test(text)&&tht,smd||/\b1n4148w\b/.test(evidence))
