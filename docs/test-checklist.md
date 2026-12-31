@@ -4,6 +4,7 @@
 
 - Select the adjustable RC filter, soldered PCB, Brazil and BRL 150. Verify missing prices do not appear as zero or leave a spendable balance.
 - On a selected board without a pack count, check the review warning, blank quantity field and absence of cart actions. Confirm the quantity only after checking the listing. Verify that the warning clears for that item.
+- Print the seven-part filter to A4 at default scale. Check for a single page with seven part rows, legible links and unresolved status. Check a longer custom list for split or missing rows.
 - Compare CSV, diagnostic JSON and print preview. Check that the provisional subtotal, outstanding reviews and unverified delivery are consistent. Never include a postal code in exports.
 
 ## 1. Optional tools

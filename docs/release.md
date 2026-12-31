@@ -1,4 +1,8 @@
-# DIYexpress 4.0.1 (local candidate)
+# DIYexpress 4.0.1
+
+## Print a shopping list
+
+Choose **Export → PDF / Print**. The compact A4 layout keeps part names, quantities, variants, clickable listing links, prices and outstanding checks together. Longer lists use tighter rows and continue on the next page. Use the dashboard for detailed evidence and the CSV for line data.
 
 ## Recheck a partial quote
 
@@ -10,7 +14,7 @@ For a single required unit, a selected BRL variant with a matching value and con
 
 - Offline replay of a seven-part PCB filter with a BRL 150 cap retained two priced lines with pack evidence (BRL 31.13) and added two estimates requiring review (BRL 26.59). Three prices, delivery and the remaining balance were unresolved. The replay used private observations outside the package.
 - Controlled Chromium pages exercised independent material selectors, a long resistor list, shorthand potentiometers, duplicate labels and incompatible solder paste. The quick view, manual review, diagnostic JSON, CSV and print output were checked locally.
-- The Windows archive uses the unchanged x64 mobile gateway from the published 4.0.0 ZIP. Local Linux tests cannot validate an installed Windows Chrome session. No live marketplace, account, purchase, physical assembly or checkout was tested for this patch.
+- The locally assembled Windows candidate used the unchanged x64 mobile gateway from the published 4.0.0 ZIP. Local Linux tests cannot validate an installed Windows Chrome session. No live marketplace, account, purchase, physical assembly or checkout was tested for this patch.
 
 ## Previous release 4.0.0
 

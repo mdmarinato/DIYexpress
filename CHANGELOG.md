@@ -1,7 +1,8 @@
 # Changelog
 
-## 4.0.1 (unreleased)
+## 4.0.1
 
+- Print compact A4 shopping lists with clickable links, an explicit review status and intact part rows. The seven-part filter fits on one page.
 - Recognize exact wire gauge and length, solder mass with a selected diameter, and linear B100K shorthand. Keep ambiguous selections out of the quote.
 - Separate missing prices, unmatched variants and missing pack quantities. Mark one-sale-unit estimates for manual review and block cart actions until reviewed.
 - Keep incomplete totals and remaining budget unknown. Improve printed contrast, CSV warnings and destination diagnostics.
