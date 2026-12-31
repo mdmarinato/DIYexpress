@@ -1,7 +1,7 @@
-# DIYexpress 3.10.0 — desktop and private browser verification checklist
+# DIYexpress 4.0.0 — desktop and private browser verification checklist
 
 ## 1. Optional tools
-1. Close the previous DIYexpress server, its managed Chrome and optional installer. Back up your existing installation folder locally, then extract the complete 3.10 ZIP into that same folder and accept file replacement. A fresh separate folder also works. Node.js 22 or 24 LTS is recommended and required for updated local vision.
+1. Close the previous DIYexpress server, its managed Chrome and optional installer. Back up your existing installation folder locally, then extract the complete 4.0 ZIP into that same folder and accept file replacement. A fresh separate folder also works. Node.js 22 or 24 LTS is recommended and required for updated local vision.
 2. Open **Install optional tools.cmd**. With no per-user or portable tools the three tools show [MISSING]. In-place upgrades detect old OCR and vision packages as [UPDATE] and an already-current MCP as [OK]. Press **4** once to install or update all remaining tools. The installer downloads pinned packages, reuses any already verified model assets, and downloads missing model files if necessary; it may take several minutes. It returns to the same menu when finished. All three should display [OK].
 3. Press **D**. Confirm that `DIYexpress-optional-diagnostics.json` is created alongside the launcher, and shows three ready engines. Close with Q, reopen, and confirm the three [OK] badges persist. Choosing 4 again should skip already verified tools.
 

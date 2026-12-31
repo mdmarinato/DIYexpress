@@ -54,7 +54,7 @@ The current launcher is `start DIYexpress.cmd` and the offline file is `Dashboar
 ### Upgrade an existing installation in place
 
 1. Stop the running DIYexpress dashboard/server and close its managed Chrome window and installer CMD.
-2. Back up the installation folder locally. Extract the complete 3.10.0 ZIP **over the existing folder**, accepting file replacement. The ZIP does not contain `src/progress.json`, `src/app-state.json`, optional engines' node_modules, or the downloaded model; they stay in place.
+2. Back up the installation folder locally. Extract the complete 4.0.0 ZIP **over the existing folder**, accepting file replacement. The ZIP does not contain `src/progress.json`, `src/app-state.json`, optional engines' node_modules, or the downloaded model; they stay in place.
 3. Run the replaced **Install optional tools.cmd**. Existing engines with mismatched pinned versions show [UPDATE]; select 4 to repair/update only missing or mismatched tools. The same verified model revision is reused, so its 157 MB download is not repeated unless assets are missing or invalid. A verified current engine is skipped.
 4. Use D to check all tools, then Q to exit. Run the replaced **start DIYexpress.cmd**. If you want a separate clean installation instead, extract to a different directory.
 
