@@ -90,3 +90,37 @@ test('a late conflicting CEP invalidates delivery amounts from a previous header
  assert.equal(data.countryVerified,false)
  assert.equal(data.offers[0].totalCents,null)
 })
+
+test('resuming during the manual CAPTCHA redirect waits for the saved destination without navigating twice',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ let visits=0
+ await page.route('**/*',r=>{
+  visits++
+  return r.fulfill({contentType:'text/html; charset=utf-8',body:product+
+   '<div id="nocaptcha">Slide to verify</div><div id="switcher-info">Brasil BRL</div>'})
+ })
+ const target={id:'12345678'}
+ await assert.rejects(read(page,target,{country:'BR',postalCode}),{code:'captcha'})
+ // The operator already finished. The store dismisses the modal asynchronously.
+ await page.evaluate(()=>{setTimeout(()=>{
+  document.querySelector('#nocaptcha').remove()
+  document.querySelector('#switcher-info').textContent='Brasil BRL 87654-321'
+ },800)})
+ const result=await read(page,target,{country:'BR',postalCode,resumeVerification:true})
+ assert.equal(result.countryVerified,true)
+ assert.equal(result.offers[0].totalCents,1500)
+ assert.equal(visits,1)
+})
+
+test('a refusal during a manual redirect stops the read on the same page',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ let visits=0
+ await page.route('**/*',r=>{
+  visits++
+  return r.fulfill({contentType:'text/html',body:'<div id="nocaptcha">Slide to verify</div>'})
+ })
+ await page.goto('https://pt.aliexpress.com/item/12345678.html')
+ await page.evaluate(()=>{setTimeout(()=>{document.body.innerHTML='<h1>Access Denied</h1>'},700)})
+ await assert.rejects(read(page,{id:'12345678'},{resumeVerification:true}),{code:'blocked'})
+ assert.equal(visits,1)
+})
