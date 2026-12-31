@@ -1,0 +1,92 @@
+'use strict'
+const test=require('node:test'),assert=require('node:assert/strict')
+const {parseCodes,testCodes}=require('./coupons.cjs')
+const chrome=process.env.CHROME_PATH
+const base={subtotal:5000,shipping:100,tax:200,discount:null,total:5300}
+const options={check:async()=>{},read:async()=>({...base}),delayMs:0,onResult:async()=>{},codes:['A','B']}
+
+test('plain coupon lines preserve order and skip blank and repeated codes',()=>{
+ assert.deepEqual(parseCodes('  A10 \n B-21\r\na10\n\n B-21 \nC_2'),['A10','B-21','C_2'])
+ assert.deepEqual(parseCodes(''),[])
+ for(const invalid of ['a, b','a b','https://example.test','Code: A','A\nB<script>','é','-A','A\0B',null])assert.throws(()=>parseCodes(invalid))
+})
+
+async function fixture(t){
+ const browser=await require('playwright-core').chromium.launch({executablePath:chrome})
+ t.after(()=>browser.close())
+ const page=await browser.newPage()
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:'<main>Order review</main>'}))
+ await page.goto('https://www.aliexpress.com/p/trade/confirm.html')
+ return page
+}
+test('only the visible apply control is clicked in EN, PT and ES. A same-price replacement requires confirmation',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ for(const [label,button,invalid,success] of [
+  ['Enter promo code','Apply','Invalid coupon','Coupon applied'],
+  ['Digite o cupom','Aplicar cupom','Cupom inválido','Cupom aplicado'],
+  ['Código promocional','Aplicar código','Cupón caducado','Cupón aplicado']
+ ]){
+  await page.setContent('<div><input hidden placeholder="Coupon"><input id="code" placeholder="'+label+'"><button type="button" id="apply">'+button+'</button><p></p></div><button>Apply</button><button>Remove coupon</button><button>Place order</button><button>Pay</button>')
+  await page.evaluate(({invalid,success,base})=>{
+   window.clicks=[];window.summary=base
+   document.onclick=e=>{
+    clicks.push(e.target.id)
+    const code=document.querySelector('#code').value
+    if(code==='A')document.querySelector('p').textContent=invalid
+    if(code==='B')setTimeout(()=>{window.summary={...base,total:5000,discount:300}},90)
+    if(code==='C')document.querySelector('p').textContent=success
+   }
+  },{invalid,success,base})
+  const results=[]
+  await testCodes(page,{...options,codes:['A','B','B','C'],read:()=>page.evaluate(()=>window.summary),onResult:r=>results.push(r)})
+  assert.deepEqual(results.map(r=>[r.code,r.status]),[['A','rejected'],['B','applied'],['C','applied']])
+  assert.equal(results[1].summary.total,5000)
+  assert.deepEqual(await page.evaluate(()=>clicks),['apply','apply','apply'])
+ }
+})
+
+test('unidentified controls, hidden buttons, order actions and implicit form submits receive no clicks',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ for(const body of [
+  '<input placeholder="Gift card"><button>Apply</button>',
+  '<input placeholder="Coupon"><button hidden>Apply</button><button>Place order</button>',
+  '<input placeholder="Coupon"><button aria-label="Apply">Pay now</button>',
+  '<input placeholder="Coupon"><button>Apply</button><button>Apply</button>',
+  '<form><input placeholder="Coupon"><button>Apply</button></form>',
+  '<input placeholder="Coupon" value="EXISTING"><button>Apply</button>'
+ ]){
+  await page.setContent('<div>'+body+'</div>')
+  await page.evaluate(()=>{window.clicks=0;document.onclick=e=>{e.preventDefault();window.clicks++}})
+  await assert.rejects(testCodes(page,options))
+  assert.equal(await page.evaluate(()=>window.clicks),0)
+ }
+})
+test('guard failures after a click propagate and the next code remains untouched',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ for(const reason of ['captcha','rate_limited']){
+  await page.setContent('<div><input placeholder="Coupon"><button onclick="window.stopped=true">Apply</button></div>')
+  await page.evaluate(()=>{window.stopped=false})
+  const results=[],error=Object.assign(Error('Manual recovery required.'),{code:reason})
+  let reported=false
+  const check=async()=>{if(!reported&&await page.evaluate(()=>window.stopped)){reported=true;throw error}}
+  await assert.rejects(testCodes(page,{...options,check,onResult:r=>results.push(r)}),e=>e===error)
+  assert.deepEqual(results.map(r=>[r.code,r.status]),[['A','pending']])
+  assert.equal(await page.locator('input').inputValue(),'A')
+ }
+})
+test('an ambiguous discount or stale success cannot authorize further attempts',{skip:!chrome},async t=>{
+ const page=await fixture(t),results=[]
+ await page.setContent('<div><input placeholder="Coupon"><button>Apply</button><p>Coupon applied</p></div>')
+ await testCodes(page,{...options,read:async()=>({...base,discount:100}),onResult:r=>results.push(r)})
+ assert.deepEqual(results.map(r=>[r.code,r.status]),[['A','pending']])
+})
+test('a replaced action after input and a redirect to the cart cannot receive an Apply click',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ await page.setContent(`<div><input placeholder="Coupon" oninput="document.querySelector('button').textContent='Place order'"><button onclick="window.sent=true">Apply</button></div>`)
+ await assert.rejects(testCodes(page,options))
+ assert.equal(await page.evaluate(()=>!!window.sent),false)
+ await page.goto('https://www.aliexpress.com/p/shoppingcart/index.html')
+ await page.setContent('<div><input placeholder="Coupon"><button>Apply</button></div>')
+ await assert.rejects(testCodes(page,options),/order review/)
+ assert.equal(await page.locator('input').inputValue(),'')
+})
