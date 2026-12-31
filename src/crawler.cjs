@@ -7,7 +7,7 @@ const categories=fs.readFileSync(path.join(__dirname,'search-queries.txt'),'utf8
 })
 const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=9
 const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis,packQuantityEvidence,reconcileDelivered}=require('./offer-data.cjs')
-const {applyDestination,observeMarket,destinationSummary,guard:storeGuard,observeResponse}=require('./market-locale.cjs')
+const {applyDestination,hasDestinationPicker,observeMarket,destinationSummary,guard:storeGuard,observeResponse}=require('./market-locale.cjs')
 const {parseTarget,relevantTitle,discoveryScore,chooseSku,inspectSku,selectedSkuEvidence,exactTitle}=require('./sku-target.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 function atomic(file,data){
@@ -371,8 +371,8 @@ function productSnapshot(){
      }
      return values.size===1?[...values][0]:null
     }
-    const shippingText=feeText('[class*="shipping"] [class*="price"],[class*="delivery"] [class*="price"],[class*="shipping--info"],[class*="delivery--price"],[class*="shipping--content"],[class*="delivery--shipping"],[data-role="shipping-cost"]','[class*="shipping" i],[class*="delivery" i],[data-role="shipping-cost"]',/^(?:frete|env[ií]o|entrega|shipping|delivery|free\s+(?:shipping|delivery))\s*:?/i)
-    const taxText=feeText('[class*="tax"] [class*="price"],[class*="tax--info"],[class*="tax--price"],[class*="import-tax"]','[class*="tax" i]',/^(?:impostos?|tributos?|taxas?)\s*:?/i)
+    const shippingText=feeText('[class*="shipping"] [class*="price"],[class*="delivery"] [class*="price"],[class*="shipping--info"],[class*="delivery--price"],[class*="shipping--content"],[class*="delivery--shipping"],[class*="shipping-cost" i],[class*="shipping-fee" i],[class*="shipping--price" i],[class*="shipping--title" i],[data-role="shipping-cost"],[data-role="shipping-fee"],[data-testid="shipping-cost"],[data-testid="shipping-fee"]','[class*="shipping" i],[class*="delivery" i],[data-role^="shipping-"],[data-testid^="shipping-"]',/^(?:frete|env[ií]o|entrega|shipping|delivery|free\s+(?:shipping|delivery)|(?:custo|costo|gastos|valor|taxa) (?:do|de) (?:frete|env[ií]o|entrega))\b/i)
+    const taxText=feeText('[class*="tax"] [class*="price"],[class*="tax--info"],[class*="tax--price"],[class*="import-tax"],[class*="tax--text"],[class*="tax-amount"],[class*="tax--amount"],[data-role="tax-amount"],[data-testid="import-tax"],[data-role="import-tax"],[data-testid="tax-amount"]','[class*="tax" i],[data-role*="tax"],[data-testid*="tax"]',/^(?:impostos?|impuestos?|tributos?|taxas?|(?:import )?tax(?:es)?)\b/i)
     const totalText=feeText('[class*="total"] [class*="price"],[class*="total--price"],[class*="order-total"]','[class*="total" i]',/^total\s+/i)
     const metric=s=>Array.from(document.querySelectorAll(s)).filter(readable).flatMap(a=>[a.getAttribute('aria-label'),a.innerText]).filter(Boolean).slice(0,20)
     const quantityTexts=metric('[data-role="pack-quantity"],[data-role="product-pack-quantity"],[class*="pack--quantity"],[class*="product-pack-quantity"],[class*="sku--lot-size"],[class*="packageQuantity"],[class*="package-quantity"]')
@@ -468,9 +468,17 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
   // After a CAPTCHA the operator may already have saved the destination.
   // Do not change their controls. An unresolved summary warrants at most
   // one manual prompt per search, independent of later store challenges.
-  const readOnly=resumeVerification||(observation.countryVerified&&observation.currencyObserved&&(!postal||observation.postal==='applied'))
-  const outcome=readOnly?await destinationSummary(p,destination,postal,guard):
+  let readOnly=resumeVerification||(observation.countryVerified&&observation.currencyObserved&&(!postal||observation.postal==='applied'))
+  let outcome=readOnly?await destinationSummary(p,destination,postal,guard):
    await applyDestination(p,{country:destination,postalCode:postal})
+  // A CAPTCHA may have interrupted navigation before any attempt to
+  // set the requested postal code. A later manual destination prompt is
+  // read-only and never starts another edit or overwrites a saved match.
+  if(resumeVerification&&!localeAttempted&&postal&&outcome.postal!=='applied'&&await hasDestinationPicker(p)){
+   readOnly=false
+   outcome=await applyDestination(p,{country:destination,postalCode:postal})
+   outcome.diagnostic.afterChallenge=true
+  }
   await guard(p)
   observation=readOnly?outcome:mergeMarketEvidence(await observeMarket(p,destination,postal),outcome,destination)
   const result=postal?(observation.countryVerified&&!observation.postalConflict?outcome.postal:'not_applied'):'not_provided'
@@ -528,7 +536,7 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
     // Observe a stable full selection/price snapshot across polls and allow
     // deferred store warnings to render before accepting it. No extra
     // navigation, link click or network fetch is made during these checks.
-    const snapshot=JSON.stringify([info.selectedVariant,info.priceEvidence,visiblePrice,info.priceAmbiguous===true,info.extractionEvidence.ambiguousPriceFields||0,info.quantityTexts,info.stockTexts,info.selectedVariantImage])
+    const snapshot=JSON.stringify([info.selectedVariant,info.priceEvidence,visiblePrice,info.shippingText,info.taxText,info.totalText,info.priceAmbiguous===true,info.extractionEvidence.ambiguousPriceFields||0,info.quantityTexts,info.stockTexts,info.selectedVariantImage])
     stableSnapshots=snapshot===lastSnapshot?stableSnapshots+1:1;lastSnapshot=snapshot
     if(i<2||stableSnapshots<2)continue
     await guard(p)
