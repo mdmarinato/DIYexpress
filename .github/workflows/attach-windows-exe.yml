@@ -1,0 +1,66 @@
+name: Attach verified Windows EXE to Latest
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Successful Build and tests run ID for a commit included in main
+        required: true
+        type: string
+      sha256:
+        description: Independently verified SHA-256 of the executable
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+concurrency: attach-windows-exe
+jobs:
+  attach:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check provenance and add only the EXE and its checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run }}
+          EXE_SHA256: ${{ inputs.sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ $RUN_ID =~ ^[1-9][0-9]*$ && $EXE_SHA256 =~ ^[0-9a-f]{64}$ ]]
+          base="repos/$GH_REPO"
+          run="$base/actions/runs/$RUN_ID"
+          sha=$(gh api "$run" | jq -er --arg repo "$GH_REPO" '
+            select(.conclusion == "success" and .head_repository.full_name == $repo and
+              .path == ".github/workflows/check.yml" and
+              (.event == "pull_request" or (.event == "push" and .head_branch == "main"))) | .head_sha')
+          [[ $sha =~ ^[a-f0-9]{40}$ ]]
+          # Accept an already merged PR build without executing any of its code.
+          gh api "$base/compare/$sha...$GITHUB_SHA" | jq -e '.status == "ahead" or .status == "identical"'
+          version=$(gh api "$base/contents/src/package.json?ref=$sha" --jq .content | base64 -d | jq -er .version)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh api "$run/artifacts" | jq -e --arg sha "$sha" '
+            [.artifacts[] | select(.name == "DIYexpress-Windows-EXE" and
+              .workflow_run.head_sha == $sha and .expired == false)] |
+              if length == 1 then .[0] else error("Expected one Windows EXE artifact") end' > artifact.json
+          id=$(jq -er .id artifact.json)
+          digest=$(jq -er .digest artifact.json)
+          [[ $id =~ ^[1-9][0-9]*$ && $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+          gh api "$base/actions/artifacts/$id/zip" > bundle.zip
+          printf '%s  bundle.zip\n' "${digest#sha256:}" | sha256sum -c -
+          exe="DIYexpress-$version-Windows-x64.exe"
+          manifest=Windows-SHA256.txt
+          printf '%s\n' "$exe" "$manifest" | cmp - <(unzip -Z1 bundle.zip | LC_ALL=C sort)
+          unzip -p bundle.zip "$exe" > "$exe"
+          unzip -p bundle.zip "$manifest" > "$manifest"
+          printf '%s  %s\n' "$EXE_SHA256" "$exe" | cmp - <(tr -d '\r' < "$manifest")
+          printf '%s  %s\n' "$EXE_SHA256" "$exe" | sha256sum -c -
+          [[ $(gh api "$base/commits/main" --jq .sha) == "$GITHUB_SHA" ]]
+          gh api "$base/releases/latest" | jq -e --arg v "$version" --arg exe "$exe" --arg sum "$manifest" '
+            .tag_name == ("v" + $v) and (.draft or .prerelease or .immutable | not) and
+            any(.assets[]; .name == ("DIYexpress-" + $v + ".zip") and .state == "uploaded") and
+            any(.assets[]; .name == "SHA256SUMS.txt" and .state == "uploaded") and
+            all(.assets[]; .name != $exe and .name != $sum)'
+          gh release upload "v$version" "$exe" "$manifest"

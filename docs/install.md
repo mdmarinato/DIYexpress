@@ -2,6 +2,23 @@
 
 ## Windows
 
+### Verify your download
+
+Download the [standalone EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Windows-x64.exe) with its [EXE checksum](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Windows-SHA256.txt) or the [full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip) with its [ZIP checksum](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt). In PowerShell, open the download folder and run the line for your file.
+
+```powershell
+Get-FileHash .\DIYexpress-4.0.2-Windows-x64.exe -Algorithm SHA256
+Get-FileHash .\DIYexpress-4.0.2.zip -Algorithm SHA256
+```
+
+Compare all 64 hexadecimal characters with the corresponding checksum. Stop if they differ. The EXE is unsigned. Follow your organization's Windows security policy.
+
+### Standalone EXE
+
+Run the EXE as a standard user on Windows 10 or 11 x64. It includes Node.js. Use **Connection test** to try the dashboard without store access. For live quotes, install Chrome or Edge and choose **Prepare quote**. The launcher disables checkout. For iPhone and Android, see [private QR pairing](release.md#standalone-windows-launcher). Use **Quit** from the launcher or Windows tray to end the session.
+
+### Full ZIP
+
 For a clean 4.0.2 trial, use a new folder and follow [Windows phone qualification](mobile-access.md#windows-phone-qualification). Keep existing installations and local data separate. The read-only test is described in [public offers](checkout.md#check-public-offers-without-a-cart).
 
 - Extract all files into a folder, including `src/node_modules`.

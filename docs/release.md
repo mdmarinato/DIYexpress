@@ -1,12 +1,12 @@
 # DIYexpress 4.0.2
 
-[Windows x64 ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt) · [Installation](install.md) · [Release notes and CI evidence](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2)
+[Windows x64 EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Windows-x64.exe) · [EXE checksum](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Windows-SHA256.txt) · [Windows x64 ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip) · [ZIP checksum](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt) · [Installation](install.md) · [Release notes and CI evidence](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2)
 
 This release combines the quote, variant, coupon and gateway checkpoints since 4.0.1. It preserves the previous release downloads. Back up the installation before upgrading. Use a new folder for a clean trial.
 
-## Standalone Windows launcher trial
+## Standalone Windows launcher
 
-A separate x64 EXE for Windows 10 and 11 is built from this branch. It does not replace the published 4.0.2 ZIP or tag. Run the EXE without administrator privileges. The program extracts a temporary runtime and opens the control page in your default browser. Reopen it from the Windows notification area. Use **Quit** to end the host and any private route the launcher started.
+The Windows 10 and 11 x64 EXE was added to the 4.0.2 release after the ZIP. It comes from [PR #3](https://github.com/mdmarinato/DIYexpress/pull/3), built at [c9b9fd5](https://github.com/mdmarinato/DIYexpress/commit/c9b9fd570e2fb4dff0ede9bbdc7e509e577fc3cc) and verified by [Windows and Linux CI](https://github.com/mdmarinato/DIYexpress/actions/runs/52937179632). The original ZIP and tag still refer to `4c50ae8`. Run the EXE without administrator privileges. The program extracts a temporary runtime and opens the control page in your default browser. Reopen it from the Windows notification area. Use **Quit** to end the host and any private route the launcher started.
 
 - **Connection test** uses a disposable workspace and a reader with no store access. Select **Connect iPhone and Android** first for a private phone test. Tailscale must already be signed in to the same private network on all three devices, with Serve and HTTPS enabled. Existing Serve settings are left alone. Never use Funnel. The foreground route is scoped to the paired gateway.
 - **Show QR code** makes a local QR with the temporary session code. Scan it on both phones using a trusted scanner. Confirm on each phone. The code is in a URL fragment, cleared by the pairing page before submission. Do not share the QR or screenshots. Scan history may retain it. Quit to invalidate the session.
@@ -16,7 +16,7 @@ The Windows build uses the system .NET Framework compiler to embed the verified 
 
 ## Verification and limits
 
-The [build matrix](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml) checks Windows and Linux, real browser engines against controlled pages, optional tools, Rust gateway contracts and extracted ZIPs. The release notes link to the run for the exact tagged commit. Check the Windows ZIP against its SHA-256 before extraction.
+The [build matrix](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml) checks Windows and Linux, real browser engines against controlled pages, optional tools, Rust gateway contracts and extracted ZIPs. The release notes identify the separate ZIP and EXE builds. Check the Windows ZIP against its SHA-256 before extraction.
 
 The [phone test](mobile-access.md#windows-phone-qualification) was exercised with a desktop, touch Chromium and touch WebKit connected together. A loopback TLS test used a temporary certificate and checked secure pairing, wrong-origin rejection, checkout isolation and logout. These results do not verify an actual iPhone, Android handset, USB cable or private network. Use the [device checklist](test-checklist.md) to record those separately.
 
