@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 07 (unreleased)
+
+The optional price OCR gate now requires rendered target evidence before taking even a bounded element screenshot. A transparent layout box can expose other pixels; an accessibility-hidden target or container with a hidden textual price fragment also remains unresolved. The conservative overlay, private-control, challenge, size and ambiguity checks remain in place. Only the existing allowed local price-crop path is affected; OCR remains a display hint, never a verified pack or delivered price.
+
+**Local verification:** an isolated synthetic regression reproduces the old gate sending a transparent target to a mock screenshot and OCR and returning a BRL hint. The new gate refuses transparent targets, accessibility-hidden targets and hidden child text before either mock is invoked, while a rendered matching mock still produces one bounded hint. The targeted product/OCR suite passed 4 tests, with 9 optional/browser skips. Full available Node suite: 263/371 passed, 108 optional/browser skips, zero failures, plus 15 analytical software/model checks. Repository checks and deterministic offline build passed. A new controlled real Chromium fixture covers transparent ancestor, target and child cases; Chromium and optional actual OCR inference remain unavailable locally. No actual page pixels, marketplace, account, order, payment, Windows runtime or physical build was used. Published releases remain unchanged.
+
 ## Development checkpoint 06 (unreleased)
 
 Product observation applies the same rendered-evidence principle before reporting monetary values or pack/stock evidence. A transparent current-price node, shipping/tax/total node, selected marker or a readable-looking container with a hidden textual descendant no longer produces a confirmed observation. The exact browser callback is independently testable. The collector revision advances to 5 so previous product observations can be revisited on the next requested quote; no cached history is erased and no automatic marketplace refresh was performed.

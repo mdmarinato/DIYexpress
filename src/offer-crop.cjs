@@ -8,7 +8,13 @@ const selector='[class*="price--current"],[class*="price-default--current"],[cla
 function isolatedPrice(e){
  const sensitive='s,del,strike,input,textarea,select,form,[contenteditable],iframe,[role="dialog"],dialog,[aria-modal="true"],header,nav,footer,[class*="recommend" i],[class*="related" i],[class*="account" i],[class*="address" i],[class*="shipping" i],[class*="delivery" i],[class*="coupon" i],[class*="discount" i],[class*="cart" i],[class*="login" i],[class*="captcha" i]'
  const shown=node=>node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden'
- if(!e.isConnected||!shown(e)||e.closest(sensitive)||e.querySelector(sensitive))return false
+ // The crop target needs stronger rendering evidence than the conservative
+ // blocker/overlap checks. An opacity-zero layout box can expose different
+ // pixels to an element screenshot. Keep blocking all overlapping boxes.
+ const rendered=node=>shown(node)&&!node.closest('[hidden],[aria-hidden="true"],[inert]')&&
+  node.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true
+ if(!e.isConnected||!rendered(e)||e.closest(sensitive)||e.querySelector(sensitive))return false
+ if(Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!rendered(child)))return false
  if(Array.from(document.querySelectorAll('dialog,[role="dialog"],[aria-modal="true"],input[type=password],iframe[src*="captcha" i],iframe[src*="login" i],#nocaptcha,[class*="captcha" i]')).some(shown))return false
  if(!/^(?:R\$|BRL)?[\s.,\d]*$/i.test(e.innerText.trim())||/\d{7}/.test(e.innerText))return false
  const adjacent=node=>node?.nodeType===3?node.textContent.trim():node&&shown(node)?node.innerText?.trim()||'':''
