@@ -52,7 +52,7 @@ async function main(){
  try{
   await until(()=>finished||/Pairing code\s*:\s*[a-f0-9]{32}/.test(output),'Packaged launcher did not announce gateway readiness.')
   if(finished||spawnError){
-   const stage=output.includes('Desktop URL')?'desktop':output.includes('Phone test |')?'trial':output.includes('Offline dashboard')?'offline':'bootstrap'
+   const stage=output.includes('Desktop URL')?'desktop':output.includes('Workspace ready.')?'workspace ready':output.includes('Phone test |')?'trial':output.includes('Offline dashboard')?'offline':'bootstrap'
    const gateway=output.match(/unavailable \((gateway_missing|host_session|gateway_start_failed|gateway_start_timeout|gateway_stopped)\)/)?.[1]
    throw Error('Packaged launcher exited before pairing ('+stage+', '+(gateway||diagnostic)+', exit '+code+').')
   }
@@ -76,6 +76,12 @@ async function main(){
    const html=await (await request(mobile+'/',{headers:remoteHeaders})).text()
    assert.ok(html.includes('<body data-phone-test>'),'Expected the temporary phone workspace.')
    assert.ok(html.includes('let rows=[],'),'Expected no previously embedded catalog.')
+   for(const name of ['manifest.webmanifest','sw.js','offline.html','icon-192.png','icon-512.png']){
+    const route=['manifest.webmanifest','sw.js'].includes(name)?'/'+name:'/mobile-assets/'+name
+    const file=await request(mobile+route,{headers:remoteHeaders})
+    assert.equal(file.status,200)
+    assert.ok(Buffer.from(await file.arrayBuffer()).equals(fs.readFileSync(path.join(root,'mobile-assets',name))),'Incorrect gateway asset '+name)
+   }
    const post=(url,origin,token,headers,body)=>request(url,{method:'POST',headers:{...headers,Origin:origin,'Content-Type':'application/json','X-DIYexpress-Session':token},body:JSON.stringify(body)})
    assert.equal((await post(desktop+'/api/checkout',desktop,desktopToken,{},{action:'open'})).status,400)
    assert.equal((await post(mobile+'/api/command',mobile,remote.token,remoteHeaders,{action:'start',term:'resistor'})).status,200)

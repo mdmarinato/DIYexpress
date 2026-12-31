@@ -14,7 +14,7 @@ The public AliExpress listing could not be reached from the test network. HTTP 4
 
 ## Packaging and launcher diagnostics
 
-Verify the two extracted launcher modes before the browser suite. An early Windows launcher failure during development showed the need for a bounded startup diagnostic. The smoke test identifies the stage without recording raw console output or secret pairing information. Both diagnostic modes require the complete ZIP and Node.js 20 or later. The normal offline fallback is unchanged.
+Verify the two extracted launcher modes before the browser suite. An early Windows launcher failure during development showed the need for a bounded startup diagnostic. The smoke test identifies the stage without recording raw console output or secret pairing information. The extracted trial exited on Windows before the first desktop URL with code `0xC0000409`. The workspace now reads and writes just five named public assets instead of copying a directory recursively. The packaged test checks all five resources byte for byte through the gateway in a path with spaces and accents. Both diagnostic modes require the complete ZIP and Node.js 20 or later. The normal offline fallback is unchanged.
 
 For maintainers, the optional **Attach tested Windows package** workflow now accepts a successful main run ID and the verified Windows ZIP SHA-256. Dispatch it on main with an empty draft targeting that exact commit. It validates both the artifact and its inner ZIP, then uploads the ZIP and checksum only. Publication remains a separate decision. The prior 4.0.1 build record remains in Git.
 
