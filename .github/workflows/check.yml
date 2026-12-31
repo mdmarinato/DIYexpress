@@ -110,6 +110,9 @@ jobs:
           python scripts/package.py dist
           version="$(node -p 'require("./src/package.json").version')"
           (cd dist && sha256sum -c SHA256SUMS.txt)
+          platform=linux
+          if [ "${{ runner.os }}" = "Windows" ]; then platform=windows; fi
+          python scripts/verify-package.py "dist/DIYexpress-$version.zip" --platform "$platform"
           python -m zipfile -e "dist/DIYexpress-$version.zip" "Bancada com espaços e acentuação"
           cd "Bancada com espaços e acentuação/src"
           node crawler.cjs --offline

@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 26 (unreleased)
+
+Linux x64 setup now includes the native gateway build and verification. The matrix checks the platform-specific ZIP against the exact Git checkout and locked runtime files, then extracts and tests the bundled host. This is a development candidate within the existing version line. No release tag or published artifact was changed.
+
+Local Linux verification passed all three locked Rust contracts and all eleven paired gateway and unified runtime tests, including Chromium, Firefox, WebKit, rejected unpaired access, anti-CSRF checks, restricted checkout, occupied ports, gateway failure and shutdown. The optional CPU model matched its pinned SHA-256 hashes, the SDK passed four tests and all four npm audits reported no known vulnerabilities. Browser tests use local fixtures and loopback pairing. A simulated phone viewport does not establish physical device connectivity.
+
 ## Development checkpoint 25 (unreleased)
 
 The first Linux CI run on the 23-checkpoint handoff reported four failures. The stale coupon fixture is covered in checkpoint 24. The remaining regressions affected visible shipping and tax next to a current price, and metric board dimensions mistaken for installments. The extractor keeps explicitly labelled fees separate from a preceding standalone product price. It only exempts a separate SKU group made entirely of metric dimensions from the installment check. Conflicting prices, unlabeled adjacent monetary amounts and installment text remain unresolved.
