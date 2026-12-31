@@ -1,11 +1,13 @@
 # Changelog
 
-## 4.0.2 (unreleased)
+## 4.0.2
 
 - Bind coupon controls, check fresh affirmative notices and stop comparisons when the order changes.
 - Keep visible delivery charges separate from product prices. Preserve selected pack evidence, SKU dimensions, country, postal, currency and seller-total checks.
 - Stop on refused network tunnels without automatic retries. Preserve progress and leave unsupported amounts pending.
-- Fix phone logout and add isolated Windows checks for paired phones and read-only public listings.
+- Fix phone logout. Keep normal inventory, preferences and prior offers separate from the temporary phone test.
+- Add an optional read-only check for up to two public catalog listings. Neither diagnostic mode falls back to the normal dashboard if dependencies are missing.
+- Keep the gateway private. See [verification and limits](docs/release.md#verification-and-limits) for the physical device and live marketplace status.
 - Verify both platform ZIPs against Git and test the bundled runtime in standard and phone-test modes.
 
 ## 4.0.1

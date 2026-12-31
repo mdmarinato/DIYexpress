@@ -1,8 +1,6 @@
 # DIYexpress
 
-**4.0.2 candidate (unreleased).** The stable download below remains 4.0.1. For this candidate, see [Windows phone qualification](docs/mobile-access.md#windows-phone-qualification) and the [read-only listing check](docs/checkout.md#check-public-offers-without-a-cart).
-
-**[Download 4.0.1](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.1/DIYexpress-4.0.1.zip)** · [Release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.1) · [Install and verify](docs/install.md) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.1/SHA256SUMS.txt)
+**[Download 4.0.2](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip)** · [Release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2) · [Install and verify](docs/install.md) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt)
 
 [![Build and tests](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml)
 [![Latest release](https://img.shields.io/github/v/release/mdmarinato/DIYexpress?label=version)](https://github.com/mdmarinato/DIYexpress/releases/latest)
@@ -20,6 +18,12 @@ A local shopping workspace for DIY audio: choose a circuit, compare compatible A
 4. To check the delivered budget on desktop, open **Cart, coupons & final budget**, sign in manually and review the [checkout instructions](docs/checkout.md). Paste one coupon per line or load a TXT file.
 
 Upgrading? Close DIYexpress, extract over your existing folder, and replace the files. **Install optional tools.cmd** verifies your previous installations, updates missing or outdated engines and preserves your verified model. Tools are shared between ZIPs in `%LOCALAPPDATA%\DIYexpress\tools` by default. Option **D** exports a local diagnostic.
+
+## New in 4.0.2
+
+- Review coupon results against the current basket. Hidden and stale notices cannot confirm a discount. Unknown prices, fees and balances stay pending.
+- Use `"start DIYexpress.cmd" --test-phone` for a [temporary paired workspace](docs/mobile-access.md#windows-phone-qualification) without store access or checkout. A private HTTPS route is needed for iPhone. Android also supports USB forwarding.
+- Run the separate [read-only offer check](docs/checkout.md#check-public-offers-without-a-cart) only where access is permitted. A refusal stops the batch. See [verification and limits](docs/release.md#verification-and-limits) for test coverage.
 
 ## Features
 

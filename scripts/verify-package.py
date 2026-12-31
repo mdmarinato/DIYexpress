@@ -1,8 +1,8 @@
 """Audit a CI ZIP without executing or extracting it (Python 3.11+).
 
 Run at the release commit after npm ci --ignore-scripts in src:
-    python scripts/verify-package.py dist/DIYexpress-4.0.2.zip --draft
-    python scripts/verify-package.py dist/DIYexpress-4.0.2.zip --draft --platform linux
+    python scripts/verify-package.py dist/DIYexpress-4.0.2.zip
+    python scripts/verify-package.py dist/DIYexpress-4.0.2.zip --platform linux
 
 Compare the printed digest to the trusted CI result. A matching local manifest
 alone cannot authenticate an archive. Platform smoke tests are still required.
@@ -126,6 +126,12 @@ def verify(archive, platform, draft):
             require(f'/releases/download/v{version}/'.encode() not in z.read('README.md'),
                     'An unreleased candidate must not advertise a stable download')
         else:
+            require(f'## {version}' in z.read('CHANGELOG.md').decode('utf8').splitlines(),
+                    'Missing stable changelog entry')
+            require(z.read('docs/release.md').decode('utf8').splitlines()[0] == f'# DIYexpress {version}',
+                    'Stable notes must match the version')
+            require(f'{version} RC'.encode() not in z.read('Dashboard.html') and
+                    f'{version} candidate'.encode() not in z.read('README.md'), 'Leftover release candidate label')
             require(f'/releases/download/v{version}/{archive.name}'.encode() in z.read('README.md'),
                     'Missing exact download URL in README')
         notices = z.read('mobile-gateway/THIRD_PARTY_NOTICES.txt').decode('utf8')

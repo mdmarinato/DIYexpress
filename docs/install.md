@@ -2,7 +2,7 @@
 
 ## Windows
 
-For the unreleased 4.0.2 build, use a new folder and follow [Windows phone qualification](mobile-access.md#windows-phone-qualification). Keep existing installations and local data separate. The read-only test is described in [public offers](checkout.md#check-public-offers-without-a-cart).
+For a clean 4.0.2 trial, use a new folder and follow [Windows phone qualification](mobile-access.md#windows-phone-qualification). Keep existing installations and local data separate. The read-only test is described in [public offers](checkout.md#check-public-offers-without-a-cart).
 
 - Extract all files into a folder, including `src/node_modules`.
 - Open `start DIYexpress.cmd`. The collector requires Node.js 20+ and Chrome, but the offline dashboard works without them. It reuses the initial blank tab of its isolated profile rather than creating an extra empty tab.
@@ -53,9 +53,9 @@ cd ..
 python scripts/package.py dist
 ```
 
-Packaging also requires the native gateway. In `mobile-gateway`, run `cargo build --release --locked` with the pinned toolchain and copy the resulting `target/release/diyexpress-mobile` (with `.exe` on Windows) into `mobile-gateway/bin/` before running the packaging command. Build Windows distributions on Windows. Verify the Linux x64 ZIP against the same clean checkout with `python3 scripts/verify-package.py dist/DIYexpress-4.0.2.zip --platform linux --draft`.
+Packaging also requires the native gateway. In `mobile-gateway`, run `cargo build --release --locked` with the pinned toolchain and copy the resulting `target/release/diyexpress-mobile` (with `.exe` on Windows) into `mobile-gateway/bin/` before running the packaging command. Build Windows distributions on Windows. Verify the Linux x64 ZIP against the same clean checkout with `python3 scripts/verify-package.py dist/DIYexpress-4.0.2.zip --platform linux`.
 
-When assembling a Windows archive on a different host, put the verified Windows x64 gateway in `mobile-gateway/bin/diyexpress-mobile.exe` and run `python scripts/package.py dist --platform windows`. Check the result with `python scripts/verify-package.py dist/DIYexpress-4.0.2.zip --draft`.
+When assembling a Windows archive on a different host, put the verified Windows x64 gateway in `mobile-gateway/bin/diyexpress-mobile.exe` and run `python scripts/package.py dist --platform windows`. Check the result with `python scripts/verify-package.py dist/DIYexpress-4.0.2.zip`.
 
 For real Chromium tests, set CHROME_PATH to its absolute path. On Windows, use PowerShell:
 
@@ -74,7 +74,7 @@ The current launcher is `start DIYexpress.cmd` and the offline file is `Dashboar
 ### Upgrade an existing installation in place
 
 1. Stop the running DIYexpress dashboard/server and close its managed Chrome window and installer CMD.
-2. Back up the installation folder locally. Extract the complete 4.0.1 ZIP **over the existing folder**, accepting file replacement. The ZIP does not contain `src/progress.json`, `src/app-state.json`, optional engines' node_modules, or the downloaded model; they stay in place.
+2. Back up the installation folder locally. Extract the complete 4.0.2 ZIP **over the existing folder**, accepting file replacement. The ZIP does not contain `src/progress.json`, `src/app-state.json`, optional engines' node_modules, or the downloaded model; they stay in place.
 3. Run the replaced **Install optional tools.cmd**. Existing engines with mismatched pinned versions show [UPDATE]; select 4 to repair/update only missing or mismatched tools. The same verified model revision is reused, so its 157 MB download is not repeated unless assets are missing or invalid. A verified current engine is skipped.
 4. Use D to check all tools, then Q to exit. Run the replaced **start DIYexpress.cmd**. If you want a separate clean installation instead, extract to a different directory.
 
