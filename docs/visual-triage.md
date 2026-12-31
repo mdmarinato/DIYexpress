@@ -12,17 +12,12 @@ and actual variant observations remain the primary sourcing evidence.
 
 ## Explicit setup
 
-Requires Node.js 22+ and a supported native CPU runtime platform (Node.js 22 or 24 LTS recommended). From the
-extracted project root, install optional tooling separately:
-
-```sh
-cd vision-tools
-npm ci --ignore-scripts
-node setup-model.cjs --download-model
-node setup-model.cjs --verify
-cd ..
-node src/visual-triage.cjs --status
-```
+Use Node.js 22+ and a supported CPU runtime (Node.js 22 or 24 LTS recommended).
+From the extracted project root, run **Install optional tools.cmd** or
+`node src/install-optional.cjs`. Select **2** to install or migrate the
+local CPU model, **D** to verify it and **Q** to exit. Restart the host
+and run `node src/visual-triage.cjs --status` for runtime status. See
+[installation and upgrades](install.md) for persistent and portable storage.
 
 Nothing invokes those steps automatically. The runtime package versions are
 locked in the separate `vision-tools/package-lock.json`: Transformers.js
@@ -35,8 +30,7 @@ The core ZIP must not include weights or optional node_modules.
 The setup command downloads the selected q8 ONNX file and required
 tokenizer/preprocessor assets at a fixed Hugging Face revision; each size and
 SHA-256 digest is pinned in `vision-tools/model-manifest.json`. It verifies
-each download before placing it in the model directory. The default
-`setup-model.cjs` or `--verify` performs only local validation. An
+each download before placing it in the model directory. The installer’s **D** option performs only local validation. An
 unsupported network, native installation, or model checksum produces an
 unavailable/error state; it never silently falls back to online inference.
 

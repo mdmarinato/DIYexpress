@@ -1,10 +1,11 @@
 // Optional official SDK adapter. The existing dependency-free src/mcp.cjs is unchanged.
 import {createRequire} from 'node:module';
-import {McpServer} from '@modelcontextprotocol/server';
-import {StdioServerTransport,serveStdio} from '@modelcontextprotocol/server/stdio';
-import * as z from 'zod/v4';
-
 const require=createRequire(import.meta.url);
+const tools=require('../src/optional-store.cjs').runtimeDir('mcp');
+const sdk=createRequire(require('node:path').join(tools,'package.json'));
+const {McpServer}=sdk('@modelcontextprotocol/server');
+const {StdioServerTransport,serveStdio}=sdk('@modelcontextprotocol/server/stdio');
+const z=sdk('zod/v4');
 const {createAgent}=require('../src/agent.cjs');
 const {version}=require('../src/package.json');
 const maxRequest=64*1024, maxResponse=128*1024;

@@ -26,3 +26,6 @@ DIYexpress-optional-diagnostics.json
 # Native gateway build output
 mobile-gateway/target/
 mobile-gateway/bin/
+
+# Optional per-folder installations
+/optional-tools/

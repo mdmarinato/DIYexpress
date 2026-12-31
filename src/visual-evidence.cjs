@@ -4,7 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
 const {Worker,isMainThread,parentPort,workerData}=require('node:worker_threads')
 const {safeImage}=require('./offer-data.cjs')
-const TOOLS=path.resolve(__dirname,'../visual-tools'),MODULES=path.join(TOOLS,'node_modules'),LANG=path.join(TOOLS,'assets')
+const TOOLS=require('./optional-store.cjs').runtimeDir('ocr'),MODULES=path.join(TOOLS,'node_modules'),LANG=path.join(TOOLS,'assets')
 const MAX_BYTES=5*1024*1024,MAX_PIXELS=4*1024*1024,MAX_SIDE=4096
 const OBSERVED=Symbol('validated observed photo')
 const CAUTION=[
@@ -24,12 +24,12 @@ function status(){
  const decodeReady=!!(versions.pngjs&&versions['jpeg-js'])
  let assetsReady=false
  if(decodeReady&&versions['tesseract.js']&&versions['tesseract.js-core']&&versions['@tesseract.js-data/eng']&&versions['@tesseract.js-data/por'])try{
-  const manifest=require(path.join(TOOLS,'assets-manifest.json')),verify=require(path.join(TOOLS,'prepare-assets.cjs')).verify
+  const manifest=require('../visual-tools/assets-manifest.json'),verify=require('../visual-tools/prepare-assets.cjs').verify
   for(const a of manifest.assets)verify(path.join(TOOLS,a.target||a.source),a)
   assetsReady=true
  }catch{}
  const ocr=decodeReady&&assetsReady,barcode=decodeReady&&!!versions['@zxing/library']
- return {ready:ocr&&barcode,available:ocr||barcode,ocr:{ready:ocr,language:'eng+por',version:versions['tesseract.js']},barcode:{ready:barcode,version:versions['@zxing/library']},maxBytes:MAX_BYTES,maxPixels:MAX_PIXELS,localOnly:true,engineVersions:{ocr:ocr?versions['tesseract.js']:null,core:ocr?versions['tesseract.js-core']:null,barcode:barcode?versions['@zxing/library']:null,languageData:ocr?'eng@1.0.0+por@1.0.0/best_int':null},installHint:ocr&&barcode?null:'Optional tools are not installed or their assets do not match: npm ci --prefix visual-tools --ignore-scripts; node visual-tools/prepare-assets.cjs'}
+ return {ready:ocr&&barcode,available:ocr||barcode,ocr:{ready:ocr,language:'eng+por',version:versions['tesseract.js']},barcode:{ready:barcode,version:versions['@zxing/library']},maxBytes:MAX_BYTES,maxPixels:MAX_PIXELS,localOnly:true,engineVersions:{ocr:ocr?versions['tesseract.js']:null,core:ocr?versions['tesseract.js-core']:null,barcode:barcode?versions['@zxing/library']:null,languageData:ocr?'eng@1.0.0+por@1.0.0/best_int':null},installHint:ocr&&barcode?null:'Optional tools are not installed or their assets do not match: run Install optional tools.cmd (option 1)'}
 }
 function dimensions(width,height,type){
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>MAX_SIDE||height>MAX_SIDE||width*height>MAX_PIXELS)throw Error('Image dimensions exceed the decoded pixel limit.')

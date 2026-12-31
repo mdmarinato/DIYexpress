@@ -2,17 +2,19 @@
 // Explicit opt-in installer. Never run by npm hooks or by the core program.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
 const {Readable,Transform}=require('node:stream'),{pipeline}=require('node:stream/promises')
-const manifest=require('./model-manifest.json'),root=path.join(__dirname,'models',...manifest.id.split('/'))
+const manifest=require('./model-manifest.json')
+const baseDir=process.argv.includes('--stage')?process.cwd():__dirname
+const root=path.join(baseDir,'models',...manifest.id.split('/'))
 const {verifyModelFiles}=require('../src/visual-triage.cjs')
 function mkdirSafe(dir){
- const base=fs.realpathSync(__dirname)
- const relative=path.relative(__dirname,dir)
+ const base=fs.realpathSync(baseDir)
+ const relative=path.relative(baseDir,dir)
  if(!relative||relative.startsWith('..')||path.isAbsolute(relative))throw Error('Invalid model path.')
- let current=__dirname
+ let current=baseDir
  for(const part of relative.split(path.sep)){
   current=path.join(current,part)
   try{fs.mkdirSync(current,{mode:0o700})}catch(e){if(e.code!=='EEXIST')throw e}
-  if(!fs.lstatSync(current).isDirectory()||fs.realpathSync(current)!==path.join(base,path.relative(__dirname,current)))throw Error('Model directory must not contain symlinks.')
+  if(!fs.lstatSync(current).isDirectory()||fs.realpathSync(current)!==path.join(base,path.relative(baseDir,current)))throw Error('Model directory must not contain symlinks.')
  }
 }
 function pinnedUrl(file){return new URL('https://huggingface.co/'+manifest.id+'/resolve/'+manifest.revision+'/'+file.path)}
@@ -51,7 +53,7 @@ async function installFile(file){
  }finally{try{fs.rmSync(tmp,{force:true})}catch{}}
 }
 async function main(){
- const args=process.argv.slice(2)
+ const args=process.argv.slice(2).filter(arg=>arg!=='--stage')
  if(args.length>1||args.length===1&&!['--verify','--download-model'].includes(args[0]))throw Error('Usage: node setup-model.cjs --verify | --download-model')
  let checked=verifyModelFiles(root)
  if(args[0]==='--download-model'&&checked.status!=='ready'){

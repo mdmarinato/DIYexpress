@@ -2,7 +2,7 @@
 // Optional offline visual triage. Local model only; the core does not load
 // Sharp, ONNX Runtime or Transformers.js until a valid image is submitted.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{createRequire}=require('node:module')
-const ROOT=path.resolve(__dirname,'../vision-tools')
+const ROOT=require('./optional-store.cjs').runtimeDir('vision')
 const manifest=require('../vision-tools/model-manifest.json')
 const MODEL_DIR=path.join(ROOT,'models',...manifest.id.split('/'))
 const model=Object.freeze({id:manifest.id,revision:manifest.revision,license:manifest.license,device:'cpu',dtype:'q8',bytes:manifest.totalBytes})

@@ -8,11 +8,12 @@ browser modules and is not a model or a paid inference service.
 
 ## Install and connect
 
-Node.js 20 or later is required. From the extracted project directory, run:
-
-```sh
-npm ci --prefix mcp-sdk --omit=dev --ignore-scripts
-```
+Node.js 20 or later is required. From the extracted project directory, run
+**Install optional tools.cmd** or `node src/install-optional.cjs`. Select **3**
+to install or migrate the SDK, **D** to verify it and **Q** to exit.
+For [portable installs](install.md), pass `DIYEXPRESS_PORTABLE=1` to both
+the installer and your MCP host. For per-user installs, the host needs
+the same user data directory as the installer.
 
 The package lock pins the optional adapter's runtime dependencies. Install needs
 registry access once; the adapter does not download packages on startup. Skip

@@ -18,8 +18,8 @@ test('optional installer accepts several selections in one session and prompts w
  const {text,code}=await exercise('1\n2\n3\nq\n',id=>{calls.push(id);return true})
  assert.deepEqual(calls,['ocr','vision','mcp'])
  assert.equal(code,0)
- assert.match(text,/Choose 1, 2, 3, 4, D or Q: /)
- assert.equal((text.match(/Choose 1, 2, 3, 4, D or Q: /g)||[]).length,4)
+ assert.match(text,/Choose 1, 2, 3, 4, A, D or Q: /)
+ assert.equal((text.match(/Choose 1, 2, 3, 4, A, D or Q: /g)||[]).length,4)
  assert.match(text,/OCR and barcode decoding.*\[OK\]/i)
 })
 test('invalid answer and failed install return to menu; all retries only remaining engines',async()=>{

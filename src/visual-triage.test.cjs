@@ -17,7 +17,7 @@ test('image input is bytes only, rejects network URLs, invalid content and exces
 })
 test('actual local CPU inference on a synthetic PCB-like illustration never invokes network',{skip:process.env.DIYEXPRESS_TEST_VISUAL!=='1'},async()=>{
  const status=visualStatus();assert.equal(status.status,'ready')
- const requireOptional=require('node:module').createRequire(path.resolve(__dirname,'../vision-tools/package.json')),sharp=requireOptional('sharp')
+ const requireOptional=require('node:module').createRequire(path.join(require('./optional-store.cjs').runtimeDir('vision'),'package.json')),sharp=requireOptional('sharp')
  // Synthetic low-risk image, not a photograph or validation dataset.
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="white"/><rect x="35" y="30" width="170" height="185" rx="4" fill="#075a33"/>'+Array.from({length:8},(_,r)=>Array.from({length:7},(_,c)=>'<circle cx="'+(45+c*23)+'" cy="'+(45+r*23)+'" r="4" fill="#c4a15c" stroke="#ccc" stroke-width="1"/>').join('')).join('')+'</svg>'
  const bytes=await sharp(Buffer.from(svg)).png().toBuffer()
