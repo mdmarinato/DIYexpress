@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 24 (unreleased)
+
+The desktop coupon trial binds the exact input, nearby native Apply button and container before typing. It rechecks the controls, visible caption and reconciled BRL summary before dispatch. A button that becomes enabled on input is supported. Replaced controls, changed amounts, hidden labels and ambiguous notices stop automation. A cloned banner with the same normalized wording is stale. Two matching samples must agree before continuing.
+
+Seven new controlled Chromium regressions failed on the handoff code. All passed after the fix, including the field, button, container and basket changes. The original stale-banner fixture now supplies a reconciled starting total so that it actually exercises that path. The focused coupon and checkout suite passed 22 tests plus the initially disabled Apply test. Seven fast-check properties passed 10,000 generated cases. No live checkout or real cart was used.
+
 ## Development checkpoint 23 (unreleased)
 
 The optional coupon list now has one shared dashboard/desktop text boundary: 64 characters per plain code, 4,096 characters per input, and no more than 20 distinct codes in one explicitly confirmed checkout session. Case-insensitive duplicates preserve the first occurrence and do not consume another attempt. Oversized or malformed input is refused before any checkout interaction, not silently truncated into a partial code. The text input and TXT import use the same bound, the AI prompt requests at most twenty codes, and already-recorded attempts stay counted across separate list submissions. Existing exact checkout-route, complete-summary and stop-on-ambiguity safeguards remain in place.

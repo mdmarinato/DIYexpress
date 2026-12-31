@@ -108,7 +108,7 @@ test('guard failures after a click propagate and the next code remains untouched
 test('an ambiguous discount or stale success cannot authorize further attempts',{skip:!chrome},async t=>{
  const page=await fixture(t),results=[]
  await page.setContent('<div><input placeholder="Coupon"><button>Apply</button><p>Coupon applied</p></div>')
- await testCodes(page,{...options,read:async()=>({...base,discount:100}),onResult:r=>results.push(r)})
+ await testCodes(page,{...options,read:async()=>({...base,discount:100,total:5200}),onResult:r=>results.push(r)})
  assert.deepEqual(results.map(r=>[r.code,r.status]),[['A','pending']])
 })
 test('a replaced action after input and a redirect to the cart cannot receive an Apply click',{skip:!chrome},async t=>{
@@ -175,4 +175,58 @@ test('dashboard and desktop use identical bounded coupon parsing code',()=>{
  assert.deepEqual(Array.from(browser.parseCodes('SAVE\nsave\nA-1')),parseCodes('SAVE\nsave\nA-1'))
  for(const invalid of ['A'.repeat(65),'A B',' '.repeat(4097)])assert.throws(()=>browser.parseCodes(invalid))
  assert.ok(fs.readFileSync(path.join(__dirname,'../Dashboard.html'),'utf8').includes(source.replace(/<\/script/gi,'<\\/script')))
+})
+
+for(const [name,initial,change] of [
+ ['transparent notice','','<aside style="opacity:0"><p>Invalid coupon</p></aside>'],
+ ['inert notice','','<aside inert><p>Coupon applied</p></aside>'],
+ ['hidden caption','','<p>Coupon <span style="opacity:0">applied</span></p>'],
+ ['cloned success','<p>Coupon applied</p>','<p>Coupon applied</p>'],
+ ['duplicate stale denial','<p>Invalid coupon</p><p>Invalid coupon</p>','<p>Invalid coupon</p>'],
+ ['contradictory notices','','<p>Invalid coupon</p><p>Invalid coupon</p><p>Coupon applied</p>']
+])test('coupon review stops on '+name,{skip:!chrome},async t=>{
+ const page=await fixture(t),results=[]
+ await page.setContent('<div><input placeholder="Coupon"><button>Apply</button></div><section>'+initial+'</section>')
+ await page.evaluate(html=>{
+  window.clicks=0
+  document.querySelector('button').onclick=()=>{window.clicks++;document.querySelector('section').innerHTML=html}
+ },change)
+ await testCodes(page,{...options,read:async()=>({...base,discount:100,total:5200}),onResult:r=>results.push(r)})
+ assert.deepEqual(results.map(r=>[r.code,r.status]),[['A','pending']])
+ assert.equal(await page.evaluate(()=>window.clicks),1)
+ assert.equal(await page.locator('input').inputValue(),'A')
+})
+
+test('coupon controls stay bound through fill, including matching clones and hidden captions',{skip:!chrome},async t=>{
+ const page=await fixture(t),failures=[]
+ for(const change of ['field','button','container','caption','payment','duplicate','relabeled','basket']){
+  await page.setContent('<div><input placeholder="Coupon"><button type="button"><span>Apply</span></button></div>')
+  await page.evaluate(change=>{
+   const field=document.querySelector('input'),button=document.querySelector('button'),parent=field.parentElement
+   window.clicked=0
+   document.onclick=()=>window.clicked++
+   field.oninput=()=>{
+    if(change==='field')field.replaceWith(field.cloneNode(true))
+    if(change==='button')button.replaceWith(button.cloneNode(true))
+    if(change==='container')parent.replaceWith(parent.cloneNode(true))
+    if(change==='caption')button.firstChild.style.opacity='0'
+    if(change==='payment')parent.className='payment'
+    if(change==='duplicate')parent.append(button.cloneNode(true))
+    if(change==='relabeled')button.textContent='Apply voucher'
+    if(change==='basket')window.changed=true
+   }
+  },change)
+  const results=[]
+  const read=async()=>await page.evaluate(()=>!!window.changed)?{...base,subtotal:5100,total:5400}:base
+  const interrupted=await testCodes(page,{...options,codes:['A'],read,onResult:r=>results.push(r)}).then(()=>false,()=>true)
+  if(!interrupted||results.length||await page.evaluate(()=>window.clicked))failures.push(change)
+ }
+ assert.deepEqual(failures,[])
+})
+
+test('the same native Apply button can become enabled after typing',{skip:!chrome},async t=>{
+ const page=await fixture(t),results=[]
+ await page.setContent('<div><input placeholder="Coupon" oninput="this.nextElementSibling.disabled=false"><button disabled type="button" onclick="this.nextElementSibling.innerText=\'Invalid coupon\'">Apply</button><span></span></div>')
+ await testCodes(page,{...options,codes:['A'],onResult:r=>results.push(r)})
+ assert.deepEqual(results.map(r=>[r.code,r.status]),[['A','rejected']])
 })

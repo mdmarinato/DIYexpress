@@ -100,3 +100,20 @@ test('generated seller review cannot verify a delivered total below known mercha
   assert.equal(O.verifyReviewedTotal({items},{...quote,totalCents:subtotal,discountCents:0,discountApplied:true}).totalCents,subtotal)
  }),20261236,1000)
 })
+
+test('generated notices cannot promote stale, duplicate or contradictory evidence on equal totals',()=>{
+ const {couponOutcome}=require('./coupons.cjs')
+ check(fc.property(positive,positive,fc.integer({min:0,max:3}),fc.integer({min:0,max:3}),fc.boolean(),fc.boolean(),
+  (subtotal,saving,errorCount,successCount,oldError,oldSuccess)=>{
+   const discount=Math.min(subtotal,saving)
+   const order={subtotal,discount,total:subtotal-discount,shipping:0,tax:0}
+   const previous=[{errors:oldError?['invalid coupon']:[],successes:[]},
+                   {errors:[],successes:oldSuccess?['coupon applied']:[]}]
+   const current={errors:Array(errorCount).fill('invalid coupon'),successes:Array(successCount).fill('coupon applied')}
+   const rejection=errorCount===1&&!oldError,acceptance=successCount===1&&!oldSuccess
+   const expected=errorCount>1||successCount>1||rejection===acceptance?'pending':rejection?'rejected':'applied'
+   assert.equal(couponOutcome(order,order,previous,current),expected)
+   assert.equal(couponOutcome(order,{...order,shipping:null},previous,current),'pending')
+   assert.equal(couponOutcome(order,{...order,tax:1,total:order.total+1},previous,current),'pending')
+ }),20261237,1400)
+})
