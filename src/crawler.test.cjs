@@ -320,3 +320,23 @@ test('manual quote persistence rejects a contradiction without changing prior sa
   assert.equal(c.db.variants[id][0].totalCents,1100,'do not mutate historical stored evidence')
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 })
+
+test('product reader keeps conflicting numeric price pending and never invokes OCR fallback',async()=>{
+ const crop=require('./offer-crop.cjs'),original=crop.readVisiblePriceCrop,{read}=require('./crawler.cjs')
+ const page=fixture(),baseEval=page.evaluate
+ let attempted=0
+ crop.readVisiblePriceCrop=async()=>{attempted++;return {state:'observed',priceCents:500,confidence:99}}
+ page.evaluate=async(fn,args)=>{
+  if(fn.name==='productSnapshot')return {name:'Resistor 10K',price:'R$ 5,00',priceCandidates:['R$ 5,00','USD 2.00'],extractionEvidence:{visiblePriceFields:2}}
+  if(fn.name==='skuSnapshot')return {groups:[[{label:'10K 10pcs',selected:true,disabled:false}]],overflow:false}
+  return baseEval(fn,args)
+ }
+ try{
+  const result=await read(page,{id:'12345678'})
+  assert.equal(result.priceCents,null)
+  assert.equal(result.priceAmbiguous,true)
+  assert.equal(result.extractionEvidence.ambiguousPriceFields,2)
+  assert.equal(result.ocrPriceEvidence,null)
+  assert.equal(attempted,0)
+ }finally{crop.readVisiblePriceCrop=original}
+})

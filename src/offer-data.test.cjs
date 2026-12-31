@@ -201,3 +201,10 @@ test('only explicit applied manual merchandise discounts reduce delivered lower 
  assert.equal(history['12345678'][0].discountApplied,true)
  assert.equal(history['12345678'][0].totalCents,1400)
 })
+
+test('explicit price candidates reject incompatible or unsupported numeric amount alongside valid BRL',()=>{
+ const {explicitPrice}=require('./offer-data.cjs')
+ for(const incompatible of ['R$ 1,00 / month','USD 2.00','€ 2,00','R$ 10,00 - 20,00','10 pcs'])assert.equal(explicitPrice(['R$ 10,00',incompatible]),'',incompatible)
+ assert.equal(explicitPrice(['R$ 10,00','unavailable']),'R$ 10,00')
+ assert.equal(explicitPrice(['R$ 10,00','BRL 10.00']),'R$ 10,00')
+})

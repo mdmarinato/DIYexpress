@@ -5,7 +5,8 @@ const validInt=(n,min=0)=>Number.isSafeInteger(n)&&n>=min&&n<=MAX_CENTS
 const iso=(v)=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v))?v:new Date().toISOString()
 function parsePrice(value){
  if(typeof value!=='string')return null
- const input=clean(value,100).replace(/(\d)\s*([.,])\s*(?=\d)/g,'$1$2'),m=/^(?:R\$|BRL)\s*([\d.,]+)(?:\s*\/\s*(?:lote|lot|pack|pacote|peças?|pieces?|piezas?|pcs?|pçs?|unidades?|units?|un\.?))?$/i.exec(input);if(!m)return null
+ const full=clean(value,101);if(full.length>100)return null
+ const input=full.replace(/(\d)\s*([.,])\s*(?=\d)/g,'$1$2'),m=/^(?:R\$|BRL)\s*([\d.,]+)(?:\s*\/\s*(?:lote|lot|pack|pacote|peças?|pieces?|piezas?|pcs?|pçs?|unidades?|units?|un\.?))?$/i.exec(input);if(!m)return null
  const v=m[1];let whole,decimal
  if(/^\d{1,3}(?:\.\d{3})+(?:,\d{2})?$|^\d+(?:,\d{2})?$/.test(v)){[whole,decimal]=v.split(',');whole=whole.replaceAll('.','')}
  else if(/^\d{1,3}(?:,\d{3})+(?:\.\d{2})?$|^\d+(?:\.\d{2})?$/.test(v)){[whole,decimal]=v.split('.');whole=whole.replaceAll(',','')}
@@ -14,9 +15,14 @@ function parsePrice(value){
 }
 function priceBasis(value){const text=clean(value,100);return /\/\s*(?:lote|lot|pack|pacote)\s*$/i.test(text)?'lot':/\/\s*(?:peças?|pieces?|piezas?|pcs?|pçs?|unidades?|units?|un\.?)\s*$/i.test(text)?'unit':'display'}
 function explicitPrice(candidates){
- const values=(Array.isArray(candidates)?candidates:[candidates]).map(v=>clean(v,100)).filter(Boolean)
+ const values=(Array.isArray(candidates)?candidates:[candidates]).map(v=>clean(v,101)).filter(Boolean)
+ if(values.some(v=>v.length>100))return ''
  if(values.some(v=>/(?:R\$|BRL).*([-–—]|\b(?:a|to|até)\b).*(?:R\$|BRL|\d)/i.test(v)))return ''
- const observed=values.map(v=>({v,c:parsePrice(v)})).filter(x=>x.c!==null)
+ const parsed=values.map(v=>({v,c:parsePrice(v)}))
+ // An incompatible/malformed numeric field is not missing evidence.
+ // Do not silently discard it when another field happens to parse.
+ if(parsed.some(x=>x.c===null&&/\d/.test(x.v)))return ''
+ const observed=parsed.filter(x=>x.c!==null)
  if(new Set(observed.map(x=>x.c)).size!==1)return ''
  const bases=new Set(observed.map(x=>priceBasis(x.v)))
  if(bases.has('unit')&&bases.has('lot'))return ''

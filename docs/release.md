@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 17 (unreleased)
+
+Current-price qualification now distinguishes unrelated fee/discount fields (excluded) from ambiguous current-price evidence. A starting, range or installment candidate cannot silently vanish and leave a second amount looking like an exact selected pack price. The explicit-price parser also refuses competing numeric candidates it cannot parse as compatible BRL evidence; equivalent BRL formatting and nonnumeric unavailable markers retain their prior behavior. Ambiguity is recorded with the observed field count and participates in the stability snapshot. A known numeric ambiguity cannot trigger OCR as a workaround. Collector revision 8 enables reinspection on the next requested quote, without erasing history or starting live requests.
+
+**Local verification:** two new regression groups fail against checkpoint 16: a qualified "From" field was dropped leaving a second misleading amount, and an unsupported monthly/foreign numeric field was ignored alongside a parseable BRL price. Both now pass. A complete synthetic product-read fixture confirms null price, recorded ambiguity and zero invocations of the mocked OCR fallback. Full available Node suite: 279/397 passed, 118 optional/browser skipped, zero failures, plus 15 analytical software/model checks. Repository checks and deterministic offline build passed. A controlled Chromium fixture confirms a mixed current-price field remains unresolved while equal BRL formatting is retained; Chromium is unavailable locally. No real marketplace page, actual screenshot, account, cart, order, payment, Windows runtime or physical build was used. Published releases remain unchanged.
+
 ## Development checkpoint 16 (unreleased)
 
 Optional OCR price capture now retains the same bounded nested price qualification context before taking a screenshot. A starting-price, unit, range or installment qualifier outside the numeric node prevents even a display-hint crop. CSS line-through on the visible price or examined price wrapper also prevents capture. The earlier privacy, viewport, overlap, challenge, rendering and size checks remain conservative; OCR is still an optional local price hint, never a verified lot or delivered price.
