@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 20 (unreleased)
+
+Country-specific postal syntax now uses a bounded MIT-licensed subset of [validator.js](https://github.com/validatorjs/validator.js/blob/9ff342479591ca5a43cb30000195bcf55c1bbed9/src/lib/isPostalCode.js). The standalone dashboard and Node API share exactly the same code for fourteen country formats; local separator normalization accepts common valid Canadian, US, Japanese and Polish forms. Other countries retain the bounded generic fallback. This is syntax only, not an address lookup or guarantee of deliverability. The original license text is shipped unchanged, with exact source revision and attribution in [robustness research](quality-research.md) and [third-party notices](../THIRD_PARTY_NOTICES.md). The new research also evaluates Playwright, fast-check and Nock; no bypass, hosted scraper or unlicensed source was imported.
+
+**Local verification:** the checkpoint 19 API accepted an alphabetic US postal code. The corrected tests refuse malformed formats, preserve valid and optional cases, verify browser/Node parity and the exact embedded module, and exercise the authenticated local API request refusal using fictional codes. Full available Node suite: 283/403 passed, 120 optional/browser skipped, zero failures, plus 15 analytical software/model checks. Repository checks, regenerated dashboard, inline script compilation and deterministic offline build passed. No actual address, live marketplace, account, order, payment, Windows runtime or physical build was used. Published releases remain unchanged.
+
 ## Development checkpoint 19 (unreleased)
 
 The explicitly confirmed desktop cart-to-review transition now binds one uniquely rendered, safe native checkout-review button. It rejects hidden or transparent controls, hidden textual labels, disabled or form-associated/reset buttons, contradictory visible captions and stale control identity. The exact cart URL and button evidence are rechecked immediately before one authorized review click. The host reports review only after observing a recognized store review route; a delayed or unrecognized transition remains pending/manual rather than retrying. No purchase, payment or order submission action is added.

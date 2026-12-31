@@ -208,3 +208,11 @@ test('explicit price candidates reject incompatible or unsupported numeric amoun
  assert.equal(explicitPrice(['R$ 10,00','unavailable']),'R$ 10,00')
  assert.equal(explicitPrice(['R$ 10,00','BRL 10.00']),'R$ 10,00')
 })
+
+test('postal syntax respects selected-country formats rather than any generic text',()=>{
+ const {normalizePostal}=require('./offer-data.cjs')
+ for(const [country,postal] of [['US','ABCDE'],['US','1234'],['CA','123456'],['CA','D1B 2C3'],['DE','1234'],['AU','ABCDE'],['NZ','12345'],['JP','123'],['PL','A1234']])assert.throws(()=>normalizePostal(country,postal),/postal code/i,[country,postal].join(' '))
+ for(const [country,postal,expected] of [['US','90210 1234','90210-1234'],['US','90210','90210'],['CA','h2b1a0','H2B 1A0'],['CA','H2B-1A0','H2B 1A0'],['JP','1000001','100-0001'],['PL','00123','00-123'],['NZ','0123','0123'],['DE','10115','10115'],['GB','SW1A 1AA','SW1A 1AA']])assert.equal(normalizePostal(country,postal),expected)
+ assert.equal(normalizePostal('CA',null),null)
+ assert.equal(normalizePostal('BR','12345-678'),'12345678')
+})

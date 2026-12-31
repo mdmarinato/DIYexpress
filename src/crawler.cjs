@@ -479,6 +479,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
   if(render&&!checkpointOnly){
    const template=fs.readFileSync(path.join(__dirname,'dashboard-template.html'),'utf8')
    let html=template.replace('/*DADOS*/',()=>JSON.stringify(catalog()).replaceAll('<','\\u003c'))
+   if(html.includes('/*POSTALFORMAT*/')){const source=fs.readFileSync(path.join(__dirname,'postal-format.js'),'utf8');html=html.replace('/*POSTALFORMAT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    if(html.includes('/*SEARCHURL*/')){const source=fs.readFileSync(path.join(__dirname,'search-url.js'),'utf8');html=html.replace('/*SEARCHURL*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    if(html.includes('/*OPTIMIZER*/')){const source=fs.readFileSync(path.join(__dirname,'optimizer.js'),'utf8');html=html.replace('/*OPTIMIZER*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    if(html.includes('/*BOM*/')){const source=fs.readFileSync(path.join(__dirname,'bom.js'),'utf8');html=html.replace('/*BOM*/',()=>source.replace(/<\/script/gi,'<\\/script'))}

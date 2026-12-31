@@ -15,6 +15,7 @@ test('Servidor restrito, sessão, estado e comandos',async()=>{
   const post=(route,data,headers={})=>fetch(url+'api/'+route,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-DIYexpress-Session':token,...headers},body:JSON.stringify(data)})
   assert.equal((await post('command',{action:'openUrl',url:'https://example.com'})).status,400)
   assert.equal((await post('command',{action:'start',groups:['unknown']})).status,400);assert.equal((await post('command',{action:'start',term:'kit',cep:'000'})).status,400)
+  assert.equal((await post('command',{action:'start',term:'kit',country:'US',postalCode:'ABCDE'})).status,400)
   assert.equal((await post('command',{action:'cancel'},{'X-DIYexpress-Session':'bad'})).status,403)
   assert.equal((await post('variant',{confirmed:false,id:'12345678',name:'foo',cents:12,quantity:1})).status,400)
   assert.equal((await post('variant',{confirmed:true,id:'12345678',name:'foo',cents:12,quantity:1})).status,200)
