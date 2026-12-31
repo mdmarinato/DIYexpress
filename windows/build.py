@@ -7,7 +7,7 @@ OUT = HERE.parent / 'dist'
 VERSION = '22.24.0'
 NODE_SHA256 = '4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366'
 APP = OUT / 'DIYexpress-4.0.2.zip'
-EXE = OUT / 'DIYexpress-4.0.2-Portable-x64.exe'
+EXE = OUT / 'DIYexpress-4.0.2-R3-Portable-x64.exe'
 
 
 def payload(app, node, dest):
@@ -58,7 +58,7 @@ def main():
             raise RuntimeError('Unexpected leftover files after launcher shutdown')
         print('PASS Windows x64 single-file startup, embedded Node, private pairing and offline quote')
     digest = hashlib.sha256(EXE.read_bytes()).hexdigest()
-    (OUT/'Portable-SHA256.txt').write_bytes(f'{digest}  {EXE.name}\n'.encode())
+    (OUT/'Portable-R3-SHA256.txt').write_bytes(f'{digest}  {EXE.name}\n'.encode())
     print(digest, EXE.name)
 
 

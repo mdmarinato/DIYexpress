@@ -28,7 +28,7 @@ function sanitizeBlocked(value){
 function initial(file){
  const legacy=path.basename(file)==='progress.json'?path.join(path.dirname(file),'progresso.json'):null
  const table=v=>Object.assign(Object.create(null),v&&typeof v==='object'&&!Array.isArray(v)?v:{})
- try{let raw;try{raw=fs.readFileSync(file,'utf8')}catch(e){if(e.code!=='ENOENT'||!legacy)throw e;raw=fs.readFileSync(legacy,'utf8')}const x=JSON.parse(raw);return {search:table(x.search),searchStatus:table(x.searchStatus),details:table(x.details),failures:table(x.failures),variants:table(x.variants),history:table(x.history),metrics:x.metrics||null,last:x.last||null,blocked:sanitizeBlocked(x.blocked)}}
+ try{let raw;try{raw=fs.readFileSync(file,'utf8')}catch(e){if(e.code!=='ENOENT'||!legacy)throw e;raw=fs.readFileSync(legacy,'utf8')}const x=JSON.parse(raw);return {search:table(x.search),searchStatus:table(x.searchStatus),details:table(x.details),failures:table(x.failures),variants:table(x.variants),history:table(x.history),metrics:x.metrics||null,reader:x.reader,last:x.last||null,blocked:sanitizeBlocked(x.blocked)}}
  catch(e){if(e.code!=='ENOENT')throw Error('Unreadable local state. Keep progress.json (or the legacy progress file) and restore a copy before resuming.');return {search:table(),searchStatus:table(),details:table(),failures:table(),variants:table(),history:table(),metrics:null,last:null,blocked:null}}
 }
 function tidyProduct(x,group){
@@ -76,6 +76,7 @@ function safeDestination(value){
 }
 function terminalMessage(code){return require('./browser.cjs').chromeMessages[code]||({
  not_found:'Page not found (404); skipping task.',
+ storage:'Could not save progress. Check disk space and folder permissions.',
  connection_blocked:'Network or proxy refused access. No automatic retry. Check connectivity before resuming.',
  blocked:'The store blocked access. Search stopped without retrying.',
  unusual_traffic:'AliExpress detected unusual traffic. Search stopped; partial results saved. Try later only when the store permits access.',
@@ -94,8 +95,8 @@ function verificationError(kind='verification'){return Object.assign(Error('VERI
 function connectionBlocked(e){
  return /\bnet::ERR_(?:TUNNEL_CONNECTION_FAILED|PROXY_CONNECTION_FAILED|BLOCKED_BY_ADMINISTRATOR|NETWORK_ACCESS_DENIED|MANDATORY_PROXY_CONFIGURATION_FAILED)\b/.test(e?.message||'')
 }
-function failureCode(e){if(connectionBlocked(e))return 'connection_blocked';if(require('./browser.cjs').isChromeCode(e?.code))return e.code;if(e?.code==='not_found')return 'not_found';if(e?.message==='BLOQUEADO')return ['unusual_traffic','rate_limited'].includes(e.code)?e.code:'blocked';if(e?.message==='Destino externo')return 'external';if(e?.message==='VERIFICAR')return ['captcha','login','destination'].includes(e.code)?e.code:'verification';if(e?.name==='TimeoutError'||/timeout|timed out|tempo esgotado/i.test(e?.message||''))return 'timeout';if(e?.message==='Sem dados legíveis')return 'unreadable';if(/chrome/i.test(e?.message||''))return 'chrome';return 'network'}
-const errorMessages={...require('./browser.cjs').chromeMessages,connection_blocked:'A rede ou o proxy recusou o acesso. Sem novas tentativas automáticas. Confira a conexão antes de retomar.',not_found:'Página não encontrada (404); tarefa ignorada.',blocked:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.',unusual_traffic:'O AliExpress detectou tráfego incomum. Pesquisa interrompida; resultados parciais salvos. Aguarde a loja liberar o acesso.',rate_limited:'O AliExpress limitou as requisições. Pesquisa interrompida; resultados parciais salvos. Aguarde a liberação da loja.',external:'Redirecionamento para domínio externo. Pesquisa encerrada.',timeout:'Tempo limite excedido ao ler a página.',unreadable:'Sem dados legíveis',network:'Falha de rede ou leitura.',chrome:'Confira se o Chrome está disponível.',destination:terminalMessage('destination'),captcha:'Resolva o CAPTCHA na janela do Chrome e pressione Retomar.',login:'Faça login manualmente no Chrome, se desejar, e pressione Retomar; ou cancele.',verification:'Resolva a verificação na janela do Chrome e pressione Retomar.'}
+function failureCode(e){if(e?.code==='storage')return 'storage';if(connectionBlocked(e))return 'connection_blocked';if(require('./browser.cjs').isChromeCode(e?.code))return e.code;if(e?.code==='not_found')return 'not_found';if(e?.message==='BLOQUEADO')return ['unusual_traffic','rate_limited'].includes(e.code)?e.code:'blocked';if(e?.message==='Destino externo')return 'external';if(e?.message==='VERIFICAR')return ['captcha','login','destination'].includes(e.code)?e.code:'verification';if(e?.name==='TimeoutError'||/timeout|timed out|tempo esgotado/i.test(e?.message||''))return 'timeout';if(e?.message==='Sem dados legíveis')return 'unreadable';if(/chrome/i.test(e?.message||''))return 'chrome';return 'network'}
+const errorMessages={...require('./browser.cjs').chromeMessages,storage:'Não foi possível salvar o progresso. Confira o espaço e a permissão de escrita.',connection_blocked:'A rede ou o proxy recusou o acesso. Sem novas tentativas automáticas. Confira a conexão antes de retomar.',not_found:'Página não encontrada (404); tarefa ignorada.',blocked:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.',unusual_traffic:'O AliExpress detectou tráfego incomum. Pesquisa interrompida; resultados parciais salvos. Aguarde a loja liberar o acesso.',rate_limited:'O AliExpress limitou as requisições. Pesquisa interrompida; resultados parciais salvos. Aguarde a liberação da loja.',external:'Redirecionamento para domínio externo. Pesquisa encerrada.',timeout:'Tempo limite excedido ao ler a página.',unreadable:'Sem dados legíveis',network:'Falha de rede ou leitura.',chrome:'Confira se o Chrome está disponível.',destination:terminalMessage('destination'),captcha:'Resolva o CAPTCHA na janela do Chrome e pressione Retomar.',login:'Faça login manualmente no Chrome, se desejar, e pressione Retomar; ou cancele.',verification:'Resolva a verificação na janela do Chrome e pressione Retomar.'}
 async function blocked(p,response){
  return storeGuard(p,{status:response?.status?.()})
 }
@@ -141,29 +142,100 @@ function nextControl({selector,pagination,expected,asElement=false,expectedContr
  if(expectedControl&&Object.keys(result).some(k=>result[k]!==expectedControl[k]))return null
  return asElement?e:result
 }
-function searchCardSnapshot(){
- return Array.from(document.links,a=>{
-    const visible=x=>!!x.getClientRects().length&&x.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&!x.closest('[class*="recommend" i],[class*="related" i],[hidden],[aria-hidden="true"],[inert]')
-    const readable=x=>visible(x)&&!Array.from(x.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!visible(child))
-    let u;try{u=new URL(a.href)}catch{return null}
-    if(u.protocol!=='https:'||u.username||u.password||u.port||!/(^|\.)aliexpress\.com$/.test(u.hostname)||!visible(a))return null
-    const id=u.pathname.match(/^\/item\/(\d+)\.html$/)?.[1]
-    if(!id)return null
-    const card=a.closest('[data-role="product-card"],[class*="search-card-item"],[class*="product-card"],[class*="multi--container"]')
-    let scope=a
-    if(card){
-     const ids=[...new Set(Array.from(card.querySelectorAll('a[href]'),x=>{try{const link=new URL(x.href);return link.protocol==='https:'&&/(^|\.)aliexpress\.com$/.test(link.hostname)?link.pathname.match(/^\/item\/(\d+)\.html$/)?.[1]:null}catch{return null}}).filter(Boolean))]
-     if(ids.length===1&&ids[0]===id)scope=card
-    }
-    const metric=s=>Array.from(scope.querySelectorAll(s)).filter(x=>readable(x)&&!x.closest('[class*="store"],[class*="seller"]')).flatMap(x=>[x.getAttribute('aria-label'),x.innerText]).filter(Boolean).slice(0,20)
-    const quality={rating:metric('[class*="rating"],[class*="multi--star"],[class*="reviewer--star"],[data-role="product-rating"]'),reviews:metric('[class*="review-count"],[class*="reviewCount"],[class*="reviews"],[data-role="product-review-count"]'),sold:metric('[class*="sold"],[class*="trade"],[data-role="product-sold"]'),orders:metric('[class*="order-count"],[data-role="product-order-count"]')}
-    const img=Array.from(scope.querySelectorAll('img')).find(visible),priceCandidates=Array.from(scope.querySelectorAll('[class*="price--current"],[class*="price-default--current"],[class*="price-sale"],[class*="salePrice"],[class*="price--sale"],[data-role="product-current-price"]')).filter(readable).map(x=>x.innerText).filter(Boolean)
-    const title=(img?.alt||a.title||(readable(a)?a.innerText:'')||'').replace(/\s+/g,' ').slice(0,460)
-    return {id,title,image:img?.currentSrc||img?.src||img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src')||null,priceCandidates,quality}
-   }).filter(x=>x&&x.id&&x.title.length>8)
+function searchCardSnapshot(diagnostics=false){
+ const exclude='[class*="recommend" i],[class*="related" i],[hidden],[aria-hidden="true"],[inert]'
+ const visible=x=>!!x.getClientRects().length&&x.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&!x.closest(exclude)
+ const readable=x=>visible(x)&&!Array.from(x.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!visible(child))
+ const cardSelector='[data-role="product-card"],[class*="search-card-item"],[class*="product-card"],[class*="multi--container"],[class*="single--container"],[data-product-id],[data-item-id]'
+ const titleSelector='h2,h3,h4,[data-role="product-title"],[class*="--title"],[class*="product-title"],[class*="item-title"]'
+ const priceSelector='[class*="price--current"],[class*="price-default--current"],[class*="price-sale"],[class*="salePrice"],[class*="price--sale"],[data-role="product-current-price"]'
+ const clean=value=>(value||'').replace(/\s+/g,' ').trim().slice(0,460)
+ const usable=value=>value.length>8&&!/^(?:R\$|BRL|US \$)\s*\d/i.test(value)
+ function itemId(link){
+  let url
+  try{url=new URL(link.href)}catch{return null}
+  if(url.protocol!=='https:'||url.username||url.password||url.port||!/(^|\.)aliexpress\.com$/i.test(url.hostname))return null
+  return url.pathname.match(/^\/(?:item|i)\/(\d{7,20})\.html\/?$/)?.[1]||null
+ }
+ function attributeId(card){
+  const id=card.getAttribute('data-product-id')||card.getAttribute('data-item-id')
+  return /^\d{7,20}$/.test(id)?id:null
+ }
+ const report={noTitle:0,attributeCards:0,otherItemPaths:0,excluded:0,ambiguous:0,links:0,itemLinks:0,visibleLinks:0,visibleCards:0,readableCards:0,withPrice:0,withPhoto:0}
+ const rows=[]
+ function inspect(scope,anchor,id){
+  const metric=s=>Array.from(scope.querySelectorAll(s)).filter(x=>readable(x)&&!x.closest('[class*="store"],[class*="seller"]')).flatMap(x=>[x.getAttribute('aria-label'),x.innerText]).filter(Boolean).slice(0,20)
+  const quality={rating:metric('[class*="rating"],[class*="multi--star"],[class*="reviewer--star"],[data-role="product-rating"]'),reviews:metric('[class*="review-count"],[class*="reviewCount"],[class*="reviews"],[data-role="product-review-count"]'),sold:metric('[class*="sold"],[class*="trade"],[data-role="product-sold"]'),orders:metric('[class*="order-count"],[data-role="product-order-count"]')}
+  const img=Array.from(scope.querySelectorAll('img')).find(visible)
+  const priceCandidates=Array.from(scope.querySelectorAll(priceSelector)).filter(readable).map(x=>x.innerText).filter(Boolean)
+  // A short image placeholder or hidden badge must not mask a visible heading.
+  // Do not relax the separate, stricter tests for monetary and quality fields.
+  const heading=Array.from(scope.querySelectorAll(titleSelector)).find(x=>readable(x)&&usable(clean(x.innerText)))
+  let title=[heading?.innerText,img?.alt,anchor.title,anchor.getAttribute('aria-label'),readable(anchor)?anchor.innerText:''].map(clean).find(usable)
+  if(!title){
+   const label=Array.from(anchor.querySelectorAll('span,div,strong,b')).find(x=>readable(x)&&!x.closest(priceSelector)&&usable(clean(x.innerText)))
+   title=clean(label?.innerText)
+  }
+  if(!usable(title)){report.noTitle++;return}
+  rows.push({id,title,image:img?.currentSrc||img?.src||img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src')||null,priceCandidates,quality})
+ }
+ for(const a of document.links){
+  report.links++
+  const id=itemId(a)
+  if(!id){
+   if(/\/(?:item|i)\//.test(a.pathname||''))report.otherItemPaths++
+   continue
+  }
+  report.itemLinks++
+  if(a.closest(exclude)){report.excluded++;continue}
+  // display:contents anchors have no box, but can contain a visible linked title.
+  if(!visible(a)&&(getComputedStyle(a).display!=='contents'||!Array.from(a.querySelectorAll('img,'+titleSelector)).some(visible)))continue
+  report.visibleLinks++
+  let scope=a
+  const card=a.closest(cardSelector)
+  if(card&&card!==a&&visible(card)){
+   const ids=new Set(Array.from(card.querySelectorAll('a[href]'),itemId).filter(Boolean))
+   const declared=attributeId(card)
+   if(ids.size===1&&ids.has(id)&&(!declared||declared===id))scope=card
+   else report.ambiguous++
+  }
+  inspect(scope,a,id)
+ }
+ // Some grids render a single clickable card instead of a separate anchor.
+ // Only use a unique product identifier on the visible card itself. Never
+ // follow redirects, infer an ID from tracking parameters or parse scripts.
+ for(const card of document.querySelectorAll?.(cardSelector)||[]){
+  if(!visible(card))continue
+  report.visibleCards++
+  const id=attributeId(card)
+  if(!id||card.closest('a[href]')||card.querySelector('a[href],[data-product-id],[data-item-id]'))continue
+  if(['data-product-id','data-item-id'].some(k=>card.hasAttribute(k)&&card.getAttribute(k)!==id))continue
+  if(!card.querySelector(titleSelector)||!Array.from(card.querySelectorAll('img,'+priceSelector)).some(visible))continue
+  report.attributeCards++
+  inspect(card,card,id)
+ }
+ if(!diagnostics)return rows
+ report.readableCards=new Set(rows.map(x=>x.id)).size
+ report.withPrice=new Set(rows.filter(x=>x.priceCandidates.length).map(x=>x.id)).size
+ report.withPhoto=new Set(rows.filter(x=>x.image).map(x=>x.id)).size
+ report.nonItemLinks=report.links-report.itemLinks
+ report.hiddenLinks=report.itemLinks-report.visibleLinks
+ report.duplicateLinks=rows.length-report.readableCards
+ if(!rows.length){
+  const count=s=>Array.from(document.querySelectorAll(s)).filter(visible).length
+  report.visibleHeadings=count(titleSelector)
+  report.visibleImages=count('img')
+  report.visiblePrices=count(priceSelector)
+  report.frames=count('iframe')
+  report.clickable=count('[role=link],[role=button]')
+  report.lazyImages=count('img[loading=lazy],img[data-src]')
+  report.viewportWidth=innerWidth
+  report.viewportHeight=innerHeight
+  report.pageHeight=document.documentElement.scrollHeight
+ }
+ return {rows,report}
 }
-async function collectSearchCards(p){return p.evaluate(searchCardSnapshot)}
-async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNavigate,continueSearch=async()=>true,originalUrl,resumeVerification=false,checkpoint}){
+async function readSearchPages(p,t,{locationEvidence,onGrid,onNavigation,onSearchPage,onSearchNavigate,continueSearch=async()=>true,originalUrl,resumeVerification=false,checkpoint}){
  // Resuming verification on a later result page restarts only this logical query;
  // do not relabel that later page as page one.
  const firstPage=checkpoint?.nextPage||1
@@ -178,7 +250,8 @@ async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNaviga
  try{
  for(let pageNo=firstPage;pageNo<=PAGE_LIMIT;pageNo++){
   if(!await continueSearch())throw Error('CANCELLED')
-  let cardRows=[],lastSignature='',stable=0,scrolled=false
+  const within=new Map()
+  let cardRows=[],lastSignature='',stable=0,scrolled=false,lazyScroll=false
   for(let i=0;i<22;i++){
    await sleep(450)
    if(navigationFailure?.status()===404&&rows.length)return rows
@@ -188,18 +261,36 @@ async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNaviga
     const marker=await p.evaluate(({s,n})=>Array.from(document.querySelectorAll(s)).some(root=>Array.from(root.querySelectorAll('[aria-current="page"],[aria-selected="true"],[class*="active" i],[class*="current" i]')).some(x=>x.getClientRects().length&&x.innerText.trim()===String(n))),{s:PAGINATION,n:pageNo})
     if(!marker)continue
    }
-   const a=await collectSearchCards(p),within=new Map()
-   for(const x of a.filter(x=>idRE.test(x.id)))if(!within.has(x.id)||(!within.get(x.id).image&&x.image))within.set(x.id,x)
+   const {rows:snapshot,report}=await p.evaluate(searchCardSnapshot,true)
+   onGrid?.({...report,scrolls:Number(scrolled)+Number(lazyScroll)},pageNo)
+   // Virtualized grids remove the top rows when the pagination comes into
+   // view. Retain each observed ID on this page; never carry over other pages.
+   for(const x of snapshot){
+    const prior=within.get(x.id)
+    if(!prior||x.priceCandidates.length&&!prior.priceCandidates.length||x.image&&!prior.image&&!prior.priceCandidates.length)within.set(x.id,x)
+   }
    cardRows=[...within.values()]
    const signature=cardRows.map(x=>x.id).sort().join('|')
    if(signature&&signature===lastSignature)stable++;else stable=0
    lastSignature=signature
+   if(!scrolled&&!cardRows.length&&i===5){
+    // Give a lazy grid one ordinary viewport scroll before giving up.
+    lazyScroll=await p.evaluate(()=>{
+     if(document.querySelector('dialog[open],[aria-modal="true"]'))return false
+     window.scrollBy(0,Math.round(innerHeight*0.7))
+     return true
+    })
+   }
    if(cardRows.length&&!scrolled){scrolled=true;await p.evaluate(s=>{const controls=Array.from(document.querySelectorAll(s)).find(x=>x.getClientRects().length);if(controls)controls.scrollIntoView({block:'end'});else window.scrollTo(0,document.documentElement.scrollHeight)},PAGINATION);continue}
    if(signature&&stable>=2&&!visited.has(signature))break
    if(visited.has(signature)&&stable>=3){cardRows=[];break}
    if(!cardRows.length&&i>=6&&await p.locator('input[type=password]:visible,iframe[src*="login" i]:visible').count())throw verificationError('login')
   }
-  if(!cardRows.length){if(rows.length)return rows;throw Error('Sem dados legíveis')}
+  if(!cardRows.length){
+   if(rows.length)return rows
+   await blocked(p,navigationFailure)
+   throw Object.assign(Error('Sem dados legíveis'),{emptyGrid:true})
+  }
   const fingerprint=cardRows.map(x=>x.id).sort().join('|')
   if(visited.has(fingerprint))return rows
   visited.add(fingerprint)
@@ -220,6 +311,7 @@ async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNaviga
     if(!check||nextHref(p.url(),check.href,pageNo+1)!==href)return rows
     onSearchNavigate?.(pageNo+1,href===searchUrl(t.q)+'?page='+(pageNo+1))
     const response=await p.goto(href,{waitUntil:'domcontentloaded',timeout:25000})
+    onNavigation?.(p.url(),response?.status?.())
     await blocked(p,response);if(!sameSearchRoute(route,p.url())||pageNumber(p.url())!==pageNo+1)return rows
    }else{
     // Bind the uniquely revalidated native button itself, not a locator
@@ -344,7 +436,7 @@ async function read(p,t,options={}){
   throw error
  }finally{p.off?.('response',watch)}
 }
-async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLocale,onMarket,localeAttempted=false,resumeVerification=false,priorLocale={},checkpoint,onSearchPage,onSearchNavigate,continueSearch}={},guard=blocked){
+async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLocale,onMarket,localeAttempted=false,resumeVerification=false,priorLocale={},checkpoint,onGrid,onNavigation,onSearchPage,onSearchNavigate,continueSearch}={},guard=blocked){
  if(t.id&&!idRE.test(String(t.id)))throw Error('Anúncio inválido')
  const url=t.id?item(t.id):searchUrl(t.q)+(checkpoint?'?page='+checkpoint.nextPage:'')
  // A warning that appeared after the previous read must not be overwritten by a new navigation.
@@ -365,6 +457,7 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
  const verifying=/captcha|punish|login\.|signin|\/login/i.test(here)
  if(!resumeVerification||!safeDestination(here)||(!verifying&&new URL(here).pathname!==new URL(url).pathname))
   response=await p.goto(url,{waitUntil:'domcontentloaded',timeout:25000})
+ onNavigation?.(p.url(),response?.status?.())
  await guard(p,response)
  const destination=normalizeCountry(country),postal=normalizePostal(destination,postalCode??cep)
  const requested=!!(country||postal)
@@ -388,7 +481,7 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
   if(prompt)throw verificationError('destination')
  }else onMarket?.({...observation,destinationVerified:verified})
  const locationEvidence=()=>({country:destination,countryVerified:requested?verified:observation.countryVerified===true})
- if(!t.id)return readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNavigate,continueSearch,originalUrl:url,resumeVerification,checkpoint});let targetEvidence=null,skuAttempted=false,lastSnapshot=null,stableSnapshots=0
+ if(!t.id)return readSearchPages(p,t,{locationEvidence,onGrid,onNavigation,onSearchPage,onSearchNavigate,continueSearch,originalUrl:url,resumeVerification,checkpoint});let targetEvidence=null,skuAttempted=false,lastSnapshot=null,stableSnapshots=0
  for(let i=0;i<26;i++){
   if(continueSearch&&!await continueSearch())throw Error('CANCELLED')
   await sleep(450)
@@ -515,6 +608,7 @@ function renderDashboard(rows){
 }
 function createCrawler({file=path.join(__dirname,'progress.json'),render=true,reader,delay=1400,onStatus,browserLauncher=require('./browser.cjs').openManaged}={}){
  const db=initial(file)
+ const trace=require('./reader-diagnostics.cjs').createTrace(db,file)
  const emptyMetrics=()=>({searchPages:0,requests:0,successes:0,failures:0,retries:0,verification:0,blocked:0,photos:0,offers:0,variantOffers:0,packOffers:0,startedAt:null,endedAt:null})
  const restored=db.blocked?.progress
  const state={state:db.blocked?'blocked':'idle',phase:'idle',total:restored?.total||0,done:restored?.done||0,failed:restored?.failed||0,current:null,error:db.blocked?errorMessages[db.blocked.code]:null,errorCode:db.blocked?.code||null,browserDiagnostic:null,attention:null,totalFinal:restored?.totalFinal??true,skipped:0,locale:{country:knownCountry(db.last?.country)||'BR',currency:'BRL',countryVerified:false,destinationVerified:false,manualConfirmed:false,currencyObserved:false,cep:'not_provided',postal:'not_provided'},metrics:{...emptyMetrics(),...db.metrics}}
@@ -526,9 +620,15 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
 
  function set(v){Object.assign(state,v);notify()}
  function save({checkpointOnly=false}={}){
-  catalogRevision++;atomic(file,JSON.stringify(db))
-  if(render&&!checkpointOnly){
-   atomic(path.join(__dirname,'../Dashboard.html'),renderDashboard(catalog()))
+  trace.checkpoint(state.state,counts.products.total)
+  try{
+   atomic(file,JSON.stringify(db))
+   catalogRevision++
+   if(render&&!checkpointOnly)atomic(path.join(__dirname,'../Dashboard.html'),renderDashboard(catalog()))
+  }catch(e){
+   if(!e?.code)throw e
+   trace.writeFailed(e.code)
+   throw Object.assign(Error(errorMessages.storage),{code:'storage'})
   }
  }
  const catalog=()=>catalogFrom(db)
@@ -633,17 +733,18 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
   const finished=new Set(resuming&&refresh&&!changedCountry?(db.last?.done||[]):[])
   const needs=t=>options.retry===true||(refresh?!finished.has(taskKey(t)):pending(t))
   active=true;paused=false;cancelled=false
-  let stopped=false
+  let stopped=false,emptyGrids=0,unreadableRun=false
   if(db.blocked)db.blocked=null
   if(!options.retry&&(!resuming||changedCountry))db.last={groups:options.groups||null,term:clean(options.term,100)||null,ids:options.ids?.map(String)||null,terms:options.terms?.map(x=>clean(x,100))||null,refresh,country:requestedCountry,done:[]}
   const queriesToRead=queries.filter(needs)
   details=details.filter(needs)
   const startedAt=new Date().toISOString()
   counts={queries:{completed:0,total:queriesToRead.length},products:{completed:0,total:details.length}}
-  set({state:'running',phase:'search',totalFinal:queries.length===0,attention:null,errorCode:null,browserDiagnostic:null,total:queriesToRead.length+details.length,done:0,failed:0,skipped:queries.length-queriesToRead.length,current:null,error:null,locale:{country:requestedCountry,currency:'BRL',countryVerified:false,destinationVerified:false,manualConfirmed:false,currencyObserved:false,cep:postalCode?'pending':'not_provided',postal:postalCode?'pending':'not_provided'},metrics:{...emptyMetrics(),startedAt}})
+  trace.start(queriesToRead.length,details.length)
+  set({state:'running',grid:null,phase:'search',totalFinal:queries.length===0,attention:null,errorCode:null,browserDiagnostic:null,total:queriesToRead.length+details.length,done:0,failed:0,skipped:queries.length-queriesToRead.length,current:null,error:null,locale:{country:requestedCountry,currency:'BRL',countryVerified:false,destinationVerified:false,manualConfirmed:false,currencyObserved:false,cep:postalCode?'pending':'not_provided',postal:postalCode?'pending':'not_provided'},metrics:{...emptyMetrics(),startedAt}})
   db.metrics={...state.metrics}
   const observedImages=new Set(),navigationCheckpoints=new Set(),failedQueries=new Set()
-  const evidenceRun=t=>{
+  const evidenceRun=(t,entry)=>{
    const onLocale=(value,manualAction,diagnostic)=>{
     localeAttempted=true
     state.locale.destinationVerified=state.locale.countryVerified&&state.locale.currencyObserved&&(!postalCode||value==='applied')
@@ -678,7 +779,8 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
      checkpoint={nextPage:snapshot.nextPage,cards}
     }
    }
-   return {cep,country:requestedCountry,postalCode,checkpoint,localeAttempted,onLocale,onMarket,onSearchPage,onSearchNavigate,continueSearch:gate,priorLocale:{...state.locale,countryObserved:state.locale.countryVerified?requestedCountry:null}}
+   const onGrid=(sample,pageNo)=>{state.grid=entry.sample(sample,pageNo)}
+   return {cep,country:requestedCountry,postalCode,checkpoint,localeAttempted,onLocale,onMarket,onGrid,onNavigation:entry.navigation,onSearchPage,onSearchNavigate,continueSearch:gate,priorLocale:{...state.locale,countryObserved:state.locale.countryVerified?requestedCountry:null}}
   }
   const countObservation=(images,offers)=>{
    const fresh=(images||[]).filter(x=>!observedImages.has(x));for(const x of fresh)observedImages.add(x);metric('photos',fresh.length)
@@ -721,11 +823,13 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
     for(const t of tasks){
      if(stopped||!await gate())break
      set({current:{group:t.group,query:t.q||null,id:t.id||null}})
+     const entry=trace.begin(!!t.id,counter.completed+1)
      let attempts=0
      while(!stopped&&await gate()){
       try{
        metric('requests')
-       const value=await run(t,evidenceRun(t))
+       entry.attempt()
+       const value=await run(t,evidenceRun(t,entry))
        if(t.id){
         if(!value?.name)throw Error('Sem dados legíveis')
         const detail=tidyDetails({...value,collectorRevision:COLLECTOR_REVISION,country:requestedCountry,countryVerified:state.locale.destinationVerified})
@@ -737,6 +841,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
         }
         if(previous?.offers)detail.offers=[...previous.offers.map(o=>previous.collectorRevision===COLLECTOR_REVISION?o:{...o,priceEvidence:'display',packPriceCents:null,unitPriceCents:null}).filter(o=>!detail.offers.some(n=>n.variantKey===o.variantKey&&n.country===o.country&&n.targetEvidence?.signature===o.targetEvidence?.signature)),...detail.offers].slice(-20)
         db.details[t.id]=detail
+        entry.finish('saved',{offers:freshOffers.filter(o=>o.priceCents!=null).length,packOffers:freshOffers.filter(o=>o.packPriceCents!=null).length})
         countObservation(detail.images,freshOffers)
         for(const offer of freshOffers)remember(t.id,offer)
        }else{
@@ -745,6 +850,9 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
         if(!listing.length)throw Error('Sem dados legíveis')
         db.search[t.q]=listing
         db.searchStatus[t.q]={complete:true,country:requestedCountry,pages:Math.max(...listing.map(x=>x.searchPage))}
+        const target=parseTarget(t.q)
+        entry.finish('saved',{listings:listing.length,pricedListings:listing.filter(x=>x.priceCents!=null).length,
+         relevant:listing.filter(x=>relevantTitle(target,x.title)).length,selected:productTasks(db,[t]).length})
         for(const x of listing){
          const offers=x.priceCents===null?[]:[normalizeOffer({price:x.price,country:x.country,countryVerified:x.countryVerified},{date:x.date})]
          countObservation(x.images,offers)
@@ -754,6 +862,8 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
        if(!options.retry&&db.last){finished.add(taskKey(t));db.last.done=[...finished].slice(-1500)}
        delete db.failures[taskKey(t)];metric('successes');counter.completed++;save();set({done:state.done+1});break
       }catch(e){
+       entry.finish(cancelled?'cancelled':failureCode(e))
+       if(e.code==='storage')throw e
        if(e.message==='BLOQUEADO'||e.message==='Destino externo'||connectionBlocked(e)){
         stopAtBlock(t,e,true);break
        }
@@ -764,6 +874,13 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
        }
        if(cancelled)break
        if(require('./browser.cjs').isChromeCode(e?.code)){const prior=state.browserDiagnostic||{transport:'none',attempts:[]};set({browserDiagnostic:{...prior,stage:'failed',code:e.code}});throw e}
+       if(t.q&&e.emptyGrid===true){
+        // Repeating an unreadable DOM is not a reliable way to recover.
+        failedQueries.add(t.q);metric('failures');fail(t,e);counter.completed++
+        set({failed:state.failed+1,errorCode:'unreadable'})
+        if(++emptyGrids>=2&&!state.metrics.searchPages&&!state.metrics.successes){unreadableRun=true;return}
+        break
+       }
        if(e.code==='not_found'||++attempts>=2){if(t.q)failedQueries.add(t.q);metric('failures');fail(t,e);counter.completed++;set({failed:state.failed+1,errorCode:failureCode(e)});break}
        if(delay)await waitBetweenReads(t,true)
        if(!cancelled&&!stopped)metric('retries')
@@ -773,18 +890,24 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
     }
    }
    await batch(queriesToRead,'search')
-   if(!cancelled&&!stopped){
+   if(!cancelled&&!stopped&&!unreadableRun){
     const candidates=productTasks(db,queries.filter(t=>!failedQueries.has(t.q))).filter(options.retry?pending:needs)
     const more=[...new Map([...details,...candidates].map(t=>[taskKey(t),t])).values()]
     counts.products.total=more.length;set({total:state.total-details.length+more.length,totalFinal:true})
     await batch(more,'products')
    }
    if(postalCode&&state.locale.cep==='pending')localeResult('not_applied')
-   set({state:stopped?'blocked':cancelled?'cancelled':'complete',phase:'idle',current:null,attention:null})
+   if(emptyGrids&&!state.metrics.successes&&state.errorCode==='unreadable')unreadableRun=true
+   set({state:stopped?'blocked':cancelled?'cancelled':unreadableRun?'error':'complete',phase:'idle',current:null,attention:null})
   }catch(e){if(postalCode&&state.locale.cep==='pending')localeResult('not_applied');set({state:'error',phase:'idle',current:null,error:errorMessages[failureCode(e)],errorCode:failureCode(e),attention:null});throw e}
   finally{
    active=false;await session?.close?.().catch(()=>{});session=page=null
-   state.metrics.endedAt=new Date().toISOString();db.metrics={...state.metrics};save();notify()
+   state.metrics.endedAt=new Date().toISOString();db.metrics={...state.metrics}
+   try{if(state.errorCode!=='storage')save()}
+   catch(e){
+    if(e.code==='storage'&&state.state!=='blocked')set({state:'error',errorCode:'storage',error:errorMessages.storage})
+    throw e
+   }finally{notify()}
   }
   return status()
  }
@@ -799,7 +922,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
   db.variants[id]=[...list.filter(x=>x.name!==variant.name||x.quantity!==variant.quantity||(x.country??null)!==variant.country),variant].slice(-50)
   appendHistory(db.history,id,normalizeOffer(variant,{manual:true,date:variant.date}));save();return variant
  }
- return {db,start,status,pause,resume,cancel,catalog,save,recordVariant,getFailures:()=>Object.values(db.failures).map(x=>({...x})),getMetrics:()=>({...state.metrics})}
+ return {db,start,status,diagnostics:trace.report,pause,resume,cancel,catalog,save,recordVariant,getFailures:()=>Object.values(db.failures).map(x=>({...x})),getMetrics:()=>({...state.metrics})}
 }
 const singleton=createCrawler()
 const {db,catalog,save}=singleton

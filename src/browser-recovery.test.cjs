@@ -81,7 +81,7 @@ test('the audio Drone preset executes all 13 discovery terms through the actual 
    const u=new URL(r.request().url());if(!r.request().isNavigationRequest()||!u.hostname.endsWith('aliexpress.com'))return r.abort()
    const id=idByRoute.get(u.pathname),item=u.pathname.match(/^\/item\/(\d+)\.html$/)?.[1]
    if(!id&&!item)return r.fulfill({status:404,body:'Not found'})
-   const content=id?'<a href="/item/'+id+'.html">'+titleById.get(id)+'</a>':'<h1>'+titleById.get(item)+'</h1><div class="product-price-value">R$ 3,25</div>'
+   const content=id?'<article class="search-card-item--fixture"><a href="/item/'+id+'.html"><img alt="Image" width="32" height="32"></a><h3>'+titleById.get(id)+'</h3><span class="multi--price-sale">R$ 3,25</span></article>':'<h1>'+titleById.get(item)+'</h1><div class="product-price-value">R$ 3,25</div>'
    if(id)calls.push(id)
    return r.fulfill({contentType:'text/html; charset=utf-8',body:'<button class="ship-to--menuItem">Brasil BRL</button>'+content})
   })
@@ -91,6 +91,14 @@ test('the audio Drone preset executes all 13 discovery terms through the actual 
   const result=await c.start({terms,country:'BR'})
   assert.equal(result.state,'complete');assert.equal(result.browserDiagnostic.transport,'pipe');assert.equal(result.progress.queries.completed,13);assert.equal(result.failed,0);assert.equal(new Set(calls).size,13)
   assert.equal(c.catalog().filter(x=>x.id.startsWith('910000')).length,13)
+  const diagnostic=c.diagnostics()
+  assert.equal(diagnostic.storage.verified,true)
+  assert.equal(diagnostic.storage.disk.searches,13)
+  assert.equal(diagnostic.trace.queries.length,13)
+  assert.ok(diagnostic.trace.queries.every(q=>q.http===200&&q.route==='results'&&q.outcome==='saved'&&q.grid.readableCards===1&&q.pricedListings===1))
+  const reopened=createCrawler({file:path.join(dir,'progress.json'),render:false})
+  assert.equal(reopened.diagnostics().storage.verified,true)
+  assert.equal(reopened.catalog().filter(x=>x.id.startsWith('910000')&&x.priceCents===325).length,13)
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 })
 

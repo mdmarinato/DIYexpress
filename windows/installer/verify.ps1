@@ -5,8 +5,8 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:DIYEXPRESS_RUNNER -ne 'github-hosted
     throw 'Requires a clean GitHub-hosted Windows runner'
 }
 $dist = (Resolve-Path "$PSScriptRoot\..\..\dist").Path
-$setup = "$dist\DIYexpress-4.0.2-Setup-x64.exe"
-$portable = "$dist\DIYexpress-4.0.2-Portable-x64.exe"
+$setup = "$dist\DIYexpress-4.0.2-R3-Setup-x64.exe"
+$portable = "$dist\DIYexpress-4.0.2-R3-Portable-x64.exe"
 $expected = (Get-FileHash $portable).Hash
 $install = "$env:LOCALAPPDATA\Programs\DIYexpress"
 $app = "$install\DIYexpress.exe"
@@ -38,7 +38,7 @@ function Assert-Data {
 function Assert-Installation([bool]$automatic) {
     Assert-Data
     if ((Get-FileHash $app).Hash -ne $expected) { throw 'Installed bytes differ from portable' }
-    if ((Get-ItemProperty $key).DisplayVersion -ne '4.0.2.2') { throw 'Registration failed' }
+    if ((Get-ItemProperty $key).DisplayVersion -ne '4.0.2.3') { throw 'Registration failed' }
     if ((Test-Path $startup) -ne $automatic) { throw 'Wrong sign-in setting' }
     $links = @($desktop,$program)
     if ($automatic) { $links += $startup }
@@ -74,4 +74,4 @@ Assert-Data
 if ([IO.File]::ReadAllText("$install\keep.txt") -ne 'unmanaged') { throw 'Lost unmanaged file' }
 Write-Host 'PASS uninstall removes owned shortcuts and preserves workspace and unrelated files'
 $hash = (Get-FileHash $setup).Hash.ToLowerInvariant()
-"$hash  $(Split-Path $setup -Leaf)" | Set-Content "$dist\Setup-SHA256.txt" -Encoding ascii
+"$hash  $(Split-Path $setup -Leaf)" | Set-Content "$dist\Setup-R3-SHA256.txt" -Encoding ascii

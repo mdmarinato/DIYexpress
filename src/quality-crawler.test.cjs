@@ -290,3 +290,10 @@ test('controlled Chromium pagination rejects transparent, form, reset and contra
   assert.equal(await page.evaluate(nextControl,{...args,expectedControl:original}),null)
  })
 })
+
+test('a virtualized grid saves the first visible listings as well as the last ones',{skip:!chrome},async()=>{
+ await fixture('<div style="min-height:3500px"><a id="row" href="/item/12345678.html">Resistor 10K 100pcs</a></div><script>addEventListener("scroll",()=>{const a=document.querySelector("#row");a.href="/item/12345679.html";a.innerText="Resistor 10K 50pcs"})</script>',async page=>{
+  const items=await read(page,{q:'resistor'})
+  assert.deepEqual(items.map(x=>x.id),['12345678','12345679'])
+ })
+})

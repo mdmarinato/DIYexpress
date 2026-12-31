@@ -279,3 +279,35 @@ test('real DOM: dimensional SKU choices and standalone current prices do not qua
   assert.equal((await capture(body)).taxText,null)
  }
 })
+
+test('search grid reads visible split titles, short alt placeholders and unambiguous product cards',{skip:!chrome},async t=>{
+ const page=await pageFor(t),{searchCardSnapshot}=require('./crawler.cjs')
+ await page.setContent(`
+ <div class="search-card-item--abc">
+   <a href="https://pt.aliexpress.com/item/100000001.html?src=grid"><img width="40" height="40" alt="Image"></a>
+   <h3>Potenciômetro B100K linear</h3><div class="multi--price-sale">R$ 5,30</div>
+ </div>
+ <a href="https://pt.aliexpress.com/item/100000002.html"><h3>Resistor 10k axial</h3><span hidden>ignored</span></a>
+ <a href="https://www.aliexpress.com/i/100000003.html" aria-label="Capacitor radial 100 nF"><img width="40" height="40"></a>
+ <div data-role="product-card" data-product-id="100000004"><h3>LED vermelho 5mm</h3><span data-role="product-current-price">R$ 2,80</span></div>
+ <div class="product-card"><a href="https://pt.aliexpress.com/item/100000005.html" style="display:contents"><h3>Placa universal 5x7</h3></a></div>
+ <a href="https://pt.aliexpress.com/item/100000006.html"><span>CD40106BE</span><span style="opacity:0">ignored</span></a>
+ `)
+ const rows=await page.evaluate(searchCardSnapshot)
+ assert.deepEqual(rows.map(x=>x.title).sort(),['Potenciômetro B100K linear','Resistor 10k axial','Capacitor radial 100 nF','LED vermelho 5mm','Placa universal 5x7','CD40106BE'].sort())
+ assert.deepEqual(rows.find(x=>x.id==='100000001').priceCandidates,['R$ 5,30'])
+ assert.deepEqual(rows.find(x=>x.id==='100000004').priceCandidates,['R$ 2,80'])
+})
+test('search grid cannot join a hidden, foreign, conflicting or ambiguous offer',{skip:!chrome},async t=>{
+ const page=await pageFor(t),{searchCardSnapshot}=require('./crawler.cjs')
+ await page.setContent(`
+ <article class="product-card"><a href="https://pt.aliexpress.com/item/100000001.html">Link</a>
+ <a href="https://pt.aliexpress.com/item/100000002.html">Link</a><h3>Wrong seller and product</h3></article>
+ <div class="product-card" data-product-id="100000003"><a href="https://evil.example/item/100000003.html">Other product</a><h3>External product</h3></div>
+ <div data-role="product-card" hidden data-product-id="100000004"><h3>Invisible item</h3></div>
+ <a href="https://pt.aliexpress.com/item/100000005.html"><h3 hidden>Hidden product</h3><span>More</span></a>
+ <div class="product-card" data-product-id="100000006"><a href="https://pt.aliexpress.com/item/100000007.html">Link</a><h3>Conflicting identity</h3></div>
+ <div class="recommendations"><article class="product-card" data-item-id="100000008"><h3>Related product</h3></article></div>
+ `)
+ assert.deepEqual(await page.evaluate(searchCardSnapshot),[])
+})
