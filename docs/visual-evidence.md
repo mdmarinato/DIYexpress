@@ -4,13 +4,7 @@ The OCR and barcode tools are **optional**, run locally, and are not installed b
 
 ## Install (optional, no API account)
 
-Use Node.js 20+ and npm. The optional Windows installer in `visual-tools/install.cmd` is separate from the main launcher. On any supported OS, open a terminal at the extracted DIYexpress root:
-
-```sh
-npm ci --prefix visual-tools --ignore-scripts --no-audit --no-fund
-node visual-tools/prepare-assets.cjs
-node --test src/visual-evidence.test.cjs
-```
+Use Node.js 20+ and npm. Run **Install optional tools.cmd**, or run `node src/install-optional.cjs` from the extracted project root on any supported OS. Choose **1** for OCR, **D** to verify the installation and **Q** to exit. See [installation and upgrades](install.md) for persistent and portable storage. Restart the host to pick up newly installed tools.
 
 Installation downloads the pinned npm packages; runtime OCR and barcode decoding do not download assets or use a remote inference API. The preparer checks SHA-256/size of the pinned local Tesseract WASM/core and English/Portuguese language files and copies only the two traineddata files. Missing, replaced, or unprepared files disable the corresponding engine. The normal app remains usable with no optional packages installed. Optional packages, copied assets, model files, and private images are not included in the base ZIP or Git history.
 

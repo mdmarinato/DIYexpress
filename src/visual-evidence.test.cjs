@@ -46,14 +46,14 @@ test('real optional local OCR recognizes synthetic component markings',{skip:!V.
  assert.equal(result.engineVersions.ocr,'7.0.0');assert(result.uncertainty.length)
 })
 test('real optional barcode decoder reads a synthetic QR value without opening it',{skip:!V.status().barcode.ready,timeout:60000},async()=>{
- const base=path.resolve(__dirname,'../visual-tools/node_modules'),{QRCodeWriter,BarcodeFormat}=require(path.join(base,'@zxing/library')),{PNG}=require(path.join(base,'pngjs'))
+ const base=path.join(require('./optional-store.cjs').runtimeDir('ocr'),'node_modules'),{QRCodeWriter,BarcodeFormat}=require(path.join(base,'@zxing/library')),{PNG}=require(path.join(base,'pngjs'))
  const expected='https://example.invalid/DO-NOT-OPEN',matrix=new QRCodeWriter().encode(expected,BarcodeFormat.QR_CODE,240,240,new Map()),im=new PNG({width:240,height:240})
  for(let y=0;y<240;y++)for(let x=0;x<240;x++){const i=(y*240+x)*4,val=matrix.get(x,y)?0:255;im.data[i]=im.data[i+1]=im.data[i+2]=val;im.data[i+3]=255}
  const result=await V.analyse({bytes:PNG.sync.write(im),engines:{ocr:false,barcode:true}})
  assert.equal(result.status,'observed');assert.deepEqual(result.barcodes,[{format:'QR_CODE',value:expected}]);assert.equal(result.engineVersions.barcode,'0.21.3');assert(result.uncertainty.length)
 })
 test('JPEG bytes are decoded by real optional engines within the same pixel limits',{skip:!V.status().ocr.ready,timeout:60000},async()=>{
- const base=path.resolve(__dirname,'../visual-tools/node_modules'),{PNG}=require(path.join(base,'pngjs')),jpeg=require(path.join(base,'jpeg-js'))
+ const base=path.join(require('./optional-store.cjs').runtimeDir('ocr'),'node_modules'),{PNG}=require(path.join(base,'pngjs')),jpeg=require(path.join(base,'jpeg-js'))
  const data=PNG.sync.read(Buffer.from(OCR_PNG)),bytes=Buffer.from(jpeg.encode({width:data.width,height:data.height,data:data.data},90).data)
  const input=await V.loadObservedImage(args,{lookupListing:()=>row,fetchImage:async()=>new Response(bytes,{headers:{'content-type':'image/jpeg'}})})
  const result=await V.analyse({...input,engines:{ocr:true,barcode:false}})
