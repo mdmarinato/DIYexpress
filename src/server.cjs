@@ -9,6 +9,7 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
  visualService ||= createVisualService({lookupListing:id=>crawler.catalog().find(x=>String(x.id)===id)})
  const token=crypto.randomBytes(32).toString('hex')
  let active=null, closing=false, lastSeen=Date.now(),server
+ let stateRevision=crypto.randomUUID()
  const closingCallbacks=new Set()
  const localState=path.join(root,'src','app-state.json'),legacyLocalState=path.join(root,'src','estado-local.json')
  function send(res,status,data,type='application/json; charset=utf-8'){
@@ -38,10 +39,10 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
    if(url.search)return send(res,400,{error:'Parâmetros não aceitos.'})
    if(req.method==='GET'){
     if(url.pathname==='/api/session')return send(res,200,{token})
-    if(url.pathname==='/api/status')return send(res,200,crawler.status())
+    if(url.pathname==='/api/status')return send(res,200,{...crawler.status(),stateRevision})
     if(url.pathname==='/api/catalog')return send(res,200,crawler.catalog())
     if(url.pathname==='/api/visual-status')return send(res,200,visualService.status())
-    if(url.pathname==='/api/state'){let data=null;try{let raw;try{raw=fs.readFileSync(localState,'utf8')}catch(e){if(e.code!=='ENOENT')throw e;raw=fs.readFileSync(legacyLocalState,'utf8')}data=JSON.parse(raw)}catch{}return send(res,200,{data})}
+    if(url.pathname==='/api/state'){let data=null;try{let raw;try{raw=fs.readFileSync(localState,'utf8')}catch(e){if(e.code!=='ENOENT')throw e;raw=fs.readFileSync(legacyLocalState,'utf8')}data=JSON.parse(raw)}catch{}return send(res,200,{data,stateRevision})}
     const files={'/manifest.webmanifest':'mobile-assets/manifest.webmanifest','/sw.js':'mobile-assets/sw.js','/mobile-assets/offline.html':'mobile-assets/offline.html','/mobile-assets/icon-192.png':'mobile-assets/icon-192.png','/mobile-assets/icon-512.png':'mobile-assets/icon-512.png','/':'Dashboard.html','/Dashboard.html':'Dashboard.html','/docs/projects.txt':'docs/projects.txt','/docs/circuits.txt':'docs/circuits.txt','/README.md':'README.md','/docs/supplier-research.md':'docs/supplier-research.md','/docs/circuit2dsp-integration.md':'docs/circuit2dsp-integration.md','/docs/references/catalog-3.3.md':'docs/references/catalog-3.3.md','/docs/references/SOURCES.md':'docs/references/SOURCES.md','/docs/mcp.md':'docs/mcp.md'}
     if(!files[url.pathname])return send(res,404,{error:'Não encontrado.'})
     return send(res,200,fs.readFileSync(path.join(root,files[url.pathname])),url.pathname.endsWith('.webmanifest')?'application/manifest+json':url.pathname.endsWith('.js')?'text/javascript; charset=utf-8':url.pathname.endsWith('.png')?'image/png':url.pathname.endsWith('.txt')||url.pathname.endsWith('.md')?'text/plain; charset=utf-8':'text/html; charset=utf-8')
@@ -52,10 +53,17 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
    if(!data||typeof data!=='object'||Array.isArray(data))return send(res,400,{error:'Dados inválidos.'})
    if(url.pathname==='/api/visual')return send(res,200,await visualService.analyse(data))
    if(url.pathname==='/api/state'){
-    const state={lots:data.lots,importedRows:Array.isArray(data.importedRows)?data.importedRows.slice(0,500):[],customProjects:data.customProjects||{},customLabels:data.customLabels||{},customInfo:data.customInfo||{},customPartRows:data.customPartRows||{},priceLedger:data.priceLedger||{},stock:data.stock,quickBudget:typeof data.quickBudget==='string'&&/^(?:\d+(?:\.\d{1,2})?)?$/.test(data.quickBudget)&&Number(data.quickBudget)<=1e10?data.quickBudget:'',cap:data.cap,reserve:data.reserve,extra:data.extra,externalOk:data.externalOk,chosen:data.chosen,country:normalizeCountry(data.country),buildAssembly:data.buildAssembly==='breadboard'?'breadboard':'pcb',singleMode:typeof data.singleMode==='boolean'?data.singleMode:undefined,mode:data.mode,selected:data.selected}
+    // Reject stale writes before replacing shared inventory. Legacy clients omit the token.
+    if(data.stateRevision!==undefined&&data.stateRevision!==stateRevision)return send(res,409,{error:'The workspace changed on another device.'})
+    const partEntries=x=>Object.entries(x||{}).filter(([k])=>/^[A-Z][A-Z0-9_-]{0,31}$/.test(k)).slice(0,300)
+    const partBudgets=Object.fromEntries(partEntries(data.partBudgets).filter(([,v])=>Number.isSafeInteger(v)&&v>=0&&v<=1e12))
+    const preferredOffers=Object.fromEntries(partEntries(data.preferredOffers)
+     .filter(([,x])=>/^\d{7,20}$/.test(x?.id)&&typeof x.variant==='string'&&x.variant.length<=120)
+     .map(([k,x])=>[k,{id:x.id,variant:x.variant}]))
+    const state={partBudgets,preferredOffers,quickStarted:data.quickStarted===true,lots:data.lots,importedRows:Array.isArray(data.importedRows)?data.importedRows.slice(0,500):[],customProjects:data.customProjects||{},customLabels:data.customLabels||{},customInfo:data.customInfo||{},customPartRows:data.customPartRows||{},priceLedger:data.priceLedger||{},stock:data.stock,quickBudget:typeof data.quickBudget==='string'&&/^(?:\d+(?:\.\d{1,2})?)?$/.test(data.quickBudget)&&Number(data.quickBudget)<=1e10?data.quickBudget:'',cap:data.cap,reserve:data.reserve,extra:data.extra,externalOk:data.externalOk,chosen:data.chosen,country:normalizeCountry(data.country),buildAssembly:data.buildAssembly==='breadboard'?'breadboard':'pcb',singleMode:typeof data.singleMode==='boolean'?data.singleMode:undefined,mode:data.mode,selected:data.selected}
     if(Object.keys(state.customProjects).length>50||Object.keys(state.customLabels).length>300||Object.keys(state.customInfo).length>50||Object.keys(state.customPartRows).length>300||Object.keys(state.priceLedger).length>200)return send(res,400,{error:'Estado local excede o limite técnico.'})
     if(!Array.isArray(state.lots)||state.lots.length>120||!state.stock||typeof state.stock!=='object'||!Array.isArray(state.selected))return send(res,400,{error:'Estado inválido.'})
-    fs.writeFileSync(localState+'.tmp',JSON.stringify(state));fs.renameSync(localState+'.tmp',localState);return send(res,200,{ok:true})
+    fs.writeFileSync(localState+'.tmp',JSON.stringify(state));fs.renameSync(localState+'.tmp',localState);stateRevision=crypto.randomUUID();return send(res,200,{ok:true,stateRevision})
    }
    if(url.pathname==='/api/variant'){
     if(data.confirmed!==true)return send(res,400,{error:'Confirme a oferta.'})
