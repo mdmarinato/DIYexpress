@@ -42,11 +42,25 @@ function launch() {
 
   const option = (process.argv[2] || '').toLowerCase()
   if (option === '--verify' || option === '--verificar') {
-    for (const name of ['mobile-host.cjs', 'optimizer.js', 'circuit.js', 'kit.js',
+    for (const name of ['mobile-host.cjs', 'phone-check.cjs', 'offer-check.cjs', 'optimizer.js', 'circuit.js', 'kit.js',
       'agent.cjs', 'visual-service.cjs', 'visual-evidence.cjs', 'visual-triage.cjs']) {
       require('./' + name)
     }
     console.log('  DIYexpress  |  Launcher and dependencies verified.')
+    return 0
+  }
+  if (option === '--check-offers') {
+    require('./offer-check.cjs').main(process.argv.slice(3)).catch(() => {
+      console.error('Public check unavailable. Verify the catalog IDs and Chrome installation. No order was requested.')
+      process.exitCode = 1
+    })
+    return 0
+  }
+  if (option === '--test-phone') {
+    require('./phone-check.cjs').main(process.argv.slice(3)).catch(error => {
+      console.error(error.message)
+      process.exitCode = 1
+    })
     return 0
   }
   if (retireShortcut(root)) console.log('  Removed the original mobile shortcut. Both views now share one launcher.')

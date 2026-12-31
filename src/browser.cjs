@@ -140,4 +140,4 @@ async function openManaged({executable,headless=false,onDiagnostic}={},deps={}){
  }catch(e){await browser?.close().catch(()=>{});await local.close().catch(()=>{});throw error('cdp',isChromeCode(e?.code)?e.code:'chrome_connect')}
 }
 module.exports=start
-Object.assign(module.exports,{openManaged,chromeError,isChromeCode,chromeMessages})
+Object.assign(module.exports,{openManaged,findChrome,chromeError,isChromeCode,chromeMessages})

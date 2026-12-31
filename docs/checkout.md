@@ -2,6 +2,12 @@
 
 The desktop dashboard opens a temporary Chrome session for review. The paired gateway cannot start it or send checkout commands. Finish the search first. A store block must be resolved before continuing. Never send account details, verification screenshots or payment information to a code finder.
 
+## Check public offers without a cart
+
+Only when normal access is available and permitted, run `"start DIYexpress.cmd" --check-offers` from Command Prompt. This explicit, separate check reads up to two public WH148 listings from the local catalog. One or two numeric catalog IDs may also be supplied. It creates a fresh browser context without an account, does not choose variants, enter an address or submit forms, and does not write quote history. It restricts requests to the intended product documents and static resources. Listings requiring additional requests may remain pending. The test stops on a refusal, a verification prompt or missing price. Never retry an access denial until access is legitimately restored.
+
+The JSON report uses integer BRL cents. `listingCents` is a display observation. `packCents` requires selected-variant and quantity evidence. Delivery information requires a confirmed Brazil and BRL summary. A null value is unknown. Verify the selected variant before using any observation. Exit code 2 means the check was incomplete. Share only the report if needed, never login or pairing information.
+
 ## Review the cart
 
 1. Choose an equipment or kit, the assembly, country, optional postal code and a BRL budget. Select **Find parts & quote**. A quote is an estimate. A blank budget means no cap. Zero is a real cap.

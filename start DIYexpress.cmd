@@ -2,7 +2,7 @@
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
 cd /d "%~dp0" || exit /b 1
-title DIYexpress 4.0.1
+title DIYexpress 4.0.2
 where node >nul 2>&1 || goto offline
 if not exist "src\launcher.cjs" goto offline
 node "src\launcher.cjs" %*
@@ -14,6 +14,8 @@ if not "%DX_EXIT%"=="0" pause
 exit /b %DX_EXIT%
 
 :offline
+if /i "%~1"=="--test-phone" goto checkfailed
+if /i "%~1"=="--check-offers" goto checkfailed
 echo.
 echo   DIYexpress  ^|  Offline dashboard
 echo   Extract the full ZIP and install Node.js 20+ to run searches.
@@ -27,3 +29,7 @@ if not exist "Dashboard.html" (
 )
 start "" "%~dp0Dashboard.html"
 exit /b %ERRORLEVEL%
+
+:checkfailed
+echo   DIYexpress  ^|  Check unavailable. Extract the complete ZIP and install Node.js 20+.
+exit /b 1

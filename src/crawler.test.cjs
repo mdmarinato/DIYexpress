@@ -340,3 +340,22 @@ test('product reader keeps conflicting numeric price pending and never invokes O
   assert.equal(attempted,0)
  }finally{crop.readVisiblePriceCrop=original}
 })
+
+test('a proxy tunnel refusal stops the batch once, survives restart and never fabricates an offer',async t=>{
+ const calls=[]
+ const reader=async q=>{calls.push(q.q);throw Error('page.goto: net::ERR_TUNNEL_CONNECTION_FAILED at https://pt.aliexpress.com/private?secret=redact')}
+ const [c,dir]=make({reader})
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+ const s=await c.start({terms:['10k resistor','47nF capacitor']})
+ assert.equal(calls.length,1)
+ assert.equal(s.state,'blocked')
+ assert.equal(s.errorCode,'connection_blocked')
+ assert.equal(s.metrics.retries,0)
+ assert.equal(s.metrics.offers,0)
+ const file=path.join(dir,'progress.json')
+ assert(!fs.readFileSync(file,'utf8').includes('secret=redact'))
+ const restored=createCrawler({file,render:false,reader})
+ assert.equal(restored.status().errorCode,'connection_blocked')
+ await assert.rejects(restored.start({resume:true}),/BLOQUEADO/)
+ assert.equal(calls.length,1)
+})
