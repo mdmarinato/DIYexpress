@@ -53,6 +53,7 @@ function makeServer({crawler,checkout=createCheckout(),root=path.resolve(__dirna
    if(req.method==='GET'){
     if(url.pathname==='/api/session')return send(res,200,{token})
     if(url.pathname==='/api/status')return send(res,200,{...crawler.status(),stateRevision})
+    if(url.pathname==='/api/diagnostics')return send(res,200,crawler.diagnostics?.()||null)
     if(url.pathname==='/api/catalog')return send(res,200,crawler.catalog())
     if(url.pathname==='/api/visual-status')return send(res,200,visualService.status())
     if(url.pathname==='/api/state'){

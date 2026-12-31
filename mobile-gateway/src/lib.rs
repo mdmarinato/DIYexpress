@@ -148,6 +148,7 @@ pub fn allowed_route(method: &Method, route: &str) -> bool {
             "/" | "/Dashboard.html"
                 | "/api/session"
                 | "/api/status"
+                | "/api/diagnostics"
                 | "/api/catalog"
                 | "/api/state"
                 | "/api/visual-status"

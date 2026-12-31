@@ -13,6 +13,8 @@ fn origin_requires_https_or_exact_loopback() {
 #[test]
 fn gateway_has_small_explicit_route_and_action_surface() {
     assert!(allowed_route(&Method::GET, "/api/status"));
+    assert!(allowed_route(&Method::GET, "/api/diagnostics"));
+    assert!(!allowed_route(&Method::POST, "/api/diagnostics"));
     assert!(allowed_route(&Method::POST, "/api/variant"));
     assert!(!allowed_route(&Method::GET, "/src/app-state.json"));
     assert!(!allowed_route(&Method::GET, "/api/status?extra=1"));
