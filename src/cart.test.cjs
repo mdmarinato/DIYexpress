@@ -10,7 +10,7 @@ function fixture(overrides={}){
  let clicks=0,reads=0
  const state={url:'https://pt.aliexpress.com/item/12345678.html',price:'R$ 100,00',quantity:'1',quantityCount:1,
   selected:['DIP14'],overflow:false,buttonCount:1,buttonLabel:'Add to cart',...overrides}
- const handle={evaluate:async f=>f({isConnected:true,tagName:state.buttonTag||'BUTTON',disabled:state.buttonDisabled===true,type:state.buttonType||'button',innerText:state.buttonLabel,closest:()=>null,hasAttribute:k=>state.buttonAttribute===k}),click:async()=>{clicks++}}
+ const handle={evaluate:async f=>f({isConnected:true,tagName:state.buttonTag||'BUTTON',disabled:state.buttonDisabled===true,type:state.buttonType||'button',innerText:state.buttonLabel,closest:()=>null,checkVisibility:()=>!state.buttonInvisible,querySelectorAll:()=>[],hasAttribute:k=>state.buttonAttribute===k}),click:async()=>{clicks++}}
  const button={filter:()=>button,count:async()=>state.buttonCount,elementHandle:async()=>handle,isVisible:async()=>true,click:async()=>{clicks++}}
  const page={
   url:()=>state.url,
@@ -18,8 +18,8 @@ function fixture(overrides={}){
   getByRole:()=>button,
   evaluate:async()=>{reads++;const selected=state.changeAfter===reads?['wrong variant']:state.selected;return {groups:selected.length?[selected.map(label=>({label,selected:true,disabled:false}))]:[],overflow:state.overflow}},
   locator(selector){
-   if(selector.includes('price--current'))return {evaluateAll:async f=>f((state.prices||[state.price]).map(innerText=>({innerText,closest:()=>null}))),allInnerTexts:async()=>state.prices||[state.price]}
-   if(selector.includes('quantity'))return {count:async()=>state.quantityCount,inputValue:async()=>state.quantity}
+   if(selector.includes('price--current'))return {evaluateAll:async f=>f((state.prices||[state.price]).map(innerText=>({innerText,closest:()=>null,checkVisibility:()=>!state.priceInvisible,querySelectorAll:()=>state.priceHiddenDescendant?[{innerText:'R$ 100,00',closest:()=>null,checkVisibility:()=>false}]:[]}))),allInnerTexts:async()=>state.prices||[state.price]}
+   if(selector.includes('quantity'))return {count:async()=>state.quantityCount,inputValue:async()=>state.quantity,evaluateAll:async f=>f(Array.from({length:state.quantityCount},()=>({tagName:'INPUT',value:state.quantity,closest:()=>null,checkVisibility:()=>!state.quantityInvisible})))}
    return {count:async()=>0}
   }
  }
@@ -47,6 +47,14 @@ test('legacy cart refuses price-only evidence and repeats all selected-SKU and o
  const good=fixture()
  await add(good.page,typed)
  assert.equal(good.clicks(),1)
+})
+test('legacy add refuses visually hidden price, quantity or button evidence',async()=>{
+ const typed={...item,variant:'DIP14'}
+ for(const flags of [{priceInvisible:true},{priceHiddenDescendant:true},{quantityInvisible:true},{buttonInvisible:true}]){
+  const f=fixture(flags)
+  await assert.rejects(add(f.page,typed),/could not be verified/,JSON.stringify(flags))
+  assert.equal(f.clicks(),0)
+ }
 })
 test('legacy cart stops on challenge or traffic denial before any add click',async()=>{
  const typed={...item,variant:'DIP14'}
@@ -81,4 +89,31 @@ test('real DOM: legacy structured variant and visible quantity are required for 
   else await assert.rejects(add(page,typed))
   assert.equal(await page.evaluate(()=>window.clicks),Number(expected))
  }
+})
+
+test('real DOM: transparent or accessibility-hidden evidence cannot authorize add',{skip:!process.env.CHROME_PATH},async t=>{
+ const {chromium}=require('playwright-core')
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,args:process.platform==='linux'?['--no-sandbox']:[]})
+ t.after(()=>browser.close())
+ const page=await browser.newPage()
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<main>Controlled fixture</main>'}))
+ await page.goto('https://pt.aliexpress.com/item/12345678.html')
+ const content='<div class="sku-item--list"><div class="sku-item--item sku-item--selected" id="sku"><span>DIP14</span></div></div><div class="price--current" id="price"><span>R$ 100,00</span></div><div id="qty"><input type="number" value="1"></div><button id="add" onclick="window.clicks++">Add to cart</button>'
+ for(const selector of ['#sku','#sku span','#price','#price span','#qty','#add']){
+  await page.setContent(content+'<style>'+selector+'{opacity:0}</style>')
+  await page.evaluate(()=>{window.clicks=0})
+  await assert.rejects(add(page,{...item,variant:'DIP14'}),/could not be verified/)
+  assert.equal(await page.evaluate(()=>window.clicks),0,selector)
+ }
+ for(const selector of ['#sku','#price','#qty','#add']){
+  await page.setContent(content)
+  await page.locator(selector).evaluate(e=>e.setAttribute('aria-hidden','true'))
+  await page.evaluate(()=>{window.clicks=0})
+  await assert.rejects(add(page,{...item,variant:'DIP14'}),/could not be verified/)
+  assert.equal(await page.evaluate(()=>window.clicks),0,selector)
+ }
+ await page.setContent(content)
+ await page.evaluate(()=>{window.clicks=0})
+ await add(page,{...item,variant:'DIP14'})
+ assert.equal(await page.evaluate(()=>window.clicks),1)
 })

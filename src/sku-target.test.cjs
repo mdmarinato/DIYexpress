@@ -83,3 +83,26 @@ test('explicit SKU alternatives and contradictory dimensions/model/polarity are 
  ['universal PCB isolated pad perfboard 70x90mm 2.54mm','7x9 cm 2.54mm']
  ])assert(matchesTarget(parseTarget(q),label),label)
 })
+
+test('SKU snapshot refuses a transparent selected control or its hidden label',async()=>{
+ const {inspectSku,selectedSkuEvidence}=require('./sku-target.cjs')
+ const doc=global.document,style=global.getComputedStyle
+ try{
+  const g={}
+  const control={
+   className:'sku-item--item sku-item--selected',
+   getClientRects:()=>[{}],closest:s=>s.includes('data-role="sku-group"')?g:null,
+   contains:()=>false,getAttribute:()=>null,querySelectorAll:()=>[],
+   innerText:'DIP14',matches:()=>false,checkVisibility:()=>true,
+  }
+  global.document={body:{},documentElement:{},querySelectorAll:()=>[control]}
+  global.getComputedStyle=()=>({visibility:'visible',display:'block'})
+  const page={evaluate:async(f,args)=>f(args)}
+  assert.equal(selectedSkuEvidence(await inspectSku(page)).label,'DIP14')
+  control.checkVisibility=()=>false
+  assert.equal(selectedSkuEvidence(await inspectSku(page)),null,'transparent control is not selected evidence')
+  control.checkVisibility=()=>true
+  control.querySelectorAll=s=>s==='*'?[{innerText:'DIP14',closest:()=>null,getClientRects:()=>[{}],checkVisibility:()=>false}]:[]
+  assert.equal(selectedSkuEvidence(await inspectSku(page)),null,'transparent descendant text is not a visible label')
+ }finally{global.document=doc;global.getComputedStyle=style}
+})

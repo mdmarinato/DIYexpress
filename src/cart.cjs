@@ -46,6 +46,8 @@ async function verifiedAdd(page,item,check){
   const sku=selectedSkuEvidence(await inspectSku(page))
   if(sku?.label!==item.variant)manual()
   const prices=await page.locator('[class*="price--current"]:visible,[class*="price-default--current"]:visible,[data-role="product-current-price"]:visible').evaluateAll(nodes=>nodes.map(e=>{
+   const rendered=el=>!el.closest('[hidden],[aria-hidden="true"],[inert]')&&el.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true
+   if(!rendered(e)||Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!rendered(child)))return ''
    const before=e.previousSibling?.textContent?.trim()||'',after=e.nextSibling?.textContent?.trim()||''
    if(e.closest('s,del,dialog,form,[class*="recommend" i],[class*="shipping" i]')||
       /(?:from|a partir de|desde|save|discount|desconto|descuento|frete|shipping|env[ií]o|cupom|coupon|total)\s*:?$/i.test(before)||
@@ -53,8 +55,10 @@ async function verifiedAdd(page,item,check){
    return e.innerText
   }))
   const qty=page.locator('[class*="quantity" i] input:visible,[data-role="quantity"]:visible,input[type="number"]:visible')
+  const quantities=await qty.evaluateAll(nodes=>nodes.map(e=>e.tagName==='INPUT'&&
+   !e.closest('[hidden],[aria-hidden="true"],[inert]')&&e.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true?e.value:null))
   if(prices.length!==1||parsePrice(prices[0])!==item.price||/\//.test(prices[0])||
-     await qty.count()!==1||await qty.inputValue().catch(()=>null)!=='1')manual()
+     quantities.length!==1||quantities[0]!=='1')manual()
  }
  await validate()
  const button=page.getByRole('button',{name:/^(?:Add to cart|Adicionar ao carrinho|Añadir al carrito|Agregar al carrito)$/i}).filter({visible:true})
@@ -62,7 +66,10 @@ async function verifiedAdd(page,item,check){
  const handle=await button.elementHandle({timeout:1000})
  await validate()
  if(!await handle.evaluate(e=>e.isConnected&&e.tagName==='BUTTON'&&!e.disabled&&
-    !e.closest('form,a,[aria-disabled="true"],[inert]')&&!e.hasAttribute('form')&&!e.hasAttribute('formaction')&&e.type!=='reset'&&
+    e.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&
+    !Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&
+      (child.closest('[hidden],[aria-hidden="true"],[inert]')||child.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})!==true))&&
+    !e.closest('form,a,[aria-disabled="true"],[hidden],[aria-hidden="true"],[inert]')&&!e.hasAttribute('form')&&!e.hasAttribute('formaction')&&e.type!=='reset'&&
     /^(?:Add to cart|Adicionar ao carrinho|Añadir al carrito|Agregar al carrito)$/i.test(e.innerText.trim())))manual()
  await handle.click({timeout:3000})
 }

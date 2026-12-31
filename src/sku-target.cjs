@@ -104,7 +104,7 @@ const OPTION='[data-role="sku-option"],[role="radio"],[role="option"],[class*="s
 // Gather only visible SKU-specific controls. Native AliExpress hashed classes often omit a
 // named group; use their common immediate sibling container, never a surrounding product panel.
 function skuSnapshot({group,option}){
- const visible=e=>!e.closest('[hidden],[aria-hidden="true"],[inert]')&&!!e?.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none'
+ const visible=e=>!e.closest('[hidden],[aria-hidden="true"],[inert]')&&!!e.getClientRects().length&&e.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true
  const safe=e=>!e.closest('a,form,[class*="cart" i],[class*="checkout" i],[class*="recommend" i],[class*="related" i],[class*="review" i]')
  const all=Array.from(document.querySelectorAll(option))
  if(all.length>300)return {groups:[],overflow:true}
@@ -116,6 +116,9 @@ function skuSnapshot({group,option}){
   const g=owner(e);if(!g||g===document.body||g===document.documentElement)continue
   const native=e.className?.toString().includes('sku-item--')
   if(!e.closest(group)&&!native)continue
+  // CSS opacity and hidden descendant text can satisfy DOM 'visible' checks
+  // without presenting the selected option to the operator. Fail closed.
+  if(Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!visible(child))){incomplete=true;continue}
   const label=(e.getAttribute('title')||e.getAttribute('aria-label')||Array.from(e.querySelectorAll('[title]')).find(visible)?.getAttribute('title')||e.innerText||Array.from(e.querySelectorAll('img')).find(visible)?.alt||e.alt||'').trim()
   if(!label||label.length>120){incomplete=true;continue}
   const photos=(e.matches('img')?[e]:Array.from(e.querySelectorAll('img'))).filter(visible)
