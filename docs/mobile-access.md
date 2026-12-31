@@ -29,7 +29,7 @@ The host needs Node.js and Google Chrome in an interactive session; the optional
 
 ## Windows phone qualification
 
-Run these commands in **Command Prompt** inside a separate extracted candidate folder. Stop any other DIYexpress host first. The test uses a temporary workspace, the real Rust gateway and an empty local search reader. No marketplace, account, price or real cart is needed. Keep the pairing code on the host and use it only on the devices you authorize. Do not include it in a report.
+Run these commands in **Command Prompt** inside a separate extracted candidate folder. Stop any other DIYexpress host first. The test uses a temporary workspace, the real Rust gateway and an empty local search reader. No marketplace, account, price or real cart is needed. The trial skips your usual browser inventory and saved dashboard catalog. Its language setting is limited to that tab. Choose the language in the dashboard after pairing. Keep the pairing code on the host and use it only on the devices you authorize. Do not include it in a report.
 
 ### Android and iPhone on a trusted private network
 
@@ -60,6 +60,6 @@ Open `http://127.0.0.1:8787` on Android and pair. This loopback address only rea
 
 ## Verify
 
-Run Rust unit tests with `cargo test --locked --manifest-path mobile-gateway/Cargo.toml`, then the Node tests with `DIYEXPRESS_MOBILE_TEST_BIN` set to the compiled binary and `CHROME_PATH` to a Chromium executable. A trusted HTTPS reverse proxy and an actual iOS/Android device still require a real end-to-end test; browser compatibility checks do not imply App Store distribution or marketplace availability. The local build validated Chromium mobile viewport and installed public service-worker assets; Firefox/WebKit engine checks are included in CI because the local cloud environment could not launch Firefox or supply WebKit host dependencies. Camera capture on actual mobile devices is not verified. The existing PNG/JPEG file picker is available.
+Run Rust unit tests with `cargo test --locked --manifest-path mobile-gateway/Cargo.toml`, then the Node tests with `DIYEXPRESS_MOBILE_TEST_BIN` set to the compiled binary and `CHROME_PATH` to a Chromium executable. A trusted HTTPS reverse proxy and an actual iOS/Android device still require a real end-to-end test; browser compatibility checks do not imply App Store distribution or marketplace availability. The candidate was checked locally in Chromium, Firefox and WebKit. Browser viewport and touch emulation cannot verify a physical phone or a particular private network. Camera capture on actual mobile devices is not verified. The existing PNG/JPEG file picker is available.
 
 [Dependency notices](../mobile-gateway/THIRD_PARTY_NOTICES.txt) · [Install](install.md)

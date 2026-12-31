@@ -3,7 +3,7 @@
 // Install an empty reader and no checkout capability, even on the desktop.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 const {makeServer}=require('./server.cjs')
-const {createCrawler}=require('./crawler.cjs')
+const {createCrawler,renderDashboard}=require('./crawler.cjs')
 const {parseOptions,startUnified}=require('./mobile-host.cjs')
 
 function trialHost({launch=false}={}){
@@ -13,7 +13,8 @@ function trialHost({launch=false}={}){
  try{
   fs.mkdirSync(path.join(root,'src'))
   fs.cpSync(path.join(source,'mobile-assets'),path.join(root,'mobile-assets'),{recursive:true})
-  const html=fs.readFileSync(path.join(source,'Dashboard.html'),'utf8')
+  // A previous normal run may have embedded personal offers in Dashboard.html.
+  const html=renderDashboard([])
   if(!html.includes('<body>')||!html.includes('id="phoneTrial"'))throw Error('Build the dashboard before testing.')
   fs.writeFileSync(path.join(root,'Dashboard.html'),html.replace('<body>','<body data-phone-test>'))
   const crawler=createCrawler({file:path.join(root,'src','progress.json'),render:false,delay:0,reader:async()=>[]})

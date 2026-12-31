@@ -483,6 +483,21 @@ function productTasks(db,queries){
  return [...out.values()]
 }
 async function managedPage(ctx){const pages=ctx.pages();return pages.length===1&&pages[0].url()==='about:blank'&&!pages[0].isClosed()?pages[0]:ctx.newPage()}
+function renderDashboard(rows){
+ const template=fs.readFileSync(path.join(__dirname,'dashboard-template.html'),'utf8')
+ let html=template.replace('/*DADOS*/',()=>JSON.stringify(rows).replaceAll('<','\\u003c'))
+ if(html.includes('/*COUPONRULES*/')){const source=fs.readFileSync(path.join(__dirname,'coupon-rules.js'),'utf8');html=html.replace('/*COUPONRULES*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
+ if(html.includes('/*POSTALFORMAT*/')){const source=fs.readFileSync(path.join(__dirname,'postal-format.js'),'utf8');html=html.replace('/*POSTALFORMAT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
+ if(html.includes('/*SEARCHURL*/')){const source=fs.readFileSync(path.join(__dirname,'search-url.js'),'utf8');html=html.replace('/*SEARCHURL*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
+ if(html.includes('/*OPTIMIZER*/')){const source=fs.readFileSync(path.join(__dirname,'optimizer.js'),'utf8');html=html.replace('/*OPTIMIZER*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
+ if(html.includes('/*BOM*/')){const source=fs.readFileSync(path.join(__dirname,'bom.js'),'utf8');html=html.replace('/*BOM*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
+ if(html.includes('/*SOURCING*/')){const source=fs.readFileSync(path.join(__dirname,'sourcing.js'),'utf8');html=html.replace('/*SOURCING*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
+ if(html.includes('/*PROVIDERS*/')){const source=fs.readFileSync(path.join(__dirname,'providers.js'),'utf8');html=html.replace('/*PROVIDERS*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
+ if(html.includes('/*CIRCUIT*/')){const source=fs.readFileSync(path.join(__dirname,'circuit.js'),'utf8');html=html.replace('/*CIRCUIT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
+ if(html.includes('/*CHECKOUT*/'))html=html.replace('/*CHECKOUT*/',()=>fs.readFileSync(path.join(__dirname,'checkout-ui.js'),'utf8'))
+ if(html.includes('/*KIT*/')){const source=fs.readFileSync(path.join(__dirname,'kit.js'),'utf8');html=html.replace('/*KIT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
+ return html
+}
 function createCrawler({file=path.join(__dirname,'progress.json'),render=true,reader,delay=1400,onStatus,browserLauncher=require('./browser.cjs').openManaged}={}){
  const db=initial(file)
  const emptyMetrics=()=>({searchPages:0,requests:0,successes:0,failures:0,retries:0,verification:0,blocked:0,photos:0,offers:0,variantOffers:0,packOffers:0,startedAt:null,endedAt:null})
@@ -498,19 +513,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
  function save({checkpointOnly=false}={}){
   catalogRevision++;atomic(file,JSON.stringify(db))
   if(render&&!checkpointOnly){
-   const template=fs.readFileSync(path.join(__dirname,'dashboard-template.html'),'utf8')
-   let html=template.replace('/*DADOS*/',()=>JSON.stringify(catalog()).replaceAll('<','\\u003c'))
-   if(html.includes('/*COUPONRULES*/')){const source=fs.readFileSync(path.join(__dirname,'coupon-rules.js'),'utf8');html=html.replace('/*COUPONRULES*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
-   if(html.includes('/*POSTALFORMAT*/')){const source=fs.readFileSync(path.join(__dirname,'postal-format.js'),'utf8');html=html.replace('/*POSTALFORMAT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
-   if(html.includes('/*SEARCHURL*/')){const source=fs.readFileSync(path.join(__dirname,'search-url.js'),'utf8');html=html.replace('/*SEARCHURL*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
-   if(html.includes('/*OPTIMIZER*/')){const source=fs.readFileSync(path.join(__dirname,'optimizer.js'),'utf8');html=html.replace('/*OPTIMIZER*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
-   if(html.includes('/*BOM*/')){const source=fs.readFileSync(path.join(__dirname,'bom.js'),'utf8');html=html.replace('/*BOM*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
-   if(html.includes('/*SOURCING*/')){const source=fs.readFileSync(path.join(__dirname,'sourcing.js'),'utf8');html=html.replace('/*SOURCING*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
-   if(html.includes('/*PROVIDERS*/')){const source=fs.readFileSync(path.join(__dirname,'providers.js'),'utf8');html=html.replace('/*PROVIDERS*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
-   if(html.includes('/*CIRCUIT*/')){const source=fs.readFileSync(path.join(__dirname,'circuit.js'),'utf8');html=html.replace('/*CIRCUIT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
-   if(html.includes('/*CHECKOUT*/'))html=html.replace('/*CHECKOUT*/',()=>fs.readFileSync(path.join(__dirname,'checkout-ui.js'),'utf8'))
-   if(html.includes('/*KIT*/')){const source=fs.readFileSync(path.join(__dirname,'kit.js'),'utf8');html=html.replace('/*KIT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
-   atomic(path.join(__dirname,'../Dashboard.html'),html)
+   atomic(path.join(__dirname,'../Dashboard.html'),renderDashboard(catalog()))
   }
  }
  const catalog=()=>catalogFrom(db)
@@ -797,4 +800,4 @@ async function run(){
  finally{clearInterval(timer);rl.close()}
 }
 if(require.main===module)run().catch(e=>{console.error(terminalMessage(failureCode(e)));process.exitCode=1})
-module.exports={terminalMessage,failureCode,mergeMarketEvidence,managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog,productSnapshot,searchCardSnapshot,nextControl}
+module.exports={renderDashboard,terminalMessage,failureCode,mergeMarketEvidence,managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog,productSnapshot,searchCardSnapshot,nextControl}

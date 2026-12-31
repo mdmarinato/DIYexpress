@@ -105,10 +105,18 @@ async function trialCheck(engine,options,width){
   })
   await phone.goto(origin)
   assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  // A fresh ZIP still shares the normal gateway's browser origin.
+  const saved={quickBudget:'741',country:'CA',stock:{R1:11}}
+  await phone.evaluate(s=>{
+   localStorage.setItem('diyexpress.v3',JSON.stringify(s))
+   localStorage.setItem('diyexpress.language','es')
+  },saved)
   await phone.fill('#code',session.pair)
   await phone.tap('#pair button')
   await phone.waitForFunction(()=>document.querySelector('#connection')?.dataset.remote==='true')
   await phone.locator('#phoneTrial').waitFor()
+  assert.notEqual(await phone.inputValue('#quickBudget'),'741','test imported the normal budget')
+  assert.equal(await phone.inputValue('#quickCountry'),'BR')
   await phone.selectOption('#language','pt-BR')
   await phone.waitForFunction(()=>document.querySelector('#phoneTrial').innerText.includes('Teste de celular'))
   await phone.selectOption('#quickEquipment','Filtro')
@@ -124,10 +132,13 @@ async function trialCheck(engine,options,width){
   assert.ok(current.metrics.requests>0)
   await phone.reload()
   await phone.waitForFunction(()=>document.querySelector('#connection')?.dataset.remote==='true')
+  assert.equal(await phone.inputValue('#language'),'pt-BR')
   await phone.tap('#exit')
   await phone.locator('#code').waitFor({timeout:6000})
   assert.equal(await phone.evaluate(async()=> (await fetch('/api/session')).status),401)
   assert.deepEqual(errors,[])
+  assert.deepEqual(await phone.evaluate(()=>JSON.parse(localStorage.getItem('diyexpress.v3'))),saved)
+  assert.equal(await phone.evaluate(()=>localStorage.getItem('diyexpress.language')),'es')
   assert.deepEqual(unexpected,[])
  }finally{await browser?.close();session.stop()}
 }

@@ -60,6 +60,7 @@ async function main(){
   if(trial){
    const html=await (await request(mobile+'/',{headers:remoteHeaders})).text()
    assert.ok(html.includes('<body data-phone-test>'),'Expected the temporary phone workspace.')
+   assert.ok(html.includes('let rows=[],'),'Expected no previously embedded catalog.')
    const post=(url,origin,token,headers,body)=>request(url,{method:'POST',headers:{...headers,Origin:origin,'Content-Type':'application/json','X-DIYexpress-Session':token},body:JSON.stringify(body)})
    assert.equal((await post(desktop+'/api/checkout',desktop,desktopToken,{},{action:'open'})).status,400)
    assert.equal((await post(mobile+'/api/command',mobile,remote.token,remoteHeaders,{action:'start',term:'resistor'})).status,200)

@@ -6,6 +6,12 @@ This branch prepares a test build only. The published 4.0.1 tag, release metadat
 
 Use the [verification checklist](test-checklist.md) and record any device or network limitations separately from automated results.
 
+## Development checkpoints 30 and 31 (unreleased)
+
+Candidate archives must pass draft verification against Git. The Windows and Linux smoke checks run both launcher modes on the extracted build and require the trial dashboard to start without an embedded offer catalog. The previous stable download remains available.
+
+Both touch Chromium and WebKit initially restored a synthetic normal budget in the phone trial because the two launchers share a browser origin. A separate test on an extracted copy also exposed a prior catalog marker in the trial HTML. The trial now builds a clean dashboard, skips browser inventory storage, keeps language changes in the current tab and saves edits to its temporary host only. The marker check and the two browser regressions passed after the fix. Test again with existing local preferences before using a physical phone.
+
 ## Development checkpoint 29 (unreleased)
 
 Two explicit Windows launcher checks support qualification. The [phone test](mobile-access.md#windows-phone-qualification) runs a temporary workspace with no marketplace reader or checkout capability. The [public offer check](checkout.md#check-public-offers-without-a-cart) only reads catalog listings in an isolated context and reports unknown amounts as null. It is never invoked by the installer, CI or the mobile gateway.
