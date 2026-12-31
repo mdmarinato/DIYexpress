@@ -9,8 +9,8 @@ using System.Threading;
 using System.Windows.Forms;
 [assembly: AssemblyTitle("DIYexpress")]
 [assembly: AssemblyProduct("DIYexpress")]
-[assembly: AssemblyVersion("4.0.2.4")]
-[assembly: AssemblyFileVersion("4.0.2.4")]
+[assembly: AssemblyVersion("4.0.2.5")]
+[assembly: AssemblyFileVersion("4.0.2.5")]
 
 internal static class Launcher {
     private static string Local(string en, string pt, string es) {
@@ -78,7 +78,7 @@ internal static class Launcher {
                     catch { MessageBox.Show(url, "DIYexpress"); }
                 };
                 tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-                tray.Text = "DIYexpress 4.0.2 R4";
+                tray.Text = "DIYexpress 4.0.2 R5";
                 tray.DoubleClick += open;
                 menu.Items.Add(Local("Open", "Abrir", "Abrir"), null, open);
                 var quit = menu.Items.Add(Local("Quit", "Sair", "Salir"), null, delegate {
