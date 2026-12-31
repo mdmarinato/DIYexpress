@@ -270,7 +270,7 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
   if(t.id){
    if(u.pathname!='/item/'+t.id+'.html')continue
    const info=await p.evaluate(()=>{
-    const visible=a=>!!a.getClientRects().length&&getComputedStyle(a).visibility!=='hidden'&&getComputedStyle(a).display!=='none'&&!a.closest('[class*="recommend" i],[class*="related" i],[class*="review-list" i]')
+    const visible=a=>!!a.getClientRects().length&&getComputedStyle(a).visibility!=='hidden'&&getComputedStyle(a).display!=='none'&&!a.closest('[class*="recommend" i],[class*="related" i],[class*="review-list" i],[aria-hidden="true"],[hidden],[inert],dialog,[role="dialog"],[class*="address" i],[class*="account" i],[class*="login" i]')
     const pick=(s,max=120)=>Array.from(document.querySelectorAll(s)).filter(visible).map(a=>a.getAttribute('title')||a.alt||a.innerText||a.querySelector('img')?.alt).filter(Boolean).slice(0,35).map(s=>s.trim().slice(0,max))
     const picture=a=>a.currentSrc||a.src||a.getAttribute('data-src')||a.getAttribute('data-lazy-src')
     const gallery=Array.from(document.querySelectorAll('[class*="gallery"] img,[class*="slider"] img,[class*="sku-item"] img')).filter(visible).map(picture).filter(Boolean)
@@ -292,7 +292,26 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
     for(const spec of specifications)if(/^(?:pack(?:age)? (?:quantity|size|contents)|quantity per (?:pack|lot)|conteúdo (?:do pacote|da embalagem)|quantidade (?:por pacote|por lote|da embalagem|do pacote)|cantidad por paquete)$/i.test(spec.name.trim()))quantityTexts.push(spec.name+': '+spec.value)
     const descriptionNodes=Array.from(document.querySelectorAll('[data-role="product-description"],[class*="product-description--content"],[class*="description--content"],#product-description')).filter(visible)
     const description=descriptionNodes.filter(a=>!descriptionNodes.some(other=>other!==a&&a.contains(other))).map(a=>a.innerText).filter(Boolean).join(' ').slice(0,4000)
-    const prices=Array.from(document.querySelectorAll('[class*="price--current"],[class*="price-default--current"],[class*="product-price-value"],[class*="product-price--current"],[data-role="product-current-price"],[data-testid="product-price"],[class*="price-current"],[class*="product-price"] [class*="current"],[itemprop="price"]')).filter(a=>visible(a)&&getComputedStyle(a).visibility!=='hidden'&&!a.closest('[class*="recommend"],[class*="related"]')).map(a=>a.innerText).filter(Boolean);return {name:pick('h1',460)[0],description,stockTexts,quantityTexts,selectedMarkers,extractionEvidence:{visibleQualityFields:Object.values(quality).filter(a=>a.length).length,visibleSpecifications:specifications.length,visibleDescription:Number(!!description),visiblePriceFields:prices.length},priceCandidates:prices,options:pick('[class*="sku-item"] [title],[class*="sku-item"] img,[class*="sku-item--text"]'),shop:pick('[class*="store--name"],[class*="store-info--name"],[data-role="seller-name"]')[0],image,images:gallery,selectedVariant,shippingText,taxText,totalText,quality,specifications}
+    // Sites often render "from" and "/piece" outside the element
+    // containing the number. Read those adjacent qualifiers before pricing.
+    const neighbor=(e,dir)=>{
+     for(let node=e[dir];node;node=node[dir]){
+      const text=node.nodeType===3?node.textContent:node.nodeType===1&&visible(node)?node.innerText:null
+      if(text?.trim())return text.trim()
+     }
+     return ''
+    }
+    const scopedPrice=a=>{
+     if(!visible(a)||a.closest('s,del,strike,[class*="coupon" i],[class*="shipping" i],[class*="delivery" i],[class*="discount" i],[class*="tax--" i],[class*="total--" i],[class*="installment" i],[class*="original-price" i],[class*="cart--" i]')||getComputedStyle(a).textDecorationLine.includes('line-through'))return ''
+     const before=neighbor(a,'previousSibling'),after=neighbor(a,'nextSibling')
+     if(/(?:^|\s)(?:from|a partir de|desde|save|discount|desconto|descuento|economize|frete|shipping|env[ií]o|coupon|cup[oó]n|cupom|tax|impostos?|total)\s*:?\s*$/i.test(before))return ''
+     if(/^(?:[-–—]|to\b|a\b|até\b)\s*(?:R\$|BRL|\d)/i.test(after))return ''
+     if(/^(?:\/|per\b|por\b)/i.test(after))return a.innerText+' '+after.replace(/^(?:per|por)\b/i,'/')
+     if(/^(?:each|cada)\b/i.test(after))return a.innerText+' /piece'
+     return a.innerText
+    }
+    const prices=Array.from(document.querySelectorAll('[class*="price--current"],[class*="price-default--current"],[class*="product-price-value"],[class*="product-price--current"],[data-role="product-current-price"],[data-testid="product-price"],[class*="price-current"],[class*="product-price"] [class*="current"],[itemprop="price"]')).map(scopedPrice).filter(Boolean)
+    return {name:pick('h1',460)[0],description,stockTexts,quantityTexts,selectedMarkers,extractionEvidence:{visibleQualityFields:Object.values(quality).filter(a=>a.length).length,visibleSpecifications:specifications.length,visibleDescription:Number(!!description),visiblePriceFields:prices.length},priceCandidates:prices,options:pick('[class*="sku-item"] [title],[class*="sku-item"] img,[class*="sku-item--text"]'),shop:pick('[class*="store--name"],[class*="store-info--name"],[data-role="seller-name"]')[0],image,images:gallery,selectedVariant,shippingText,taxText,totalText,quality,specifications}
    })
    if(info.name&&(info.price||explicitPrice(info.priceCandidates)||i>=8)){
     const sku=await inspectSku(p),allOptions=sku.groups.flat(),selection=selectedSkuEvidence(sku)
@@ -328,7 +347,7 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
     // Observe a stable full selection/price snapshot across polls and allow
     // deferred store warnings to render before accepting it. No extra
     // navigation, link click or network fetch is made during these checks.
-    const snapshot=JSON.stringify([info.selectedVariant,info.priceEvidence,visiblePrice,info.quantityTexts,info.selectedVariantImage])
+    const snapshot=JSON.stringify([info.selectedVariant,info.priceEvidence,visiblePrice,info.quantityTexts,info.stockTexts,info.selectedVariantImage])
     stableSnapshots=snapshot===lastSnapshot?stableSnapshots+1:1;lastSnapshot=snapshot
     if(i<2||stableSnapshots<2)continue
     await guard(p)
@@ -347,6 +366,8 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
      }
     }
     if(requested&&!verified)info.shippingText=info.taxText=info.totalText=null
+    // Recheck item identity after asynchronous OCR and SKU changes.
+    if((await guard(p)).pathname!=='/item/'+t.id+'.html')throw Error('Sem dados legíveis')
     return tidyDetails({...info,collectorRevision:COLLECTOR_REVISION,targetEvidence,...locationEvidence()})
    }
   }

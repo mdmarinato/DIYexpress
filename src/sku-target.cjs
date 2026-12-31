@@ -102,24 +102,26 @@ const OPTION='[data-role="sku-option"],[role="radio"],[role="option"],[class*="s
 // Gather only visible SKU-specific controls. Native AliExpress hashed classes often omit a
 // named group; use their common immediate sibling container, never a surrounding product panel.
 function skuSnapshot({group,option}){
- const visible=e=>!!e?.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none'
+ const visible=e=>!e.closest('[hidden],[aria-hidden="true"],[inert]')&&!!e?.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none'
  const safe=e=>!e.closest('a,form,[class*="cart" i],[class*="checkout" i],[class*="recommend" i],[class*="related" i],[class*="review" i]')
  const all=Array.from(document.querySelectorAll(option))
  if(all.length>300)return {groups:[],overflow:true}
  const nodes=all.filter(e=>visible(e)&&safe(e)&&(e.closest(group)||e.className?.toString().includes('sku-item--'))&&!all.some(other=>other!==e&&other.contains(e)&&visible(other)&&safe(other)))
  const owner=e=>e.closest(group)||e.parentElement
+ let incomplete=false
  const groups=new Map()
  for(const e of nodes){
   const g=owner(e);if(!g||g===document.body||g===document.documentElement)continue
   const native=e.className?.toString().includes('sku-item--')
   if(!e.closest(group)&&!native)continue
-  const label=(e.getAttribute('title')||e.getAttribute('aria-label')||e.querySelector('[title]')?.getAttribute('title')||e.innerText||e.querySelector('img')?.alt||e.alt||'').trim()
-  if(!label||label.length>120)continue
-  const image=e.matches('img')?e:e.querySelector('img')
+  const label=(e.getAttribute('title')||e.getAttribute('aria-label')||Array.from(e.querySelectorAll('[title]')).find(visible)?.getAttribute('title')||e.innerText||Array.from(e.querySelectorAll('img')).find(visible)?.alt||e.alt||'').trim()
+  if(!label||label.length>120){incomplete=true;continue}
+  const photos=(e.matches('img')?[e]:Array.from(e.querySelectorAll('img'))).filter(visible)
+  const image=photos.length===1?photos[0]:null
   const info={index:all.indexOf(e),label,disabled:e.matches('[disabled],[aria-disabled="true"]')||/disabled|sold-out|unavailable/i.test(e.className),selected:e.matches('[aria-selected="true"],[aria-checked="true"],[aria-pressed="true"],[data-selected="true"]')||/(?:--selected(?:--|\b)|--active(?:--|\b)|\bselected\b)/.test(e.className),image:image?.currentSrc||image?.src||image?.getAttribute('data-src')||null}
   if(!groups.has(g))groups.set(g,[]);groups.get(g).push(info)
  }
- return {groups:[...groups.values()].filter(x=>x.length),overflow:groups.size>20}
+ return {groups:[...groups.values()].filter(x=>x.length),overflow:incomplete||groups.size>20}
 }
 async function inspectSku(page){const result=await page.evaluate(skuSnapshot,{group:GROUP,option:OPTION});return Array.isArray(result?.groups)?result:{groups:[],overflow:true}}
 function exactTitle(t,title){
