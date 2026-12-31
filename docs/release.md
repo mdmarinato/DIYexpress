@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 16 (unreleased)
+
+Optional OCR price capture now retains the same bounded nested price qualification context before taking a screenshot. A starting-price, unit, range or installment qualifier outside the numeric node prevents even a display-hint crop. CSS line-through on the visible price or examined price wrapper also prevents capture. The earlier privacy, viewport, overlap, challenge, rendering and size checks remain conservative; OCR is still an optional local price hint, never a verified lot or delivered price.
+
+**Local verification:** checkpoint 15 sent a nested amount with an outer "From" qualifier to the synthetic screenshot and OCR counters and returned an apparent price hint. The corrected serialized gate rejects nested qualifiers and struck prices before either counter is invoked, preserving a simple visible counterpart. Targeted product/OCR suite: 8 passed, 13 browser/optional skips. Full available Node suite: 276/393 passed, 117 optional/browser skipped, zero failures, plus 15 analytical software/model checks. Repository checks and deterministic offline build passed. A controlled Chromium case covers nested price wrappers and CSS strike-through, but local Chromium and real optional OCR are unavailable. No actual page pixels, real marketplace data, account, cart, order, payment, Windows runtime or physical build was used. Published releases remain unchanged.
+
 ## Development checkpoint 15 (unreleased)
 
 The product price reader and shared cart add check now look through bounded nested price wrappers before interpreting the amount. A per-piece qualifier outside the numeric span remains a unit price, not a pack price; starting-price, installment and range qualifications stay unresolved. Explicit lot pricing is retained in product observations, while the assisted add still requires one exact unqualified selected-pack BRL amount. Hidden text, selected SKU and one-pack checks remain in place. Collector revision 7 enables reinspection on the next requested quote without erasing history or starting a live request.

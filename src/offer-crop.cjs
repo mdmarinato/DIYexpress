@@ -17,9 +17,18 @@ function isolatedPrice(e){
  if(Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!rendered(child)))return false
  if(Array.from(document.querySelectorAll('dialog,[role="dialog"],[aria-modal="true"],input[type=password],iframe[src*="captcha" i],iframe[src*="login" i],#nocaptcha,[class*="captcha" i]')).some(shown))return false
  if(!/^(?:R\$|BRL)?[\s.,\d]*$/i.test(e.innerText.trim())||/\d{7}/.test(e.innerText))return false
- const adjacent=node=>node?.nodeType===3?node.textContent.trim():node&&shown(node)?node.innerText?.trim()||'':''
- if(/(?:from|a partir de|desde|shipping|frete|env[ií]o|desconto|discount)\s*:?$/i.test(adjacent(e.previousSibling)))return false
- if(/^(?:\/|per\b|por\b|each\b|cada\b|[-–—]\s*(?:R\$|BRL|\d))/i.test(adjacent(e.nextSibling)))return false
+ const adjacent=(el,dir)=>{for(let n=el[dir];n;n=n[dir]){const value=n.nodeType===3?n.textContent:n.nodeType===1&&shown(n)?n.innerText:'';if(value?.trim())return value.trim()}return ''}
+ let scope=null
+ for(let parent=e.parentElement,depth=0;parent&&depth<4&&!['BODY','HTML','MAIN'].includes(parent.tagName);parent=parent.parentElement,depth++)if(parent.matches?.('[class*="price" i],[data-role*="price" i],[data-testid*="price" i]'))scope=parent
+ // Never crop just the number while excluding a nearby unit, installment
+ // or starting-price qualification. Keep all prior isolation checks.
+ for(let node=e,depth=0;node&&depth<5&&!['BODY','HTML','MAIN'].includes(node.tagName);node=node.parentElement,depth++){
+  const before=adjacent(node,'previousSibling'),after=adjacent(node,'nextSibling')
+  if(String(getComputedStyle(node).textDecorationLine||'').includes('line-through')||
+     /(?:from|starting (?:at|from)|a partir de|desde|shipping|frete|env[ií]o|desconto|discount|coupon|cupom|tax|impostos?|total)\s*:?$/i.test(before)||
+     /^(?:\/|per\b|por\b|each\b|cada\b|[-–—]|(?:to|a|até)\s+(?:R\$|BRL|\d)|\d+\s*[x×]|(?:in|em|en)\s+\d+\s*(?:[x×]|installments?|parcelas?|cuotas?)|monthly\b|mensal\b|mensual\b|installments?\b|parcelas?\b|cuotas?\b)/i.test(after))return false
+  if(node===scope)break
+ }
  const b=e.getBoundingClientRect()
  if(!b.width||!b.height||b.width>700||b.height>220||b.left<0||b.top<0||b.right>innerWidth||b.bottom>innerHeight)return false
  const nodes=document.body.querySelectorAll('*')

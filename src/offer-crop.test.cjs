@@ -35,13 +35,14 @@ test('real optional OCR reads a rendered current-price crop locally',{skip:!chro
 
 // Exercise the actual serialized visibility gate; the screenshot and OCR
 // counters are synthetic and never capture real pixels or contact a service.
-test('a layout-visible transparent price never reaches screenshot or OCR',async()=>{
+function syntheticCropFixture(flags={}){
  const vm=require('node:vm')
- function fixture(flags={}){
   let captures=0,analyses=0
   const bounds={left:20,top:20,right:140,bottom:70,width:120,height:50}
   const element={
-   isConnected:true,innerText:'R$ 12,90',getClientRects:()=>[{}],getBoundingClientRect:()=>bounds,
+   isConnected:true,tagName:'DIV',innerText:'R$ 12,90',
+   parentElement:flags.context?{tagName:'DIV',previousSibling:flags.context.before?{nodeType:3,textContent:flags.context.before}:null,nextSibling:flags.context.after?{nodeType:3,textContent:flags.context.after}:null,parentElement:null,matches:()=>true}:null,
+   getClientRects:()=>[{}],getBoundingClientRect:()=>bounds,
    closest:selector=>flags.hidden&&selector.includes('[aria-hidden="true"]')?{}:null,
    querySelector:()=>null,checkVisibility:()=>!flags.transparent,
    querySelectorAll:()=>flags.hiddenChild?[{innerText:'R$ 12,90',getClientRects:()=>[{}],closest:()=>null,checkVisibility:()=>false}]:[],
@@ -49,19 +50,20 @@ test('a layout-visible transparent price never reaches screenshot or OCR',async(
   }
   const document={body:{querySelectorAll:()=>[element]},querySelectorAll:()=>[]}
   const candidate={isVisible:async()=>true,boundingBox:async()=>bounds,
-   evaluate:async fn=>vm.runInNewContext('('+fn.toString()+')(element)',{element,document,innerWidth:800,innerHeight:600,getComputedStyle:()=>({visibility:'visible'})},{timeout:1000}),
+   evaluate:async fn=>vm.runInNewContext('('+fn.toString()+')(element)',{element,document,innerWidth:800,innerHeight:600,getComputedStyle:n=>({visibility:'visible',textDecorationLine:flags.struck&&n===element?'line-through':'none'})},{timeout:1000}),
    screenshot:async()=>{captures++;return Buffer.from([1,2,3])}}
   const loc={count:async()=>1,nth:()=>({elementHandle:async()=>candidate})}
   const page={locator:()=>loc},ocr={status:()=>({ocr:{ready:true}}),analyse:async()=>{analyses++;return {engineStatus:{ocr:'ok'},extractedMarkings:[{text:'R$ 12,90',confidence:96}]}}}
   return {page,ocr,captures:()=>captures,analyses:()=>analyses}
- }
+}
+test('a layout-visible transparent price never reaches screenshot or OCR',async()=>{
  for(const flags of [{transparent:true},{hidden:true},{hiddenChild:true}]){
-  const f=fixture(flags)
+  const f=syntheticCropFixture(flags)
   assert.deepEqual(await readVisiblePriceCrop(f.page,{ocr:f.ocr,guard:async()=>{}}),{state:'not_found'})
   assert.equal(f.captures(),0)
   assert.equal(f.analyses(),0)
  }
- const f=fixture()
+ const f=syntheticCropFixture()
  assert.deepEqual(await readVisiblePriceCrop(f.page,{ocr:f.ocr,guard:async()=>{}}),{state:'observed',priceCents:1290,confidence:96})
  assert.equal(f.captures(),1)
  assert.equal(f.analyses(),1)
@@ -81,6 +83,35 @@ test('real DOM: transparent crop or hidden price fragments never invoke OCR',{sk
  assert.deepEqual(await readVisiblePriceCrop(page,{ocr,guard}),{state:'not_found'})
  assert.equal(calls,0)
  await page.setContent(markup)
+ assert.deepEqual(await readVisiblePriceCrop(page,{ocr,guard}),{state:'observed',priceCents:1290,confidence:95})
+ assert.equal(calls,1)
+}))
+
+test('OCR refuses a nested starting, per-unit, installment or struck price before capture',async()=>{
+ for(const flags of [{context:{before:'From'}},{context:{after:'/ pieza'}},{context:{after:'12x'}},{context:{after:'per month'}},{context:{after:'to BRL 99.00'}},{struck:true}]){
+  const f=syntheticCropFixture(flags)
+  assert.deepEqual(await readVisiblePriceCrop(f.page,{ocr:f.ocr,guard:async()=>{}}),{state:'not_found'},JSON.stringify(flags))
+  assert.equal(f.captures(),0)
+  assert.equal(f.analyses(),0)
+ }
+ const f=syntheticCropFixture({context:{after:'Shipping BRL 5.00'}})
+ assert.equal((await readVisiblePriceCrop(f.page,{ocr:f.ocr,guard:async()=>{}})).state,'observed')
+ assert.equal(f.captures(),1)
+})
+
+test('real DOM: nested qualified and struck price crops are refused before OCR',{skip:!chrome},()=>fixture('',async page=>{
+ let calls=0
+ const ocr={status:()=>({ocr:{ready:true}}),analyse:async()=>{calls++;return ocrResult('R$ 12,90')}}
+ const guard=async()=>{}
+ const markup=tail=>'<div class="price--container"><span class="price-wrapper"><span class="price-inner"><span data-role="product-current-price" style="display:inline-block;width:130px;height:30px">R$ 12,90</span></span></span><small>'+tail+'</small></div>'
+ for(const qualifier of ['/ pieza','12x','per month','to BRL 99.00']){
+  await page.setContent(markup(qualifier))
+  assert.deepEqual(await readVisiblePriceCrop(page,{ocr,guard}),{state:'not_found'})
+ }
+ await page.setContent(markup('')+'<style>.price-wrapper{text-decoration:line-through}</style>')
+ assert.deepEqual(await readVisiblePriceCrop(page,{ocr,guard}),{state:'not_found'})
+ assert.equal(calls,0)
+ await page.setContent(markup(''))
  assert.deepEqual(await readVisiblePriceCrop(page,{ocr,guard}),{state:'observed',priceCents:1290,confidence:95})
  assert.equal(calls,1)
 }))
