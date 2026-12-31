@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 25 (unreleased)
+
+The first Linux CI run on the 23-checkpoint handoff reported four failures. The stale coupon fixture is covered in checkpoint 24. The remaining regressions affected visible shipping and tax next to a current price, and metric board dimensions mistaken for installments. The extractor keeps explicitly labelled fees separate from a preceding standalone product price. It only exempts a separate SKU group made entirely of metric dimensions from the installment check. Conflicting prices, unlabeled adjacent monetary amounts and installment text remain unresolved.
+
+Controlled Chromium checks now pass for the nine-part Loaded RC ladder, two ambiguous prices with a separate explicit tax, transparent fields, and the new dimension and fee boundaries. The managed transport startup test now navigates to an intercepted HTTPS fixture, permitting a real navigation test on Chromium installations with top-level data URLs disabled by policy. Local offline file tests use the Playwright Chromium build specified by CI. No browser policy was modified.
+
 ## Development checkpoint 24 (unreleased)
 
 The desktop coupon trial binds the exact input, nearby native Apply button and container before typing. It rechecks the controls, visible caption and reconciled BRL summary before dispatch. A button that becomes enabled on input is supported. Replaced controls, changed amounts, hidden labels and ambiguous notices stop automation. A cloned banner with the same normalized wording is stale. Two matching samples must agree before continuing.

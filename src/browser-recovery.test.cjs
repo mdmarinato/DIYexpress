@@ -3,13 +3,22 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {openManaged,chromeError}=require('./browser.cjs')
 const {createCrawler,managedPage,terminalMessage}=require('./crawler.cjs')
 const chrome=process.env.CHROME_PATH
+// A routed HTTPS document exercises real navigation even on installations
+// where administrative policy disables top-level data URLs.
+async function startupDocument(page,title){
+ const url='https://startup.invalid/fixture'
+ await page.route('**/*',route=>route.request().url()===url?
+  route.fulfill({contentType:'text/html',body:'<h1>'+title+'</h1>'}):route.abort())
+ await page.goto(url)
+ assert.equal(page.url(),url)
+ assert.equal(await page.textContent('h1'),title)
+}
 test('managed browser uses a private persistent pipe and navigates the first existing blank page',{skip:!chrome},async()=>{
  const s=await openManaged({executable:chrome,headless:true})
  try{
   assert.equal(s.transport,'pipe');assert.equal(s.isConnected(),true);assert(fs.existsSync(s.profile));assert.equal(s.context.pages().length,1)
   const page=await managedPage(s.context);assert.equal(page.url(),'about:blank');assert.equal(s.context.pages().length,1)
-  await page.goto('data:text/html,<h1>DIYexpress startup fixture</h1>')
-  assert.equal(await page.textContent('h1'),'DIYexpress startup fixture')
+  await startupDocument(page,'DIYexpress startup fixture')
  }finally{await s.close()}
  assert.equal(s.isConnected(),false);assert(!fs.existsSync(s.profile))
 })
@@ -87,7 +96,7 @@ test('the audio Drone preset executes all 13 discovery terms through the actual 
 
 test('Windows installed Google Chrome can establish the same private managed transport',{skip:process.platform!=='win32'||!process.env.DIYEXPRESS_SYSTEM_CHROME,timeout:90000},async()=>{
  const s=await openManaged({executable:process.env.DIYEXPRESS_SYSTEM_CHROME,headless:true})
- try{assert(s.isConnected());const p=await managedPage(s.context);await p.goto('data:text/html,<h1>Windows Chrome recovery</h1>');assert.equal(await p.textContent('h1'),'Windows Chrome recovery')}finally{await s.close()}
+ try{assert(s.isConnected());const p=await managedPage(s.context);await startupDocument(p,'Windows Chrome recovery')}finally{await s.close()}
 })
 
 test('visible marketplace Chrome keeps the Chromium sandbox enabled',async()=>{

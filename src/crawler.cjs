@@ -245,9 +245,20 @@ function productSnapshot(){
     const selectedMarkers=[...new Set(pick('[data-role="sku-option"][aria-selected="true"],[data-role="sku-option"][aria-checked="true"],[class*="sku-item"][aria-selected="true"],[class*="sku-item"][aria-checked="true"],[class*="sku-item--selected"],[class*="sku-item--active"],[class*="sku-property"] [aria-selected="true"],[class*="sku-property"] [aria-checked="true"]'))],selectedVariant=selectedMarkers.join(' / ')
     // Pricing fields are evidence only in their rendered context. Do not
     // prefer a title attribute or truncate away a visible qualification.
+    const currentPriceSelector='[class*="price--current"],[class*="price-default--current"],[class*="product-price-value"],[class*="product-price--current"],[data-role="product-current-price"],[data-testid="product-price"],[class*="price-current"],[class*="product-price"] [class*="current"],[itemprop="price"]'
     const feeText=(selector,context,label)=>{
      const values=new Set(),qualifier=/^(?:over\b|above\b|from\b|a partir de\b|desde\b|acima\b|mais de\b|minimum\b|m[ií]nimo\b|para (?:compras|pedidos)\b|(?:en|por) (?:compras|pedidos)\b|(?:for|on) (?:orders?|purchases?)\b|superior(?:es)?\b|per\b|por\b|\/|each\b|cada\b|estimated\b|estimad[oa]s?\b|calculad[oa]s?\b|calculated\b|depending\b|dependendo\b|if\b|when\b|se\b|si\b|only\b|somente\b|apenas\b|solo\b|eligible\b|condicionad[oa]\b|(?:R\$|BRL)\s*\d)/i
-     const adjacent=(el,dir)=>{for(let n=el[dir];n;n=n[dir]){const text=n.nodeType===3?n.textContent:n.nodeType===1&&readable(n)?n.innerText:'';if(text?.trim())return text.trim()}return ''}
+     const adjacent=(el,dir)=>{
+      for(let n=el[dir];n;n=n[dir]){
+       const text=n.nodeType===3?n.textContent:n.nodeType===1&&readable(n)?n.innerText:''
+       if(!text?.trim())continue
+       // An independent current product price preceding a labelled fee is
+       // not a second fee amount. Unlabelled adjacent amounts remain unsafe.
+       if(dir==='previousSibling'&&n.nodeType===1&&n.matches(currentPriceSelector)&&/^(?:R\$|BRL)\s*\d+(?:[.,]\d{2})?$/i.test(text.trim()))return ''
+       return text.trim()
+      }
+      return ''
+     }
      for(const field of document.querySelectorAll(selector)){
       if(!readable(field))continue
       let scope=field
@@ -282,6 +293,10 @@ function productSnapshot(){
     const neighbor=(e,dir)=>{
      for(let node=e[dir];node;node=node[dir]){
       const text=node.nodeType===3?node.textContent:node.nodeType===1&&visible(node)?node.innerText:null
+      // A separate SKU list containing only metric dimensions (3x5cm,
+      // 7x9cm) must not be misread as an installment count (3x BRL ...).
+      if(node.nodeType===1&&node.matches('[class*="sku-item--list"],[data-role="sku-group"]')&&readable(node)&&
+         /^(?:\s*\d{1,4}\s*[x×]\s*\d{1,4}\s*(?:cm|mm)\s*)+$/i.test(text))return ''
       if(text?.trim())return text.trim()
      }
      return ''
@@ -304,7 +319,7 @@ function productSnapshot(){
      }
      return a.innerText+(suffix?' '+suffix:'')
     }
-    const priceFields=Array.from(document.querySelectorAll('[class*="price--current"],[class*="price-default--current"],[class*="product-price-value"],[class*="product-price--current"],[data-role="product-current-price"],[data-testid="product-price"],[class*="price-current"],[class*="product-price"] [class*="current"],[itemprop="price"]')).map(scopedPrice)
+    const priceFields=Array.from(document.querySelectorAll(currentPriceSelector)).map(scopedPrice)
     const ambiguousPriceFields=priceFields.filter(value=>value===false).length,priceAmbiguous=ambiguousPriceFields>0,prices=priceAmbiguous?[]:priceFields.filter(Boolean)
     return {name:pick('h1',460)[0],description,stockTexts,quantityTexts,selectedMarkers,extractionEvidence:{visibleQualityFields:Object.values(quality).filter(a=>a.length).length,visibleSpecifications:specifications.length,visibleDescription:Number(!!description),visiblePriceFields:prices.length,ambiguousPriceFields},priceAmbiguous,priceCandidates:prices,options:pick('[class*="sku-item"] [title],[class*="sku-item"] img,[class*="sku-item--text"]'),shop:pick('[class*="store--name"],[class*="store-info--name"],[data-role="seller-name"]')[0],image,images:gallery,selectedVariant,shippingText,taxText,totalText,quality,specifications}
 }

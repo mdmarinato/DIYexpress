@@ -262,3 +262,20 @@ test('real DOM: mixed qualified and unqualified current-price fields remain unre
  assert.equal(same.priceAmbiguous,false)
  assert.equal(explicitPrice(same.priceCandidates),'R$ 2,00')
 })
+
+test('real DOM: dimensional SKU choices and standalone current prices do not qualify neighboring amounts',{skip:!chrome},async t=>{
+ const page=await pageFor(t),{productSnapshot}=require('./crawler.cjs'),{explicitPrice}=require('./offer-data.cjs')
+ const capture=async body=>{await page.setContent('<h1>PCB</h1>'+body);return page.evaluate(productSnapshot)}
+ const price='<div class="price--current">R$ 7,00</div>',tax='<div class="tax--info">Impostos: R$ 2,50</div>'
+ for(const group of ['class="sku-item--list"','data-role="sku-group"']){
+  const dimensions='<div '+group+'><div>3x5cm</div><div>70 × 90 mm</div></div>'
+  assert.equal(explicitPrice((await capture(price+dimensions)).priceCandidates),'R$ 7,00')
+ }
+ assert.equal((await capture(price+tax)).taxText,'Impostos: R$ 2,50')
+ for(const suffix of ['<div>3x R$ 7,00</div>','<div data-role="sku-group">3x R$ 7,00</div>','<div class="sku-item--list">3x5cm 12x</div>']){
+  assert.equal(explicitPrice((await capture(price+suffix)).priceCandidates),'')
+ }
+ for(const body of ['<small>R$ 50,00</small>'+tax,price+'<small>over BRL 50</small>'+tax,tax+'<small>R$ 1,00</small>']){
+  assert.equal((await capture(body)).taxText,null)
+ }
+})
