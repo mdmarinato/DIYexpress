@@ -5,7 +5,7 @@ const {searchUrl}=require('./search-url.js')
 const categories=fs.readFileSync(path.join(__dirname,'search-queries.txt'),'utf8').trim().split(/\r?\n/).map(s=>{
  const [group,pt,en]=s.split('|');return {group,pt,en}
 })
-const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=6
+const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=7
 const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis,packQuantityEvidence,reconcileDelivered}=require('./offer-data.cjs')
 const {applyDestination,observeMarket,destinationSummary,guard:storeGuard,observeResponse}=require('./market-locale.cjs')
 const {parseTarget,relevantTitle,discoveryScore,chooseSku,inspectSku,selectedSkuEvidence,exactTitle}=require('./sku-target.cjs')
@@ -288,12 +288,20 @@ function productSnapshot(){
     }
     const scopedPrice=a=>{
      if(!readable(a)||a.closest('s,del,strike,[class*="coupon" i],[class*="shipping" i],[class*="delivery" i],[class*="discount" i],[class*="tax--" i],[class*="total--" i],[class*="installment" i],[class*="original-price" i],[class*="cart--" i]')||getComputedStyle(a).textDecorationLine.includes('line-through'))return ''
-     const before=neighbor(a,'previousSibling'),after=neighbor(a,'nextSibling')
-     if(/(?:^|\s)(?:from|a partir de|desde|save|discount|desconto|descuento|economize|frete|shipping|env[ií]o|coupon|cup[oó]n|cupom|tax|impostos?|total)\s*:?\s*$/i.test(before))return ''
-     if(/^(?:[-–—]|to\b|a\b|até\b)\s*(?:R\$|BRL|\d)/i.test(after))return ''
-     if(/^(?:\/|per\b|por\b)/i.test(after))return a.innerText+' '+after.replace(/^(?:per|por)\b/i,'/')
-     if(/^(?:each|cada)\b/i.test(after))return a.innerText+' /piece'
-     return a.innerText
+     let suffix=''
+     let scope=null
+     for(let parent=a.parentElement,depth=0;parent&&depth<4&&!['BODY','HTML','MAIN'].includes(parent.tagName);parent=parent.parentElement,depth++)if(parent.matches?.('[class*="price" i],[data-role*="price" i],[data-testid*="price" i]'))scope=parent
+     // Unit/range/installment qualifiers often live beside an inner amount
+     // wrapper, rather than immediately beside the numeric span.
+     for(let node=a,depth=0;node&&depth<5&&!['BODY','HTML','MAIN'].includes(node.tagName);node=node.parentElement,depth++){
+      const before=neighbor(node,'previousSibling'),after=neighbor(node,'nextSibling')
+      if(/(?:^|\s)(?:from|starting (?:at|from)|a partir de|desde|save|discount|desconto|descuento|economize|frete|shipping|env[ií]o|coupon|cup[oó]n|cupom|tax|impostos?|total)\s*:?\s*$/i.test(before))return ''
+      if(/^(?:[-–—]|to\b|a\b|até\b)\s*(?:R\$|BRL|\d)/i.test(after)||/^(?:\d+\s*[x×]|(?:in|em|en)\s+\d+\s*(?:[x×]|installments?|parcelas?|cuotas?)|monthly\b|mensal\b|mensual\b|installments?\b|parcelas?\b|cuotas?\b)/i.test(after))return ''
+      const unit=/^(?:\/|per\b|por\b)/i.test(after)?after.replace(/^(?:per|por)\b/i,'/'):/^(?:each|cada)\b/i.test(after)?'/piece':''
+      if(unit){if(suffix&&suffix!==unit)return '';suffix=unit}
+      if(node===scope)break
+     }
+     return a.innerText+(suffix?' '+suffix:'')
     }
     const prices=Array.from(document.querySelectorAll('[class*="price--current"],[class*="price-default--current"],[class*="product-price-value"],[class*="product-price--current"],[data-role="product-current-price"],[data-testid="product-price"],[class*="price-current"],[class*="product-price"] [class*="current"],[itemprop="price"]')).map(scopedPrice).filter(Boolean)
     return {name:pick('h1',460)[0],description,stockTexts,quantityTexts,selectedMarkers,extractionEvidence:{visibleQualityFields:Object.values(quality).filter(a=>a.length).length,visibleSpecifications:specifications.length,visibleDescription:Number(!!description),visiblePriceFields:prices.length},priceCandidates:prices,options:pick('[class*="sku-item"] [title],[class*="sku-item"] img,[class*="sku-item--text"]'),shop:pick('[class*="store--name"],[class*="store-info--name"],[data-role="seller-name"]')[0],image,images:gallery,selectedVariant,shippingText,taxText,totalText,quality,specifications}

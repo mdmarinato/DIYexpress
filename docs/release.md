@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 15 (unreleased)
+
+The product price reader and shared cart add check now look through bounded nested price wrappers before interpreting the amount. A per-piece qualifier outside the numeric span remains a unit price, not a pack price; starting-price, installment and range qualifications stay unresolved. Explicit lot pricing is retained in product observations, while the assisted add still requires one exact unqualified selected-pack BRL amount. Hidden text, selected SKU and one-pack checks remain in place. Collector revision 7 enables reinspection on the next requested quote without erasing history or starting a live request.
+
+**Local verification:** two synthetic baseline regression groups fail against checkpoint 14: an outer per-piece qualifier became a displayed pack amount and an outer starting-price qualifier permitted a mock add. Both corrected paths now reject the demonstrated range/installment/starting-price cases, retain explicit unit versus lot evidence, and permit the fully rendered valid mock action. Targeted product/cart suite: 11 passed, 10 browser skips. Full available Node suite: 275/391 passed, 116 optional/browser skipped, zero failures, plus 15 analytical software/model checks. Repository checks and deterministic offline build passed. Controlled Chromium cases cover multiple nested wrappers and refusal before any fixture click; local Chromium remains unavailable. No actual marketplace, cart operation, account, order, payment, Windows runtime or physical circuit was exercised. Published releases remain unchanged.
+
 ## Development checkpoint 14 (unreleased)
 
 Product shipping, tax and delivered-total extraction now uses complete rendered text rather than shortened title attributes. A type-specific enclosing fee wrapper and adjacent visible qualifiers are considered before accepting an amount. Conditional free-shipping offers, estimated or destination-dependent fees, installments, conflicting values and excessively long contexts remain unresolved. Unconditional separately scoped values remain usable, including explicit BRL zero freight. Collector revision 6 makes old product observations eligible for reinspection on a future requested quote; no cache is erased and no automatic marketplace refresh was performed.

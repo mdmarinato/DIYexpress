@@ -66,7 +66,7 @@ function syntheticProduct(fields){
   innerText:text,tagName:'DIV',checkVisibility:()=>!options.transparent,getClientRects:()=>[{}],
   closest:()=>null,getAttribute:key=>key==='title'?options.title||null:null,
   matches:selector=>!!options.context&&selector.includes(options.context),
-  parentElement:options.parentText?element(options.parentText,{context:options.parentContext}):null,
+  parentElement:options.parentText?element(options.parentText,{context:options.parentContext,beforeText:options.parentBeforeText,afterText:options.parentAfterText}):null,
   querySelector:()=>null,querySelectorAll:()=>options.hiddenChild?[element(text,{transparent:true})]:[],
   contains:()=>false,previousSibling:options.beforeText?{nodeType:3,textContent:options.beforeText}:null,nextSibling:options.afterText?{nodeType:3,textContent:options.afterText}:null,
  })
@@ -209,4 +209,32 @@ test('real DOM: product fee qualifiers outside price fields are not unconditiona
  const valid=await page.evaluate(productSnapshot)
  const offer=normalizeOffer({price:'R$ 10,00',shippingText:valid.shippingText,taxText:valid.taxText,totalText:valid.totalText})
  assert.equal(offer.shippingCents,0);assert.equal(offer.taxCents,200);assert.equal(offer.totalCents,1200)
+})
+
+test('nested current-price qualifiers cannot turn a unit or installment amount into a pack price',()=>{
+ const {normalizeOffer,explicitPrice}=require('./offer-data.cjs')
+ const unit=syntheticProduct({price:[['R$ 0,59',{parentText:'R$ 0,59',parentAfterText:'/ pieza'}]]})
+ const observed=normalizeOffer({variant:'10 pcs',price:explicitPrice(unit.priceCandidates),priceEvidence:'variant'})
+ assert.equal(observed.priceBasis,'unit')
+ assert.equal(observed.unitPriceCents,59)
+ assert.equal(observed.packPriceCents,null)
+ for(const props of [{parentBeforeText:'From'},{parentAfterText:'12x'},{parentAfterText:'per month'},{parentAfterText:'to BRL 5.00'}]){
+  const info=syntheticProduct({price:[['R$ 2,00',{parentText:'R$ 2,00',...props}]]})
+  assert.equal(explicitPrice(info.priceCandidates),'',JSON.stringify(props))
+ }
+ const lot=syntheticProduct({price:[['R$ 4,90',{parentText:'R$ 4,90',parentAfterText:'/pack'}]]})
+ assert.equal(normalizeOffer({variant:'10 pcs',price:explicitPrice(lot.priceCandidates),priceEvidence:'variant'}).packPriceCents,490)
+})
+
+test('real DOM: nested price wrappers preserve a separate unit or installment qualifier',{skip:!chrome},async t=>{
+ const page=await pageFor(t),{productSnapshot}=require('./crawler.cjs'),{explicitPrice,priceBasis}=require('./offer-data.cjs')
+ const wrap=tail=>'<h1>Resistor 10K</h1><div class="price--container"><span class="price-wrapper"><span class="price-inner"><b class="price--current">R$ 2,00</b></span></span><small>'+tail+'</small></div>'
+ await page.setContent(wrap('/ pieza'))
+ assert.equal(priceBasis(explicitPrice((await page.evaluate(productSnapshot)).priceCandidates)),'unit')
+ for(const qualifier of ['per month','12x','to BRL 5.00']){
+  await page.setContent(wrap(qualifier))
+  assert.equal(explicitPrice((await page.evaluate(productSnapshot)).priceCandidates),'')
+ }
+ await page.setContent(wrap('/pack'))
+ assert.equal(priceBasis(explicitPrice((await page.evaluate(productSnapshot)).priceCandidates)),'lot')
 })

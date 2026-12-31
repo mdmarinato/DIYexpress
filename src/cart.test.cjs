@@ -18,7 +18,7 @@ function fixture(overrides={}){
   getByRole:()=>button,
   evaluate:async()=>{reads++;const selected=state.changeAfter===reads?['wrong variant']:state.selected;return {groups:selected.length?[selected.map(label=>({label,selected:true,disabled:false}))]:[],overflow:state.overflow}},
   locator(selector){
-   if(selector.includes('price--current'))return {evaluateAll:async f=>f((state.prices||[state.price]).map(innerText=>({innerText,closest:()=>null,checkVisibility:()=>!state.priceInvisible,querySelectorAll:()=>state.priceHiddenDescendant?[{innerText:'R$ 100,00',closest:()=>null,checkVisibility:()=>false}]:[]}))),allInnerTexts:async()=>state.prices||[state.price]}
+   if(selector.includes('price--current'))return {evaluateAll:async f=>f((state.prices||[state.price]).map(innerText=>({innerText,closest:()=>null,parentElement:state.priceContext?{tagName:'DIV',closest:()=>null,parentElement:null,previousSibling:state.priceContext.before?{nodeType:3,textContent:state.priceContext.before}:null,nextSibling:state.priceContext.after?{nodeType:3,textContent:state.priceContext.after}:null}:null,checkVisibility:()=>!state.priceInvisible,querySelectorAll:()=>state.priceHiddenDescendant?[{innerText:'R$ 100,00',closest:()=>null,checkVisibility:()=>false}]:[]}))),allInnerTexts:async()=>state.prices||[state.price]}
    if(selector.includes('quantity'))return {count:async()=>state.quantityCount,inputValue:async()=>state.quantity,evaluateAll:async f=>f(Array.from({length:state.quantityCount},()=>({tagName:'INPUT',value:state.quantity,closest:()=>null,checkVisibility:()=>!state.quantityInvisible})))}
    return {count:async()=>0}
   }
@@ -114,6 +114,35 @@ test('real DOM: transparent or accessibility-hidden evidence cannot authorize ad
  }
  await page.setContent(content)
  await page.evaluate(()=>{window.clicks=0})
+ await add(page,{...item,variant:'DIP14'})
+ assert.equal(await page.evaluate(()=>window.clicks),1)
+})
+
+test('legacy add refuses price qualifiers outside a nested amount box',async()=>{
+ const typed={...item,variant:'DIP14'}
+ for(const priceContext of [{before:'From'},{after:'/pieza'},{after:'12x'},{after:'per month'},{after:'to BRL 200,00'}]){
+  const f=fixture({priceContext})
+  await assert.rejects(add(f.page,typed),/could not be verified/,JSON.stringify(priceContext))
+  assert.equal(f.clicks(),0)
+ }
+ const valid=fixture({priceContext:{after:'Shipping R$ 5,00'}})
+ await add(valid.page,typed)
+ assert.equal(valid.clicks(),1)
+})
+
+test('real DOM: nested unit or installment labels prevent guarded cart clicks',{skip:!process.env.CHROME_PATH},async t=>{
+ const browser=await require('playwright-core').chromium.launch({executablePath:process.env.CHROME_PATH,args:process.platform==='linux'?['--no-sandbox']:[]})
+ t.after(()=>browser.close())
+ const page=await browser.newPage()
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<main>Controlled fixture</main>'}))
+ await page.goto('https://pt.aliexpress.com/item/12345678.html')
+ const markup=tail=>'<div class="sku-item--list"><div class="sku-item--item sku-item--selected">DIP14</div></div><div class="price--container"><span class="price-wrapper"><span class="price-inner"><b class="price--current">R$ 100,00</b></span></span><small>'+tail+'</small></div><input type="number" value="1"><button onclick="window.clicks++">Add to cart</button>'
+ for(const qualifier of ['/ pieza','12x','per month','to BRL 200,00']){
+  await page.setContent(markup(qualifier));await page.evaluate(()=>{window.clicks=0})
+  await assert.rejects(add(page,{...item,variant:'DIP14'}),/could not be verified/)
+  assert.equal(await page.evaluate(()=>window.clicks),0)
+ }
+ await page.setContent(markup('Shipping R$ 5,00'));await page.evaluate(()=>{window.clicks=0})
  await add(page,{...item,variant:'DIP14'})
  assert.equal(await page.evaluate(()=>window.clicks),1)
 })

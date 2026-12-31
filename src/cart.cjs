@@ -48,10 +48,16 @@ async function verifiedAdd(page,item,check){
   const prices=await page.locator('[class*="price--current"]:visible,[class*="price-default--current"]:visible,[data-role="product-current-price"]:visible').evaluateAll(nodes=>nodes.map(e=>{
    const rendered=el=>!el.closest('[hidden],[aria-hidden="true"],[inert]')&&el.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true
    if(!rendered(e)||Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!rendered(child)))return ''
-   const before=e.previousSibling?.textContent?.trim()||'',after=e.nextSibling?.textContent?.trim()||''
-   if(e.closest('s,del,dialog,form,[class*="recommend" i],[class*="shipping" i]')||
-      /(?:from|a partir de|desde|save|discount|desconto|descuento|frete|shipping|env[ií]o|cupom|coupon|total)\s*:?$/i.test(before)||
-      /^(?:\/|per\b|por\b|each\b|cada\b|[-–—])/i.test(after))return ''
+   const adjacent=(el,dir)=>{for(let n=el[dir];n;n=n[dir]){const value=n.nodeType===1?rendered(n)?n.innerText:'':n.textContent;if(value?.trim())return value.trim()}return ''}
+   if(e.closest('s,del,strike,dialog,form,[class*="recommend" i],[class*="shipping" i]'))return ''
+   let scope=null
+   for(let parent=e.parentElement,depth=0;parent&&depth<4&&!['BODY','HTML','MAIN'].includes(parent.tagName);parent=parent.parentElement,depth++)if(parent.matches?.('[class*="price" i],[data-role*="price" i],[data-testid*="price" i]'))scope=parent
+   for(let node=e,depth=0;node&&depth<5&&!['BODY','HTML','MAIN'].includes(node.tagName);node=node.parentElement,depth++){
+    const before=adjacent(node,'previousSibling'),after=adjacent(node,'nextSibling')
+    if(/(?:from|starting (?:at|from)|a partir de|desde|save|discount|desconto|descuento|frete|shipping|env[ií]o|cupom|coupon|tax|impostos?|total)\s*:?$/i.test(before)||
+       /^(?:\/|per\b|por\b|each\b|cada\b|[-–—]|(?:to|a|até)\s+(?:R\$|BRL|\d)|\d+\s*[x×]|(?:in|em|en)\s+\d+\s*(?:[x×]|installments?|parcelas?|cuotas?)|monthly\b|mensal\b|mensual\b|installments?\b|parcelas?\b|cuotas?\b)/i.test(after))return ''
+    if(node===scope)break
+   }
    return e.innerText
   }))
   const qty=page.locator('[class*="quantity" i] input:visible,[data-role="quantity"]:visible,input[type="number"]:visible')
