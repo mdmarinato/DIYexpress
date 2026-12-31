@@ -18,6 +18,18 @@ test('Servidor restrito, sessão, estado e comandos',async()=>{
   assert.equal((await post('command',{action:'cancel'},{'X-DIYexpress-Session':'bad'})).status,403)
   assert.equal((await post('variant',{confirmed:false,id:'12345678',name:'foo',cents:12,quantity:1})).status,400)
   assert.equal((await post('variant',{confirmed:true,id:'12345678',name:'foo',cents:12,quantity:1})).status,200)
+  const lot={confirmed:true,id:'12345679',name:'10 pcs',cents:1000,quantity:10,shippingCents:300,taxCents:200,discountCents:100,deliveredCents:1400}
+  assert.equal((await post('variant',{...lot,discountApplied:false})).status,400)
+  assert.equal((await post('variant',{...lot,discountApplied:true,discountCents:null})).status,400)
+  assert.equal((await post('variant',{...lot,discountApplied:true})).status,200)
+  const recorded=crawler.catalog().find(x=>x.id===lot.id)
+  assert.equal(recorded.variants[0].taxCents,200)
+  assert.equal(recorded.variants[0].discountCents,100)
+  assert.equal(recorded.variants[0].discountApplied,true)
+  assert.equal(recorded.offers[0].totalCents,1400)
+  assert.equal((await post('variant',{...lot,discountApplied:true,deliveredCents:1399})).status,400)
+  assert.equal(crawler.catalog().find(x=>x.id===lot.id).offers[0].totalCents,1400)
+
   assert.equal((await post('state',{lots:[],stock:{BOARD:1},selected:['Synth'],buildAssembly:'breadboard',cep:'12345'})).status,200)
   const state=(await(await fetch(url+'api/state')).json()).data;assert.equal(state.cep,undefined);assert.equal(state.buildAssembly,'breadboard')
   assert.equal((await fetch(url+'src/app-state.json')).status,404)

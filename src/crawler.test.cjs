@@ -300,3 +300,23 @@ test('a persisted store block survives process restart; no new search or retry u
   assert.equal(createCrawler({file:path.join(dir,'progress.json'),render:false,delay:0,reader}).status().state,'idle')
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 })
+
+test('manual quote persistence rejects a contradiction without changing prior saved state',()=>{
+ const [c,dir]=make({}),id='12345678'
+ try{
+  const base={name:'10 pcs',quantity:10,cents:1000,shippingCents:300,taxCents:200,country:'BR',countryVerified:true}
+  c.recordVariant(id,{...base,totalCents:1500})
+  const original=fs.readFileSync(path.join(dir,'progress.json'),'utf8')
+  assert.throws(()=>c.recordVariant(id,{...base,totalCents:1499}),/Total entregue/)
+  assert.equal(fs.readFileSync(path.join(dir,'progress.json'),'utf8'),original)
+  assert.equal(c.catalog().find(x=>x.id===id).offers.find(o=>o.priceEvidence==='manual').totalCents,1500)
+  c.db.variants[id][0].totalCents=1100
+  c.db.history[id][0].totalCents=1100
+  const legacy=c.catalog().find(x=>x.id===id)
+  assert.equal(legacy.variants[0].totalCents,null)
+  assert.equal(legacy.offers.find(o=>o.priceEvidence==='manual').totalCents,null)
+  assert.equal(legacy.history[0].totalCents,null)
+  assert.equal(legacy.history[0].observedTotalCents,1100)
+  assert.equal(c.db.variants[id][0].totalCents,1100,'do not mutate historical stored evidence')
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+})

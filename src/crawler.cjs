@@ -6,7 +6,7 @@ const categories=fs.readFileSync(path.join(__dirname,'search-queries.txt'),'utf8
  const [group,pt,en]=s.split('|');return {group,pt,en}
 })
 const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=5
-const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis,packQuantityEvidence}=require('./offer-data.cjs')
+const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis,packQuantityEvidence,reconcileDelivered}=require('./offer-data.cjs')
 const {applyDestination,observeMarket,destinationSummary,guard:storeGuard,observeResponse}=require('./market-locale.cjs')
 const {parseTarget,relevantTitle,discoveryScore,chooseSku,inspectSku,selectedSkuEvidence,exactTitle}=require('./sku-target.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
@@ -62,11 +62,11 @@ function catalogFrom(db){
  for(const [id,v] of Object.entries(db.variants))if(idRE.test(id)&&!rows[id]&&Array.isArray(v)&&v.length)rows[id]={title:clean(v.at(-1)?.name,460),group:'Conferência manual',status:'historical'}
  return Object.entries(rows).map(([id,x])=>{
   const d=db.details[id]?tidyDetails(db.details[id]):null
-  const variants=Array.isArray(db.variants[id])?db.variants[id]:[]
+  const variants=Array.isArray(db.variants[id])?db.variants[id].map(v=>({...v,...reconcileDelivered({...v,priceCents:v.cents,priceBasis:'lot',priceEvidence:'manual'})})):[]
   const images=imagesFrom({images:[...(d?.images||[]),...(x.images||[])],image:d?.image||x.image})
   const current=(d?.offers||[]).slice();if(!current.some(o=>o.priceCents!=null)&&x.priceCents!=null)current.push(normalizeOffer({price:x.price,country:x.country,countryVerified:x.countryVerified},{date:x.date}))
   const offers=[...current,...variants.map(v=>normalizeOffer(v,{manual:true,date:v.date}))].filter(o=>o.priceCents!==null||o.shippingCents!==null||o.totalCents!==null)
-  const history=Array.isArray(db.history[id])?db.history[id]:[]
+  const history=Array.isArray(db.history[id])?db.history[id].map(v=>v&&typeof v==='object'?{...v,...reconcileDelivered(v)}:v):[]
   const offer=current.find(x=>x.priceCents!==null)||null
   return {...x,...d,price:d?.price||x.price||'',priceCents:d?.priceCents??x.priceCents??null,quoteEvidence:quoteEvidence({...x,...d,price:d?.price||x.price,offers}),quality:d?.quality||x.quality||null,image:images[0]||null,images,id,status:d?'read':x.status,variantStatus:variants.length?'verified':'unverified',priceSource:(d?.price||x.price)?'vitrine AliExpress':null,variants,offers,history,shippingCents:offer?.shippingCents??null,taxCents:offer?.taxCents??null,subtotalCents:offer?.subtotalCents??null,totalCents:offer?.totalCents??null}
  })
@@ -717,7 +717,10 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
  function recordVariant(id,record){
   if(!idRE.test(String(id))||!record||!clean(record.name,120)||!Number.isSafeInteger(record.cents)||record.cents<=0||record.cents>MAX_CENTS||!Number.isSafeInteger(record.quantity)||record.quantity<1||record.quantity>100000)throw Error('Confira anúncio, variante, quantidade e preço.')
   for(const key of ['shippingCents','taxCents','totalCents'])if(record[key]!==null&&record[key]!==undefined&&(!Number.isSafeInteger(record[key])||record[key]<(key==='totalCents'?1:0)||record[key]>MAX_CENTS))throw Error('Confira o frete e o total entregue.')
-  const variant={name:clean(record.name,120),cents:record.cents,quantity:record.quantity,seller:clean(record.seller,100)||null,shippingCents:record.shippingCents??null,taxCents:record.taxCents??null,totalCents:record.totalCents??null,date:new Date().toISOString(),source:'conferência manual',country:knownCountry(record.country),countryVerified:record.countryVerified===true&&!!knownCountry(record.country)}
+  if(record.discountCents!=null&&(!Number.isSafeInteger(record.discountCents)||record.discountCents<0||record.discountCents>record.cents)||record.discountApplied!=null&&typeof record.discountApplied!=='boolean'||record.discountApplied===true&&record.discountCents==null)throw Error('Confira o desconto aplicado.')
+  const delivery=reconcileDelivered({...record,priceCents:record.cents,priceBasis:'lot',priceEvidence:'manual'})
+  if(delivery.deliveryConflict)throw Error('Total entregue menor que o subtotal e os encargos conhecidos; confira os valores.')
+  const variant={name:clean(record.name,120),cents:record.cents,quantity:record.quantity,seller:clean(record.seller,100)||null,shippingCents:record.shippingCents??null,taxCents:record.taxCents??null,discountCents:record.discountCents??null,discountApplied:record.discountApplied===true,totalCents:delivery.totalCents,date:new Date().toISOString(),source:'conferência manual',country:knownCountry(record.country),countryVerified:record.countryVerified===true&&!!knownCountry(record.country)}
   const list=db.variants[id]||[]
   db.variants[id]=[...list.filter(x=>x.name!==variant.name||x.quantity!==variant.quantity||(x.country??null)!==variant.country),variant].slice(-50)
   appendHistory(db.history,id,normalizeOffer(variant,{manual:true,date:variant.date}));save();return variant
