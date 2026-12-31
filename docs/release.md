@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 23 (unreleased)
+
+The optional coupon list now has one shared dashboard/desktop text boundary: 64 characters per plain code, 4,096 characters per input, and no more than 20 distinct codes in one explicitly confirmed checkout session. Case-insensitive duplicates preserve the first occurrence and do not consume another attempt. Oversized or malformed input is refused before any checkout interaction, not silently truncated into a partial code. The text input and TXT import use the same bound, the AI prompt requests at most twenty codes, and already-recorded attempts stay counted across separate list submissions. Existing exact checkout-route, complete-summary and stop-on-ambiguity safeguards remain in place.
+
+**Local verification:** checkpoint 22 accepted an overlong synthetic coupon; the corrected suite checks all bounds, distinct/case-duplicate order, cumulative session capacity, exact shared browser/Node module and no mock page consultation on oversized input. Full available Node suite: 293/413 passed, 120 optional/browser skipped, zero failures, plus 15 analytical software/model checks and the existing 8,600 generated cases. Repository checks, regenerated dashboard, inline script compilation and deterministic offline build passed. Chromium remains unavailable locally. No actual coupon applied, marketplace, account, cart, order, payment, Windows runtime or physical build was exercised. Published releases remain unchanged.
+
 ## Development checkpoint 22 (unreleased)
 
 The new upstream property-test framework exposed a separate advanced-review defect: seller verification accepted a delivered amount below the known merchandise subtotal. Seed 20261236 failed immediately and shrank to a one-cent subtotal with an unjustified zero delivered quote. Seller and whole-basket manual review now share a merchandise lower bound, allowing only a valid, explicitly applied additional discount not already counted in the lots. Combined shipping or tax may change at order level, so separate estimated delivery fees are not assumed to be fixed. The existing review interface accepts additional confirmed discount amounts, invalidates stale seller confirmation if its inputs change, refuses misleading within-budget status, and omits a conflicting aggregate amount from exported verified data.

@@ -1,17 +1,7 @@
 'use strict'
 const {reconciles}=require('./checkout-summary.cjs')
 
-function parseCodes(text){
- if(typeof text!=='string')throw Error('Enter one coupon code per line.')
- const codes=new Map()
- for(const line of text.split(/\r\n?|\n/)){
-  const code=line.trim()
-  if(!code)continue
-  if(!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(code))throw Error('Use plain coupon codes, one per line.')
-  if(!codes.has(code.toUpperCase()))codes.set(code.toUpperCase(),code)
- }
- return [...codes.values()]
-}
+const {parseCodes,MAX_TEXT_LENGTH,remainingCodes}=require('./coupon-rules.js')
 
 const field=/^(?:(?:enter|type|add|use|insira|digite|adicione|introduce|introduzca|ingrese|agrega|añade) (?:(?:your|a|the|o|seu|um|tu|el|un) )?)?(?:(?:promo(?:tional)?|coupon|discount|voucher)(?: code)?|c[óo]digo (?:promocional|de (?:cupom|cup[oó]n|desconto|descuento)|do cupom|del cup[oó]n)|cupom(?: de desconto)?|cup[oó]n(?: de descuento)?)[ :.!]*$/i
 const apply=/^(?:apply(?: (?:promo code|code|coupon|discount code|voucher))?|aplicar(?: (?:cupom|cup[oó]n|c[óo]digo(?: promocional)?))?)$/i
@@ -84,8 +74,9 @@ function assess(before,after,denied,acceptedNow){
 }
 
 async function testCodes(page,{codes,check,read,delayMs=1600,onResult}){
- if(!Array.isArray(codes)||codes.some(c=>typeof c!=='string'||parseCodes(c)[0]!==c)||
+ if(!Array.isArray(codes)||codes.length>MAX_TEXT_LENGTH||codes.some(c=>typeof c!=='string'||parseCodes(c)[0]!==c)||
     ![check,read,onResult].every(f=>typeof f==='function')||!Number.isFinite(delayMs)||delayMs<0)throw Error('Invalid coupon test options.')
+ const normalized=parseCodes(codes.join('\n'))
  if(busy.has(page))throw Error('A coupon check is already in progress.')
  let checkFailure
  const guard=async()=>{
@@ -98,7 +89,7 @@ async function testCodes(page,{codes,check,read,delayMs=1600,onResult}){
  busy.add(page)
  try{
   let previousCode=null
-  for(const code of parseCodes(codes.join('\n'))){
+  for(const code of normalized){
    if(previousCode)await sleep(delayMs)
    await guard()
    const before=await read()
@@ -153,4 +144,4 @@ async function testCodes(page,{codes,check,read,delayMs=1600,onResult}){
  }finally{busy.delete(page)}
 }
 
-module.exports={parseCodes,testCodes,assessCoupon:assess}
+module.exports={parseCodes,remainingCodes,testCodes,assessCoupon:assess}

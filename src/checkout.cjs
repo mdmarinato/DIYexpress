@@ -4,7 +4,7 @@
 const {openManaged}=require('./browser.cjs')
 const {guard,observeResponse}=require('./market-locale.cjs')
 const {readSummary,reconciles}=require('./checkout-summary.cjs')
-const {parseCodes,testCodes}=require('./coupons.cjs')
+const {parseCodes,remainingCodes,testCodes}=require('./coupons.cjs')
 const {MAX_CENTS}=require('./optimizer.js')
 const {verifiedAdd}=require('./cart.cjs')
 const CART='https://www.aliexpress.com/p/shoppingcart/index.html'
@@ -130,10 +130,9 @@ function createCheckout({launch=openManaged,delayMs}={}){
    const read=async()=>{await verify();const s=await readSummary(page);await verify();return s}
    await verify()
    if(data.action==='test'){
-    let codes
-    try{codes=parseCodes(data.text)}catch{stop('codes')}
+    let codes,remaining
+    try{codes=parseCodes(data.text);remaining=remainingCodes(codes,attempts.keys())}catch{stop('codes')}
     if(!codes.length)stop('codes')
-    const remaining=codes.filter(c=>!attempts.has(c.toUpperCase()))
     if(remaining.length)await testCodes(page,{codes:remaining,check:verify,read,delayMs,
      onResult:({code,status,summary})=>{
       if(!aborted)attempts.set(code.toUpperCase(),{code,status,summary})

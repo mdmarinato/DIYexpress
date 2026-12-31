@@ -1,6 +1,6 @@
 'use strict'
 const test=require('node:test'),assert=require('node:assert/strict')
-const {parseCodes,testCodes,assessCoupon}=require('./coupons.cjs')
+const {parseCodes,remainingCodes,testCodes,assessCoupon}=require('./coupons.cjs')
 const chrome=process.env.CHROME_PATH
 const base={subtotal:5000,shipping:100,tax:200,discount:null,total:5300}
 const options={check:async()=>{},read:async()=>({...base}),delayMs:0,onResult:async()=>{},codes:['A','B']}
@@ -146,4 +146,33 @@ test('fresh success with unknown or changed charges stops before the next code',
   assert.equal(await page.evaluate(()=>window.clicks),1)
   assert.equal(await page.locator('input').inputValue(),'A')
  }
+})
+
+test('coupon list and code size are bounded before any checkout interaction',async()=>{
+ assert.equal(parseCodes('A'.repeat(64))[0].length,64)
+ assert.throws(()=>parseCodes('A'.repeat(65)))
+ const twenty=Array.from({length:20},(_,i)=>'CODE'+i)
+ assert.deepEqual(parseCodes(twenty.join('\n')),twenty)
+ assert.deepEqual(parseCodes([...twenty,...twenty.map(c=>c.toLowerCase())].join('\n')),twenty)
+ assert.throws(()=>parseCodes([...twenty,'EXTRA'].join('\n')))
+ assert.deepEqual(remainingCodes(['code0','FINAL'],twenty.slice(0,19)),['FINAL'])
+ assert.throws(()=>remainingCodes(['FINAL','EXTRA'],twenty.slice(0,19)))
+ assert.deepEqual(remainingCodes(['code0','code19'],twenty),[])
+ assert.throws(()=>parseCodes(' '.repeat(4097)+'A'))
+ let consulted=0
+ await assert.rejects(testCodes({url(){consulted++;throw Error('must not contact page')}},{...options,codes:[...twenty,'EXTRA'],check:async()=>{consulted++}}))
+ assert.equal(consulted,0)
+})
+
+test('dashboard and desktop use identical bounded coupon parsing code',()=>{
+ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
+ const source=fs.readFileSync(path.join(__dirname,'coupon-rules.js'),'utf8'),ctx=vm.createContext({})
+ vm.runInContext(source,ctx)
+ const browser=ctx.DIYCouponRules
+ assert.equal(browser.MAX_CODES,20)
+ assert.equal(browser.MAX_CODE_LENGTH,64)
+ assert.equal(browser.MAX_TEXT_LENGTH,4096)
+ assert.deepEqual(Array.from(browser.parseCodes('SAVE\nsave\nA-1')),parseCodes('SAVE\nsave\nA-1'))
+ for(const invalid of ['A'.repeat(65),'A B',' '.repeat(4097)])assert.throws(()=>browser.parseCodes(invalid))
+ assert.ok(fs.readFileSync(path.join(__dirname,'../Dashboard.html'),'utf8').includes(source.replace(/<\/script/gi,'<\\/script')))
 })
