@@ -7,7 +7,7 @@ const categories=fs.readFileSync(path.join(__dirname,'search-queries.txt'),'utf8
 })
 const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=3
 const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis,packQuantityEvidence}=require('./offer-data.cjs')
-const {applyDestination,observeMarket,destinationSummary,trafficBlocked,trafficError}=require('./market-locale.cjs')
+const {applyDestination,observeMarket,destinationSummary,guard:storeGuard,observeResponse}=require('./market-locale.cjs')
 const {parseTarget,relevantTitle,discoveryScore,chooseSku,inspectSku,selectedSkuEvidence,exactTitle}=require('./sku-target.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 function atomic(file,data){
@@ -90,21 +90,8 @@ function terminalMessage(code){return require('./browser.cjs').chromeMessages[co
 function verificationError(kind='verification'){return Object.assign(Error('VERIFICAR'),{code:kind})}
 function failureCode(e){if(require('./browser.cjs').isChromeCode(e?.code))return e.code;if(e?.code==='not_found')return 'not_found';if(e?.message==='BLOQUEADO')return ['unusual_traffic','rate_limited'].includes(e.code)?e.code:'blocked';if(e?.message==='Destino externo')return 'external';if(e?.message==='VERIFICAR')return ['captcha','login','destination'].includes(e.code)?e.code:'verification';if(e?.name==='TimeoutError'||/timeout|timed out|tempo esgotado/i.test(e?.message||''))return 'timeout';if(e?.message==='Sem dados legíveis')return 'unreadable';if(/chrome/i.test(e?.message||''))return 'chrome';return 'network'}
 const errorMessages={...require('./browser.cjs').chromeMessages,not_found:'Página não encontrada (404); tarefa ignorada.',blocked:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.',unusual_traffic:'O AliExpress detectou tráfego incomum. Pesquisa interrompida; resultados parciais salvos. Aguarde a loja liberar o acesso.',rate_limited:'O AliExpress limitou as requisições. Pesquisa interrompida; resultados parciais salvos. Aguarde a liberação da loja.',external:'Redirecionamento para domínio externo. Pesquisa encerrada.',timeout:'Tempo limite excedido ao ler a página.',unreadable:'Sem dados legíveis',network:'Falha de rede ou leitura.',chrome:'Confira se o Chrome está disponível.',destination:terminalMessage('destination'),captcha:'Resolva o CAPTCHA na janela do Chrome e pressione Retomar.',login:'Faça login manualmente no Chrome, se desejar, e pressione Retomar; ou cancele.',verification:'Resolva a verificação na janela do Chrome e pressione Retomar.'}
-async function blocked(p, response){
- const status=response?.status?.()
- if(status===429)throw trafficError('rate_limited')
- if([401,403,451].includes(status))throw Error('BLOQUEADO')
- const u=new URL(p.url())
- if(!safeDestination(u.href))throw Error('Destino externo')
- // A store error page can carry a login modal, but it is not a usable search or destination screen.
- if(status===404||/(?:^|\/)(?:error\/404|404(?:\.html)?)(?:\/|$)/i.test(u.pathname))throw Object.assign(Error('Página não encontrada'),{code:'not_found'})
- const heading=/^(Access Denied|Forbidden|Request blocked|Site Unavailable|Unable to access this site|Too Many Requests|Acesso negado|Acesso bloqueado|Site indisponível)$/i
- if(await trafficBlocked(p))throw trafficError()
- if(await p.getByText(heading,{exact:true}).first().isVisible())throw Error('BLOQUEADO')
- const captcha=/captcha|punish/i.test(u.hostname+u.pathname)||await p.locator('iframe[src*="captcha" i]:visible,#nocaptcha:visible,[class*="captcha"]:visible').count()||await p.getByText(/slide to verify|deslize para verificar|verify you are human/i).first().isVisible()
- const login=/login\.|signin|\/login/i.test(u.hostname+u.pathname)
- if(captcha)throw verificationError('captcha');if(login)throw verificationError('login')
- return u
+async function blocked(p,response){
+ return storeGuard(p,{status:response?.status?.()})
 }
 function mergeMarketEvidence(observed={},prior={},country){
  const conflict=observed.countryObserved&&observed.countryObserved!==country
@@ -161,18 +148,20 @@ async function collectSearchCards(p){
     return {id,title,image:img?.currentSrc||img?.src||img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src'),priceCandidates,quality}
    }).filter(x=>x&&x.id&&x.title.length>8))
 }
-async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNavigate,continueSearch=async()=>true,originalUrl,resumeVerification=false}){
+async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNavigate,continueSearch=async()=>true,originalUrl,resumeVerification=false,checkpoint}){
  // Resuming verification on a later result page restarts only this logical query;
  // do not relabel that later page as page one.
- if(resumeVerification&&pageNumber(p.url())!==1){const r=await p.goto(originalUrl,{waitUntil:'domcontentloaded',timeout:25000});await blocked(p,r)}
- const route=p.url(),rows=[],seen=new Set(),visited=new Set()
+ const firstPage=checkpoint?.nextPage||1
+ if(resumeVerification&&pageNumber(p.url())!==firstPage){const r=await p.goto(originalUrl,{waitUntil:'domcontentloaded',timeout:25000});await blocked(p,r)}
+ const route=p.url(),rows=checkpoint?.cards.slice()||[],seen=new Set(rows.map(x=>x.id)),visited=new Set()
+ if(checkpoint&&(!sameSearchRoute(route,originalUrl)||pageNumber(route)!==firstPage))throw Error('Sem dados legíveis')
  let navigationFailure=null
  // A JS-only Next button does not return a Playwright Response from click().
  // Watch main-frame navigation status throughout page discovery, including deferred clicks.
  const navigationResponse=response=>{try{const request=response.request();if(request.isNavigationRequest()&&request.frame()===p.mainFrame()&&[401,403,429,451,404].includes(response.status()))navigationFailure=response}catch{}}
  p.on('response',navigationResponse)
  try{
- for(let pageNo=1;pageNo<=PAGE_LIMIT;pageNo++){
+ for(let pageNo=firstPage;pageNo<=PAGE_LIMIT;pageNo++){
   if(!await continueSearch())throw Error('CANCELLED')
   let cardRows=[],lastSignature='',stable=0,scrolled=false
   for(let i=0;i<22;i++){
@@ -209,7 +198,8 @@ async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNaviga
   if(!next)return rows
   const href=next.href?nextHref(p.url(),next.href,pageNo+1):null
   if(next.href&&!href||!next.href&&!next.button)return rows
-  onSearchNavigate?.(pageNo+1)
+  await blocked(p,navigationFailure)
+  onSearchNavigate?.(pageNo+1,href===searchUrl(t.q)+'?page='+(pageNo+1))
   try{
    if(href){const response=await p.goto(href,{waitUntil:'domcontentloaded',timeout:25000});await blocked(p,response);if(!sameSearchRoute(route,p.url())||pageNumber(p.url())!==pageNo+1)return rows}
    else{const check=await p.evaluate(nextControl,{selector:NEXT,pagination:PAGINATION,expected:pageNo+1});if(!check||check.index!==next.index||check.label!==next.label||!check.button)return rows;await p.locator(NEXT).nth(next.index).click({timeout:2500});await blocked(p,navigationFailure)}
@@ -220,7 +210,7 @@ async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNaviga
 }
 async function read(p,t,options={}){
  let navigationFailure=null
- const watch=response=>{try{const req=response.request();if(req.isNavigationRequest()&&req.frame()===p.mainFrame()&&[401,403,429,451,404].includes(response.status()))navigationFailure=response}catch{}}
+ const watch=response=>{observeResponse(p,response);try{const req=response.request();if(req.isNavigationRequest()&&req.frame()===p.mainFrame()&&[401,403,429,451,404].includes(response.status()))navigationFailure=response}catch{}}
  p.on?.('response',watch)
  const guard=(page,response)=>blocked(page,navigationFailure||response)
  try{return await readObservedPage(p,t,options,guard)}
@@ -233,11 +223,11 @@ async function read(p,t,options={}){
   throw error
  }finally{p.off?.('response',watch)}
 }
-async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLocale,onMarket,localeAttempted=false,resumeVerification=false,priorLocale={},onSearchPage,onSearchNavigate,continueSearch}={},guard=blocked){
+async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLocale,onMarket,localeAttempted=false,resumeVerification=false,priorLocale={},checkpoint,onSearchPage,onSearchNavigate,continueSearch}={},guard=blocked){
  if(t.id&&!idRE.test(String(t.id)))throw Error('Anúncio inválido')
- const url=t.id?item(t.id):searchUrl(t.q)
+ const url=t.id?item(t.id):searchUrl(t.q)+(checkpoint?'?page='+checkpoint.nextPage:'')
  // A warning that appeared after the previous read must not be overwritten by a new navigation.
- if(safeDestination(p.url())&&await trafficBlocked(p))throw trafficError()
+ if(safeDestination(p.url()))await storeGuard(p,{previous:true})
  let response;const here=resumeVerification?p.url():'';if(!resumeVerification||!safeDestination(here)||(!/captcha|punish|login\.|signin|\/login/i.test(here)&&new URL(here).pathname!==new URL(url).pathname))response=await p.goto(url,{waitUntil:'domcontentloaded',timeout:25000})
  await guard(p,response)
  const destination=normalizeCountry(country),postal=normalizePostal(destination,postalCode??cep)
@@ -262,7 +252,7 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
   if(prompt)throw verificationError('destination')
  }else onMarket?.({...observation,destinationVerified:verified})
  const locationEvidence=()=>({country:destination,countryVerified:requested?verified:observation.countryVerified===true})
- if(!t.id)return readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNavigate,continueSearch,originalUrl:url,resumeVerification});let targetEvidence=null,skuAttempted=false,lastSnapshot=null,stableSnapshots=0
+ if(!t.id)return readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNavigate,continueSearch,originalUrl:url,resumeVerification,checkpoint});let targetEvidence=null,skuAttempted=false,lastSnapshot=null,stableSnapshots=0
  for(let i=0;i<26;i++){
   if(continueSearch&&!await continueSearch())throw Error('CANCELLED')
   await sleep(450)
@@ -422,9 +412,9 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
  function localeResult(outcome,manualAction=null,diagnostic=null){if(['pending','applied','not_applied','not_provided'].includes(outcome)){state.locale.cep=outcome;state.locale.postal=outcome;state.locale.manualAction=manualAction;if(diagnostic)state.locale.diagnostic=diagnostic;notify()}}
 
  function set(v){Object.assign(state,v);notify()}
- function save(){
+ function save({checkpointOnly=false}={}){
   catalogRevision++;atomic(file,JSON.stringify(db))
-  if(render){
+  if(render&&!checkpointOnly){
    const template=fs.readFileSync(path.join(__dirname,'dashboard-template.html'),'utf8')
    let html=template.replace('/*DADOS*/',()=>JSON.stringify(catalog()).replaceAll('<','\\u003c'))
    if(html.includes('/*SEARCHURL*/')){const source=fs.readFileSync(path.join(__dirname,'search-url.js'),'utf8');html=html.replace('/*SEARCHURL*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
@@ -465,10 +455,14 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
   if(terms!==undefined&&(!Array.isArray(terms)||terms.length>40||terms.some(x=>typeof x!=='string'||x.length>100||!clean(x,100))))throw Error('Informe até 40 buscas válidas de componentes.')
   const selected=groups===undefined?(terms===undefined?categories:[]):categories.filter(c=>groups.includes(c.group))
   const custom=(terms||[]).map(q=>({group:'Circuito',q:clean(q,100)}))
-  return [...new Map([...selected.flatMap(c=>[{group:c.group,q:c.pt},{group:c.group,q:c.en}]),...custom].map(t=>[t.q,t])).values()]
+  const unique=new Map()
+  for(const task of [...selected.flatMap(c=>[{group:c.group,q:c.pt},{group:c.group,q:c.en}]),...custom]){
+   const key=searchUrl(task.q)+'|'+(parseTarget(task.q).signature||'')
+   if(!unique.has(key))unique.set(key,task)
+  }
+  return [...unique.values()]
  }
  function taskKey(t){return t.id?'product:'+t.id+(t.target?.signature?'|'+t.target.signature:''):'query:'+t.q}
- function pending(t){return t.id?db.details[t.id]?.collectorRevision!==COLLECTOR_REVISION|| (t.target?.signature?!db.details[t.id]?.targetResults?.some(x=>x.signature===t.target.signature):!Object.hasOwn(db.details,t.id)):db.searchStatus[t.q]?.complete!==true||!Object.hasOwn(db.search,t.q)}
  function fail(t,e){
   const code=failureCode(e),reason=errorMessages[code]
   const previous=db.failures[taskKey(t)]
@@ -483,10 +477,13 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
    const ctx=session.context
    if(!ctx)throw chromeError('chrome_context')
    try{page=await managedPage(ctx)}catch{throw chromeError('chrome_page')}
+   // Keep observing the gap between tasks as well as active page reads.
+   const monitor=target=>target.on?.('response',response=>observeResponse(target,response))
+   monitor(page)
    let verificationTask=null
    return async (t,context)=>{
     if(!session.isConnected())throw chromeError('chrome_disconnected')
-    if(page.isClosed())try{page=await ctx.newPage()}catch{throw chromeError('chrome_page')}
+    if(page.isClosed())try{page=await ctx.newPage();monitor(page)}catch{throw chromeError('chrome_page')}
     try{const value=await read(page,t,{...context,resumeVerification:verificationTask===taskKey(t)});verificationTask=null;return value}
     catch(e){verificationTask=e.message==='VERIFICAR'?taskKey(t):null;if(!session.isConnected())throw chromeError('chrome_disconnected');throw e}
    }
@@ -518,19 +515,30 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
    if(!Array.isArray(options.ids)||!options.ids.length||options.ids.length>100||options.ids.some(x=>!idRE.test(String(x))))throw Error('Informe de 1 a 100 anúncios válidos.')
    details=[...new Set(options.ids.map(String))].map(id=>({id,group:'Pesquisa por anúncio'}))
   }else queries=queryTasks(options)
-  const finished=new Set(resuming&&refresh?(db.last?.done||[]):[])
+  // The last request might cover entirely different products. Inspect the
+  // country of each observation rather than assuming a global cache scope.
+  function pending(t){
+   if(t.id){
+    const detail=db.details[t.id]
+    if(detail?.collectorRevision!==COLLECTOR_REVISION||detail.country!==requestedCountry)return true
+    return !!t.target?.signature&&!detail.targetResults?.some(x=>x.signature===t.target.signature)
+   }
+   const cards=db.search[t.q]
+   return db.searchStatus[t.q]?.complete!==true||!Array.isArray(cards)||!cards.length||cards.some(x=>x.country!==requestedCountry)
+  }
+  const finished=new Set(resuming&&refresh&&!changedCountry?(db.last?.done||[]):[])
   const needs=t=>options.retry===true||(refresh?!finished.has(taskKey(t)):pending(t))
   active=true;paused=false;cancelled=false
   let stopped=false
   if(db.blocked)db.blocked=null
-  if(!options.retry&&!resuming)db.last={groups:options.groups||null,term:clean(options.term,100)||null,ids:options.ids?.map(String)||null,terms:options.terms?.map(x=>clean(x,100))||null,refresh,country:requestedCountry,done:[]}
+  if(!options.retry&&(!resuming||changedCountry))db.last={groups:options.groups||null,term:clean(options.term,100)||null,ids:options.ids?.map(String)||null,terms:options.terms?.map(x=>clean(x,100))||null,refresh,country:requestedCountry,done:[]}
   const queriesToRead=queries.filter(needs)
   details=details.filter(needs)
   const startedAt=new Date().toISOString()
   counts={queries:{completed:0,total:queriesToRead.length},products:{completed:0,total:details.length}}
   set({state:'running',phase:'search',totalFinal:queries.length===0,attention:null,errorCode:null,browserDiagnostic:null,total:queriesToRead.length+details.length,done:0,failed:0,skipped:queries.length-queriesToRead.length,current:null,error:null,locale:{country:requestedCountry,currency:'BRL',countryVerified:false,destinationVerified:false,manualConfirmed:false,currencyObserved:false,cep:postalCode?'pending':'not_provided',postal:postalCode?'pending':'not_provided'},metrics:{...emptyMetrics(),startedAt}})
   db.metrics={...state.metrics}
-  const observedImages=new Set()
+  const observedImages=new Set(),navigationCheckpoints=new Set(),failedQueries=new Set()
   const evidenceRun=t=>{
    const onLocale=(value,manualAction,diagnostic)=>{
     localeAttempted=true
@@ -549,9 +557,21 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
     }
     if(typeof value?.currencyObserved==='boolean')state.locale.currencyObserved=value.currencyObserved
    }
-   const onSearchPage=(list,pageNo)=>{if(!t.q)return;db.search[t.q]=list;db.searchStatus[t.q]={complete:false,pages:pageNo};metric('searchPages');save();set({current:{...state.current,searchPage:pageNo,searchPagesMax:PAGE_LIMIT,searchListings:list.length}})}
-   const onSearchNavigate=pageNo=>{metric('requests');set({current:{...state.current,searchPage:pageNo,searchPagesMax:PAGE_LIMIT}})}
-   return {cep,country:requestedCountry,postalCode,localeAttempted,onLocale,onMarket,onSearchPage,onSearchNavigate,continueSearch:gate,priorLocale:{...state.locale,countryObserved:state.locale.countryVerified?requestedCountry:null}}
+   const onSearchPage=(list,pageNo)=>{if(!t.q)return;db.search[t.q]=list;db.searchStatus[t.q]={complete:false,pages:pageNo,country:requestedCountry};metric('searchPages');save({checkpointOnly:true});set({current:{...state.current,searchPage:pageNo,searchPagesMax:PAGE_LIMIT,searchListings:list.length}})}
+   const onSearchNavigate=(pageNo,canonical)=>{
+    const snapshot=db.searchStatus[t.q]
+    if(canonical&&snapshot?.pages===pageNo-1){navigationCheckpoints.add(t.q);snapshot.nextPage=pageNo;save({checkpointOnly:true})}
+    metric('requests');set({current:{...state.current,searchPage:pageNo,searchPagesMax:PAGE_LIMIT}})
+   }
+   let checkpoint
+   if(t.q&&(navigationCheckpoints.has(t.q)||!changedCountry&&(resuming||options.retry||!refresh))){
+    const snapshot=db.searchStatus[t.q],cards=db.search[t.q]
+    if(snapshot?.complete===false&&[2,3].includes(snapshot.nextPage)&&snapshot.pages===snapshot.nextPage-1&&
+       snapshot.country===requestedCountry&&Array.isArray(cards)&&cards.length&&cards.every(x=>idRE.test(x?.id)&&[1,2].includes(x.searchPage)&&x.searchPage<=snapshot.pages)){
+     checkpoint={nextPage:snapshot.nextPage,cards}
+    }
+   }
+   return {cep,country:requestedCountry,postalCode,checkpoint,localeAttempted,onLocale,onMarket,onSearchPage,onSearchNavigate,continueSearch:gate,priorLocale:{...state.locale,countryObserved:state.locale.countryVerified?requestedCountry:null}}
   }
   const countObservation=(images,offers)=>{
    const fresh=(images||[]).filter(x=>!observedImages.has(x));for(const x of fresh)observedImages.add(x);metric('photos',fresh.length)
@@ -581,8 +601,13 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
      // existing inter-task delay, not through additional navigation.
      while(!cancelled&&!stopped&&Date.now()<until){
       await sleep(Math.min(300,Math.max(1,until-Date.now())))
-      if(page&&!page.isClosed()&&safeDestination(page.url())&&await trafficBlocked(page)){
-       stopAtBlock(t,trafficError(),inFlight);return
+      if(page&&!page.isClosed()&&safeDestination(page.url())){
+       try{await storeGuard(page,{previous:true})}
+       catch(e){
+        if(e.message==='BLOQUEADO'||e.message==='Destino externo'){stopAtBlock(t,e,inFlight);return}
+        // The pre-navigation guard will request manual verification.
+        if(e.message==='VERIFICAR')return
+       }
       }
      }
     }
@@ -612,7 +637,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
         const listing=value.filter(x=>idRE.test(String(x.id))).map(x=>tidyProduct({...x,country:requestedCountry,countryVerified:state.locale.destinationVerified},t.group))
         if(!listing.length)throw Error('Sem dados legíveis')
         db.search[t.q]=listing
-        db.searchStatus[t.q]={complete:true,pages:Math.max(...listing.map(x=>x.searchPage))}
+        db.searchStatus[t.q]={complete:true,country:requestedCountry,pages:Math.max(...listing.map(x=>x.searchPage))}
         for(const x of listing){
          const offers=x.priceCents===null?[]:[normalizeOffer({price:x.price,country:x.country,countryVerified:x.countryVerified},{date:x.date})]
          countObservation(x.images,offers)
@@ -632,7 +657,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
        }
        if(cancelled)break
        if(require('./browser.cjs').isChromeCode(e?.code)){const prior=state.browserDiagnostic||{transport:'none',attempts:[]};set({browserDiagnostic:{...prior,stage:'failed',code:e.code}});throw e}
-       if(e.code==='not_found'||++attempts>=2){metric('failures');fail(t,e);counter.completed++;set({failed:state.failed+1,errorCode:failureCode(e)});break}
+       if(e.code==='not_found'||++attempts>=2){if(t.q)failedQueries.add(t.q);metric('failures');fail(t,e);counter.completed++;set({failed:state.failed+1,errorCode:failureCode(e)});break}
        if(delay)await waitBetweenReads(t,true)
        if(!cancelled&&!stopped)metric('retries')
       }
@@ -642,7 +667,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
    }
    await batch(queriesToRead,'search')
    if(!cancelled&&!stopped){
-    const candidates=productTasks(db,queries).filter(options.retry?pending:needs)
+    const candidates=productTasks(db,queries.filter(t=>!failedQueries.has(t.q))).filter(options.retry?pending:needs)
     const more=[...new Map([...details,...candidates].map(t=>[taskKey(t),t])).values()]
     counts.products.total=more.length;set({total:state.total-details.length+more.length,totalFinal:true})
     await batch(more,'products')

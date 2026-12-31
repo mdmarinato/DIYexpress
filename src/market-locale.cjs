@@ -52,7 +52,7 @@ async function destinationSummary(page,country,postal,check=guard){
 }
 // A rate-limit modal can be served with HTTP 200 above an otherwise readable
 // product. Stop without closing the dialog, scanning its QR or retrying.
-const trafficNotice=/(?:we have detected unusual traffic from your network|unusual traffic from your network|detectamos tr[aá]fego incomum (?:proveniente )?(?:da sua|da|de sua) rede|hemos detectado tr[aá]fico inusual (?:de|desde) tu red|检测到.{0,20}(?:网络异常|异常流量))/i
+const trafficNotice=/(?:we have detected unusual traffic from your network|unusual traffic from your network|detectamos tr[aá]fego incomum (?:proveniente )?(?:da sua|da|de sua|na sua|na) rede|hemos detectado tr[aá]fico inusual (?:de|desde|en) (?:tu|su) red|检测到.{0,20}(?:网络异常|异常流量))/i
 async function trafficBlocked(page){
  const shown=async scope=>{
   try{const loc=scope.getByText(trafficNotice),first=loc.first();if(await first.isVisible())return true
@@ -81,14 +81,41 @@ async function trafficBlocked(page){
  return false
 }
 function trafficError(code='unusual_traffic'){return Object.assign(Error('BLOQUEADO'),{code})}
-async function guard(page){
+const denial=/^(Access Denied|Forbidden|Request blocked|Site Unavailable|Unable to access this site|Too Many Requests|Acesso negado|Acesso bloqueado|Site indisponível|Acceso denegado|Demasiadas solicitudes)$/i
+const soft404=/^(?:(?:error|erro)?\s*404\s*[-:.–—]?\s*)?(?:page not found|p[áa]gina n[ãa]o encontrada|p[áa]gina no encontrada|this (?:product|item) is no longer available)[.!]?$/i
+const challenge=/(?:slide to verify|deslize para verificar|desliza para verificar|verify (?:that )?you(?: are|'re) (?:a )?human|(?:verify|prove|confirm) (?:that )?you(?: are|'re) not a robot|(?:confirme|verifique|comprove) que voc[êe] (?:[ée] humano|n[ãa]o [ée] um rob[ôo])|(?:verifica|confirma|demuestra) que (?:eres humano|no eres un robot))/i
+async function visibleText(page,re){
+ const matches=page.getByText(re)
+ return (matches.filter?matches.filter({visible:true}):matches).first().isVisible()
+}
+// Latch only a stop reason for the managed page. Never inspect response bodies,
+// replay requests, or retain the URL, headers or any session identifiers.
+const deniedPages=new WeakMap()
+function observeResponse(page,response){
+ try{
+  const status=response.status()
+  if(![401,403,429,451].includes(status))return
+  const request=response.request()
+  const document=request.isNavigationRequest()&&request.frame()===page.mainFrame()
+  const rateLimit=status===429&&['xhr','fetch'].includes(request.resourceType())&&/^https:\/\/(?:[a-z0-9-]+\.)*aliexpress\.com\//i.test(response.url())
+  if(document||rateLimit)deniedPages.set(page,status===429?'rate_limited':'blocked')
+ }catch{}
+}
+async function guard(page,{previous=false,status}={}){
+ if(status===429)throw trafficError('rate_limited')
+ if([401,403,451].includes(status))throw trafficError('blocked')
+ if(deniedPages.has(page))throw trafficError(deniedPages.get(page))
  const url=new URL(page.url())
- if(/^\/s\/error\/404(?:\/|$)/i.test(url.pathname))throw Object.assign(Error('Página não encontrada'),{code:'not_found'})
- if(url.protocol!=='https:'||!/(^|\.)aliexpress\.com$/i.test(url.hostname))throw Error('Destino externo')
+ if(url.protocol!=='https:'||url.username||url.password||url.port||!/(^|\.)aliexpress\.com$/i.test(url.hostname))throw Error('Destino externo')
  if(await trafficBlocked(page))throw trafficError()
- if(/captcha|punish/i.test(url.hostname+url.pathname)||await page.locator('iframe[src*="captcha" i]:visible,#nocaptcha:visible,[class*="captcha"]:visible').count())throw Object.assign(Error('VERIFICAR'),{code:'captcha'})
+ if(await visibleText(page,denial))throw trafficError('blocked')
+ if(status===404||/(?:^|\/)(?:error\/404|404(?:\.html)?)(?:\/|$)/i.test(url.pathname)||await visibleText(page,soft404)){
+  if(previous)return url
+  throw Object.assign(Error('Página não encontrada'),{code:'not_found'})
+ }
+ if(/captcha|punish/i.test(url.hostname+url.pathname)||await page.locator('iframe[src*="captcha" i]:visible,#nocaptcha:visible,[class*="captcha"]:visible').count()||await visibleText(page,challenge))throw Object.assign(Error('VERIFICAR'),{code:'captcha'})
  if(/login\.|signin|\/login/i.test(url.hostname+url.pathname))throw Object.assign(Error('VERIFICAR'),{code:'login'})
- if(await page.getByText(/^(Access Denied|Forbidden|Request blocked|Site Unavailable|Too Many Requests|Acesso negado|Acesso bloqueado)$/i,{exact:true}).first().isVisible())throw Error('BLOQUEADO')
+ return url
 }
 // Only visible marketplace shipping controls; no cookies, hidden APIs, login or account addresses.
 async function uniqueVisible(loc){
@@ -381,4 +408,4 @@ async function applyDestination(page,{country='BR',postalCode=null}={}){
 }
 // Compatibility for existing Brazilian callers; new caller verifies country first.
 const applyCep=(page,value)=>applyPostal(page,'BR',normalizeCep(value))
-module.exports={destinationSummary,trafficBlocked,trafficError,verifyDestination,observePostal,applyCep,applyPostal,applyCountry,applyDestination,observeMarket}
+module.exports={guard,observeResponse,destinationSummary,trafficBlocked,trafficError,verifyDestination,observePostal,applyCep,applyPostal,applyCountry,applyDestination,observeMarket}
