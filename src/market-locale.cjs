@@ -20,18 +20,27 @@ function countryEvidence(text){
  const n=' '+normal(text)+' ',codes=countryCodes.filter(code=>countryNames(code).some(name=>name&&n.includes(' '+name+' ')))
  return {code:codes.length===1?codes[0]:null,conflict:codes.length>1}
 }
+const currencyCodes=new Set(Intl.supportedValuesOf('currency'))
+function currencyEvidence(text,{specific=false}={}){
+ const source=String(text||''),codes=new Set()
+ // Standalone uppercase ISO currency codes are explicit evidence. In a
+ // dedicated currency field or language/currency header, lowercase codes
+ // are also meaningful; ordinary lowercase words such as "all" are not.
+ for(const [word] of source.matchAll(/\b[A-Za-z]{3}\b/g)){
+  if((specific||word===word.toUpperCase()||/^(?:USD|EUR|GBP|CAD|AUD|CNY|MXN|ARS|JPY|BRL)$/i.test(word))&&currencyCodes.has(word.toUpperCase()))codes.add(word.toUpperCase())
+ }
+ for(const [,word] of source.matchAll(/(?:\b(?:EN|PT(?:-BR)?|ES|FR|DE|IT|RU|AR|TR|JA|KO|ZH)\s*\/\s*|\b(?:Currency|Moeda|Moneda)\s*:?\s*)([A-Za-z]{3})\b/gi))if(currencyCodes.has(word.toUpperCase()))codes.add(word.toUpperCase())
+ const conflict=[...codes].some(code=>code!=='BRL')||/[€£¥₽₩₹₺₴₫฿₪₱]|(?:US|CA|AU|NZ|MX|HK|SG)\$/i.test(source)
+ return {brl:!conflict&&(codes.has('BRL')||/R\$/i.test(source)),conflict}
+}
 async function observeMarket(page,country='BR',postal=null){
  const unknown={countryObserved:null,countryVerified:false,currencyObserved:false}
  try{
   const texts=await summaryTexts(page),header=await englishHeader(page)
   if(header)texts.push(...await header.evaluateAll(visibleSummaries))
   const text=texts.join(' '),evidence=countryEvidence(text),countryObserved=evidence.code,countryVerified=countryObserved===normalizeCountry(country)
-  const result={countryObserved,countryVerified,...(evidence.conflict?{countryConflict:true}:{}),currencyObserved:/\bBRL\b|R\$/i.test(text)}
-  // Explicit changes override earlier evidence from the same browser session.
-  if(/\b(?:USD|EUR|GBP|CAD|AUD|CNY|MXN|ARS|JPY)\b/i.test(text)){
-   result.currencyObserved=false
-   result.currencyConflict=true
-  }
+  const currency=currencyEvidence(text)
+  const result={countryObserved,countryVerified,...(evidence.conflict?{countryConflict:true}:{}),currencyObserved:currency.brl,...(currency.conflict?{currencyConflict:true}:{})}
   if(postal){
    if(country==='BR'&&texts.some(s=>[...s.matchAll(/\b\d{5}[ -]?\d{3}\b/g)].some(([code])=>!postalMatches(code,postal))))result.postalConflict=true
    result.postal=!result.postalConflict&&countryVerified&&texts.some(s=>postalMatches(s,postal))?'applied':'not_applied'
@@ -310,11 +319,11 @@ async function selectedLabel(control){if(!control)return '';return control.evalu
  const alt=Array.from(e.querySelectorAll('img[alt]')).filter(shown).map(x=>x.alt).join(' ').trim()
  return alt||e.getAttribute('aria-label')||''
  }).catch(()=> '')}
-async function chooseControl(page,panel,find,matches){
+async function chooseControl(page,panel,find,matches,conflicts=()=>false){
  const control=await find();if(!control)return false
  if(matches(await selectedLabel(control)))return true
  if(await control.evaluate(e=>e.tagName.toLowerCase())==='select'){
-  const opts=await control.locator('option').evaluateAll(es=>es.map(e=>({label:e.textContent,value:e.value,disabled:e.disabled||e.hidden||!!e.closest('optgroup[disabled],[hidden],[aria-hidden="true"]')}))),hits=opts.filter(x=>!x.disabled&&(matches(x.label)||matches(x.value)))
+  const opts=await control.locator('option').evaluateAll(es=>es.map(e=>({label:e.textContent,value:e.value,disabled:e.disabled||e.hidden||!!e.closest('optgroup[disabled],[hidden],[aria-hidden="true"]')}))),hits=opts.filter(x=>!x.disabled&&!conflicts(x.label)&&!conflicts(x.value)&&(matches(x.label)||matches(x.value)))
   if(hits.length!==1)return false
   await control.selectOption(hits[0].value,{timeout:2000});return waitValue(page,find,matches)
  }
@@ -368,7 +377,7 @@ async function fillPanelPostal(page,panel,postal,trace={}){
  trace.postalSuggestion='direct';return true
 }
 async function englishHeader(page){return await uniqueVisible(page.getByRole('button',{name:localeHeader}))||await uniqueVisible(page.getByText(localeHeader,{exact:true}))||await triggerOf(page)||await uniqueVisible(page.locator('header button:has([class*=flag]),[role=banner] button:has([class*=flag]),header [role=button]:has([class*=flag]),header [class*=country-flag]'))}
-function currencyMatches(v){return /^(?:R\$\s*)?BRL(?:\s*\(|\s|$)|^R\$\s*$|^(?:Brazilian Real|Real brasileiro|Real brasileño)\s*\(BRL\)$/i.test(String(v).trim())}
+function currencyMatches(v){return currencyEvidence(v,{specific:true}).brl&&/^(?:R\$\s*)?BRL(?:\s*\(|\s|$)|^R\$\s*$|^(?:Brazilian Real|Real brasileiro|Real brasileño)\s*\(BRL\)$/i.test(String(v).trim())}
 async function applyEnglishPanel(page,code,postal,trace){
  let panel=await panelOf(page)
  const header=await englishHeader(page);trace.headerFound=!!header
@@ -383,12 +392,12 @@ async function applyEnglishPanel(page,code,postal,trace){
  if(postal&&!await fillPanelPostal(page,panel,postal,trace))return {countryVerified:(await observeMarket(page,code)).countryVerified,postal:'not_applied',currencyObserved:(await observeMarket(page,code)).currencyObserved}
  // Country and CEP selection may replace the currency control. Always resolve it
  // after those stages, not from an earlier locator.
- trace.currencyControlFound=!!await findCurrency();trace.currencyMatched=trace.currencyControlFound&&await chooseControl(page,panel,findCurrency,currencyMatches)
+ trace.currencyControlFound=!!await findCurrency();trace.currencyMatched=trace.currencyControlFound&&await chooseControl(page,panel,findCurrency,currencyMatches,v=>currencyEvidence(v,{specific:true}).conflict)
  if(trace.currencyControlFound&&!trace.currencyMatched)return {countryVerified:false,postal:postal?'not_applied':'not_provided',currencyObserved:false}
  // Recheck selected country and any dropdown CEP after currency selection.
  if(!matchesCountry(await selectedLabel(await findCountry()))||(postal&&trace.postalControlFound&&!postalMatches(await selectedLabel(await labeledControl(panel,postalLabel)),postal)))return {countryVerified:false,postal:postal?'not_applied':'not_provided',currencyObserved:false}
  const save=await uniqueVisible(panel.getByRole('button',{name:/^(?:Save|Salvar|Aplicar|Apply|Confirmar|Confirm|Guardar)$/i}))
- if(!save)return {countryVerified:false,postal:postal?'not_applied':'not_provided',currencyObserved:false}
+ if(!save||trace.currencyControlFound&&!currencyMatches(await selectedLabel(await findCurrency())))return {countryVerified:false,postal:postal?'not_applied':'not_provided',currencyObserved:false}
  await guard(page);await save.click({timeout:2500});trace.saveClicked=true
  for(let i=0;i<8;i++){
   await guard(page);const o=await observeMarket(page,code,postal),p=postal?o.postal:'not_provided'
@@ -399,7 +408,7 @@ async function applyEnglishPanel(page,code,postal,trace){
  if(observed.countryConflict||observed.postalConflict||observed.currencyConflict)return {...observed,postal:postal?'not_applied':'not_provided'}
  if(header&&!await panelOf(page)){
   const saved=await observeSavedPanel(page,code,postal)
-  if(saved){if(saved.countryConflict)return {...saved,postal:postal?'not_applied':'not_provided'};if((observed.countryObserved&&observed.countryObserved!==code)||(saved.countryObserved&&saved.countryObserved!==code))return {countryVerified:false,countryObserved:saved.countryObserved||observed.countryObserved,postal:postal?'not_applied':'not_provided',currencyObserved:saved.currencyObserved||observed.currencyObserved};return {countryVerified:observed.countryVerified||saved.countryVerified,countryObserved:saved.countryObserved||observed.countryObserved,postal:postal?(result==='applied'||saved.postal==='applied'?'applied':'not_applied'):'not_provided',currencyObserved:observed.currencyObserved||saved.currencyObserved}}
+  if(saved){if(saved.countryConflict||saved.currencyConflict)return {...saved,postal:postal?'not_applied':'not_provided'};if((observed.countryObserved&&observed.countryObserved!==code)||(saved.countryObserved&&saved.countryObserved!==code))return {countryVerified:false,countryObserved:saved.countryObserved||observed.countryObserved,postal:postal?'not_applied':'not_provided',currencyObserved:saved.currencyObserved||observed.currencyObserved};return {countryVerified:observed.countryVerified||saved.countryVerified,countryObserved:saved.countryObserved||observed.countryObserved,postal:postal?(result==='applied'||saved.postal==='applied'?'applied':'not_applied'):'not_provided',currencyObserved:observed.currencyObserved||saved.currencyObserved}}
  }
  return {countryVerified:observed.countryVerified,countryObserved:observed.countryObserved,postal:result,currencyObserved:observed.currencyObserved}
 }
@@ -417,7 +426,8 @@ async function observeSavedPanel(page,code,postal){
  // A specific selected country control can legitimately display just the ISO code.
  // Do not interpret generic header text as such.
  const short=country.trim().toUpperCase(),evidence=countryCodes.includes(short)?{code:short,conflict:false}:countryEvidence(country),c=evidence.code,verified=c===code
- const result={countryVerified:verified,countryObserved:c,...(evidence.conflict?{countryConflict:true}:{}),postal:postal?(verified&&postalMatches(p,postal)?'applied':'not_applied'):'not_provided',currencyObserved:currencyMatches(money)}
+ const currency=currencyEvidence(money,{specific:true})
+ const result={countryVerified:verified,countryObserved:c,...(evidence.conflict?{countryConflict:true}:{}),postal:postal?(verified&&postalMatches(p,postal)?'applied':'not_applied'):'not_provided',currencyObserved:currencyMatches(money),...(currency.conflict?{currencyConflict:true}:{})}
  // Read-only close via Escape when verified; never submit a second time.
  if(verified&&result.postal!=='not_applied'&&result.currencyObserved){await page.keyboard.press('Escape').catch(()=>{});if(await panelOf(page)&&await header.isVisible()){await guard(page);await header.click({timeout:1000}).catch(()=>{})}}
  return result
@@ -430,7 +440,7 @@ async function verifyDestination(page,country='BR',postalCode=null){
  if(observed.countryObserved&&observed.countryObserved!==code)return {...observed,postal:postal?'not_applied':'not_provided'}
  if(observed.countryVerified&&p!=='not_applied'&&observed.currencyObserved)return {...observed,postal:p}
  const saved=await observeSavedPanel(page,code,postal)
- if(saved?.countryConflict||saved?.countryObserved&&saved.countryObserved!==code)return saved
+ if(saved?.countryConflict||saved?.currencyConflict||saved?.countryObserved&&saved.countryObserved!==code)return saved
  return saved?{countryVerified:observed.countryVerified||saved.countryVerified,countryObserved:saved.countryObserved||observed.countryObserved,postal:postal?(p==='applied'||saved.postal==='applied'?'applied':'not_applied'):'not_provided',currencyObserved:observed.currencyObserved||saved.currencyObserved}:{...observed,postal:p}
 }
 async function applyDestination(page,{country='BR',postalCode=null}={}){
@@ -443,4 +453,4 @@ async function applyDestination(page,{country='BR',postalCode=null}={}){
 }
 // Compatibility for existing Brazilian callers; new caller verifies country first.
 const applyCep=(page,value)=>applyPostal(page,'BR',normalizeCep(value))
-module.exports={guard,observeResponse,destinationSummary,trafficBlocked,trafficError,verifyDestination,observePostal,applyCep,applyPostal,applyCountry,applyDestination,observeMarket,uniqueVisible,selectedLabel,exactOptions}
+module.exports={guard,observeResponse,destinationSummary,trafficBlocked,trafficError,verifyDestination,observePostal,applyCep,applyPostal,applyCountry,applyDestination,observeMarket,uniqueVisible,selectedLabel,exactOptions,currencyMatches}

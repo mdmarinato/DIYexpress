@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 12 (unreleased)
+
+Currency conflicts now recognize explicit ISO currency codes from the supported runtime registry (rather than only a short list), recognized non-BRL symbols and language/currency or dedicated currency labels. Ordinary lowercase words are not treated as ISO codes in general delivery text. Any explicit contradiction invalidates prior BRL evidence. A native currency option with a BRL internal value and contradictory visible label cannot be selected; a dedicated saved-panel conflict cannot override current observations, and the chosen BRL currency is rechecked before save. No conversion or inferred exchange rate is introduced.
+
+**Local verification:** checkpoint 11 failed the new explicit CHF currency conflict test; the corrected code rejects CHF, SEK, AED, NZD, KRW, ZAR, a lowercase language/currency header and common foreign symbols, as well as contradictory BRL labels, while retaining valid BRL and ordinary lowercase text. Targeted locale/crawler suite: 36 passed, 25 browser skips. Full available Node suite: 269/382 passed, 113 optional/browser skipped, no failures, plus 15 analytical software/model checks. Repository checks and deterministic offline build passed. A controlled Chromium fixture checks refusal to select or save a contradictory native BRL option; local Chromium remains unavailable. No exchange, live delivery setting, account, marketplace, order, payment, Windows runtime or physical build was exercised. Published releases are unchanged.
+
 ## Development checkpoint 11 (unreleased)
 
 Destination controls and saved-panel readback now require rendered evidence, not merely a Playwright layout-visible control. Transparent or accessibility-hidden controls and buttons with hidden textual labels are ignored. Exact postal/country dropdown choices need rendered, enabled text and a unique match; native selected options cannot be hidden or disabled, and a selected-label wrapper cannot pick an arbitrary value from multiple inputs. Roleless panel and nested-dropdown detection also use rendered visibility. Existing conservative traffic/challenge checks and explicit destination scope are unchanged.

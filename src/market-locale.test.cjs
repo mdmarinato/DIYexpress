@@ -272,3 +272,29 @@ test('controlled Chromium locale actions refuse hidden exact options and selecte
   assert.equal(await (await exactOptions(page,page.locator('[role="listbox"]'),match)).option.getAttribute('id'),'hiddenfragment')
  })
 })
+
+test('explicit ISO currency changes beyond the old short list invalidate prior BRL evidence',async()=>{
+ const {observeMarket,currencyMatches}=require('./market-locale.cjs'),{mergeMarketEvidence}=require('./crawler.cjs')
+ for(const currency of ['CHF','SEK','AED','NZD','KRW','ZAR','EN/chf','€','£','US$']){
+  const result=await observeMarket(syntheticSummary([['Brazil '+currency+' 87654-321',{}]]),'BR','87654321')
+  assert.equal(result.currencyConflict,true,currency)
+  assert.equal(mergeMarketEvidence(result,{currencyObserved:true},'BR').currencyObserved,false,currency)
+ }
+ for(const label of ['BRL CHF','BRL (Swiss Franc CHF)','BRL chf','BRL €','R$ BRL USD'])assert.equal(currencyMatches(label),false,label)
+ for(const label of ['BRL','R$','R$ BRL','BRL (Brazilian Real)','Real brasileiro (BRL)'])assert.equal(currencyMatches(label),true,label)
+ const valid=await observeMarket(syntheticSummary([['Brazil BRL all deliveries 87654-321',{}]]),'BR','87654321')
+ assert.equal(valid.currencyObserved,true)
+ assert.notEqual(valid.currencyConflict,true,'ordinary lowercase words must not masquerade as an ISO code')
+})
+test('controlled Chromium contradictory currency selection cannot save destination',{skip:!chromium},async()=>{
+ const {applyDestination,observeMarket}=require('./market-locale.cjs')
+ const html='<div id="switcher-info">Brazil CHF</div><dialog open><label for="country">Country</label><select id="country"><option value="BR">Brazil</option></select><label for="currency">Currency</label><select id="currency"><option value="CHF">CHF</option><option value="BRL">BRL (CHF)</option></select><button onclick="window.saved=true">Save</button></dialog>'
+ await fixture(html,async page=>{
+  await page.goto('https://pt.aliexpress.com/')
+  assert.equal((await observeMarket(page,'BR')).currencyConflict,true)
+  const outcome=await applyDestination(page,{country:'BR'})
+  assert.equal(outcome.currencyObserved,false)
+  assert.equal(await page.locator('#currency').inputValue(),'CHF')
+  assert.equal(await page.evaluate(()=>window.saved===true),false)
+ })
+})
