@@ -135,6 +135,15 @@ jobs:
           if ($report.engines.Count -ne 3 -or @($report.engines | Where-Object { $_.status -ne 'missing' }).Count -ne 0) {
             throw "Clean ZIP diagnostic should show all optional tools missing"
           }
+      - name: Install and audit the offline QR encoder
+        shell: bash
+        run: |
+          npm --prefix windows ci --ignore-scripts
+          npm --prefix windows audit --audit-level=high
+      - name: Build and test the single-file quote launcher without system Node
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: python windows/build.py
       - name: Chrome path and product tests
         shell: bash
         working-directory: src
@@ -149,6 +158,7 @@ jobs:
           export CHROME_PATH
           export DIYEXPRESS_TEST_VISUAL=1
           npm test
+          node --test ../windows/launcher.test.cjs
       - name: Installed Google Chrome startup on Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -169,4 +179,16 @@ jobs:
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
+          compression-level: 0
+
+      - name: Upload tested single-file launcher
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: DIYexpress-Windows-EXE
+          path: |
+            dist/DIYexpress-*-Windows-x64.exe
+            dist/Windows-SHA256.txt
+          if-no-files-found: error
+          retention-days: 14
           compression-level: 0

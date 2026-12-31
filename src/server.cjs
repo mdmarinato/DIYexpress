@@ -5,14 +5,14 @@ const {createCrawler,categories,terminalMessage}=require('./crawler.cjs')
 const {normalizeCountry,normalizePostal}=require('./offer-data.cjs')
 const {createVisualService,MAX_BYTES}=require('./visual-service.cjs')
 function terminalLogger(){let prior='';return s=>{const raw=s.current?.query||s.current?.id||'',term=String(raw).replace(/\b\d{5}-?\d{3}\b/g,'[postal redacted]').replace(/[\p{Cc}\p{Cf}]/gu,' ').slice(0,100);const progress=s.completed??((s.done||0)+(s.failed||0)),total=s.total??0;const line='['+String(s.state).padEnd(12)+' / '+String(s.phase).padEnd(8)+'] '+String(progress).padStart(3)+'/'+String(total).padStart(3)+(s.totalFinal===false?' known':' tasks')+' | OK '+String(s.done||0).padStart(3)+' | FAIL '+String(s.failed||0).padStart(3)+(term?' | '+term:'')+(s.browserDiagnostic?.transport?' | Browser: '+s.browserDiagnostic.transport+' / '+s.browserDiagnostic.stage:'')+(s.attention?' | ACTION: '+terminalMessage(s.attention.kind):s.error?' | '+terminalMessage(s.errorCode):'');if(line!==prior){prior=line;console.log(line)}}}
-function makeServer({crawler,checkout=createCheckout(),root=path.resolve(__dirname,'..'),launch=false,visualService,keepAlive=false}={}){
+function makeServer({crawler,checkout=createCheckout(),root=path.resolve(__dirname,'..'),launch=false,visualService,keepAlive=false,stateRoot=root,quotesOnly=false}={}){
  crawler ||= createCrawler({onStatus:launch?terminalLogger():undefined})
  visualService ||= createVisualService({lookupListing:id=>crawler.catalog().find(x=>String(x.id)===id)})
  const token=crypto.randomBytes(32).toString('hex')
  let active=null, closing=false, lastSeen=Date.now(),server
  let stateRevision=crypto.randomUUID()
  const closingCallbacks=new Set()
- const localState=path.join(root,'src','app-state.json'),legacyLocalState=path.join(root,'src','estado-local.json')
+ const localState=path.join(stateRoot,'src','app-state.json'),legacyLocalState=path.join(stateRoot,'src','estado-local.json')
  const stateWarning='Unable to read the saved workspace. Preserve the files and restore a valid backup before saving.'
  function readWorkspace(){
   for(const file of [localState,legacyLocalState]){
@@ -61,6 +61,10 @@ function makeServer({crawler,checkout=createCheckout(),root=path.resolve(__dirna
     }
     const files={'/manifest.webmanifest':'mobile-assets/manifest.webmanifest','/sw.js':'mobile-assets/sw.js','/mobile-assets/offline.html':'mobile-assets/offline.html','/mobile-assets/icon-192.png':'mobile-assets/icon-192.png','/mobile-assets/icon-512.png':'mobile-assets/icon-512.png','/':'Dashboard.html','/Dashboard.html':'Dashboard.html','/docs/projects.txt':'docs/projects.txt','/docs/circuits.txt':'docs/circuits.txt','/README.md':'README.md','/docs/supplier-research.md':'docs/supplier-research.md','/docs/circuit2dsp-integration.md':'docs/circuit2dsp-integration.md','/docs/references/catalog-3.3.md':'docs/references/catalog-3.3.md','/docs/references/SOURCES.md':'docs/references/SOURCES.md','/docs/mcp.md':'docs/mcp.md'}
     if(!files[url.pathname])return send(res,404,{error:'Not found.'})
+    if(quotesOnly&&files[url.pathname]==='Dashboard.html'){
+     const page=fs.readFileSync(path.join(root,'Dashboard.html'),'utf8').replace('<body>','<body data-quotes-only>')
+     return send(res,200,page,'text/html; charset=utf-8')
+    }
     return send(res,200,fs.readFileSync(path.join(root,files[url.pathname])),url.pathname.endsWith('.webmanifest')?'application/manifest+json':url.pathname.endsWith('.js')?'text/javascript; charset=utf-8':url.pathname.endsWith('.png')?'image/png':url.pathname.endsWith('.txt')||url.pathname.endsWith('.md')?'text/plain; charset=utf-8':'text/html; charset=utf-8')
    }
    if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-diyexpress-session']!==token||req.headers['content-type']!=='application/json')return send(res,403,{error:'Invalid session. Reconnect to the host.'})
@@ -96,6 +100,7 @@ function makeServer({crawler,checkout=createCheckout(),root=path.resolve(__dirna
    }
    // The paired gateway deliberately does not forward this route.
    if(url.pathname==='/api/checkout'){
+    if(quotesOnly)return send(res,403,{error:'Checkout is disabled in the quote launcher.'})
     if(data.action!=='close'&&(active||crawler.status().state==='blocked'))return send(res,409,{error:'Finish search or resolve the store block before reviewing the cart.'})
     return send(res,200,await checkout.run(data))
    }

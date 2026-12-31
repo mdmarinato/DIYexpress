@@ -1,0 +1,164 @@
+'use strict'
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http')
+const {randomBytes}=require('node:crypto')
+const {spawn}=require('node:child_process')
+const qr=require('qrcode-generator')
+const {startUnified}=require('../src/mobile-host.cjs')
+const {trialHost}=require('../src/phone-check.cjs')
+const {makeServer}=require('../src/server.cjs')
+const {createCrawler}=require('../src/crawler.cjs')
+const network=require('./network.cjs')
+
+function pairingImage(origin,code){
+ const image=qr(0,'M')
+ image.addData(origin+'/pair#pair='+code)
+ image.make()
+ return image.createDataURL(6,24)
+}
+function quotes(data){
+ const folder=path.join(data,'src')
+ fs.mkdirSync(folder,{recursive:true})
+ const crawler=createCrawler({file:path.join(folder,'progress.json')})
+ return makeServer({stateRoot:data,crawler,quotesOnly:true,keepAlive:true})
+}
+function publicCheck(){
+ const proc=spawn(process.execPath,[path.join(__dirname,'../src/launcher.cjs'),'--check-offers'],
+  {windowsHide:true,stdio:['ignore','pipe','ignore']})
+ let data=''
+ return new Promise((resolve,reject)=>{
+  const failed=()=>reject(Error('unavailable'))
+  proc.once('error',failed)
+  proc.stdout.on('data',chunk=>{if(data.length<32768)data+=chunk.toString()})
+  proc.once('close',code=>{
+   if(![0,2].includes(code))return failed()
+   try{
+    const rows=JSON.parse(data).observations
+    if(!Array.isArray(rows)||!rows.length||rows.length>2)return failed()
+    // Do not pass seller text, account data or internal exceptions to the UI.
+    resolve(rows.map(({id,status,code,listingCents,packCents,deliveredCents})=>
+     ({id,status,code,listingCents,packCents,deliveredCents})))
+   }catch{failed()}
+  })
+ })
+}
+function controller({tools=network.tools(),data,net=network,readOffers=publicCheck,localTest=false}={}){
+ let active=null,busy=false,report=null,stopped=false,lastError=''
+ if(tools.browser)process.env.CHROME_PATH=tools.browser
+ const state=()=>({browser:tools.label,installed:!!tools.tailscale,busy,report,lastError,closed:stopped,
+  mode:active?.mode||'',desktop:active?.host?.desktopUrl,origin:active?.phones?active.host?.origin:null})
+ function stop(){
+  const item=active
+  active=null
+  item?.closeRoute?.()
+  item?.host?.stop()
+ }
+ async function start(mode,phones){
+  if(active)throw Error('active')
+  if(mode==='quote'&&!tools.browser)throw Error('browser')
+  const origin=phones?await net.inspect(tools.tailscale):undefined
+  const server=mode==='trial'?trialHost():quotes(data)
+  const item={mode,phones}
+  active=item
+  try{
+   item.host=await startUnified({origin,server,log:()=>{},mobile:phones||localTest})
+   const ready=await item.host.ready
+   if((phones||localTest)&&!ready.ok)throw Error('gateway')
+   const lost=()=>{if(active===item){lastError='gateway';stop()}}
+   server.onClosing(()=>{if(active===item)stop()})
+   if(phones){
+    const close=await net.open(tools.tailscale,origin,8787,lost)
+    if(active!==item||stopped){close();throw Error('gateway')}
+    item.closeRoute=close
+    item.host.child?.once('exit',lost)
+   }
+   if(stopped||active!==item)throw Error('gateway')
+  }catch(e){
+   stop()
+   server.close()
+   if(e.message.includes('already in use'))throw Error('occupiedPort')
+   throw e
+  }
+ }
+ async function action(name,phones){
+  if(busy||stopped)throw Error('busy')
+  busy=true
+  try{
+   lastError=''
+   if(name==='trial'||name==='quote')await start(name,phones)
+   else if(name==='end')stop()
+   else if(name==='offers'){
+    if(!tools.browser)throw Error('browser')
+    if(active)throw Error('active')
+    if(report?.some(row=>row.status!=='observed'))throw Error('denied')
+    report=await readOffers()
+   }else if(name==='pair'){
+    if(!active?.phones||!active.host)throw Error('gateway')
+    return {image:pairingImage(active.host.origin,active.host.pair),code:active.host.pair}
+   }else throw Error('unknown')
+  }finally{busy=false}
+  return state()
+ }
+ return {action,state,close:()=>{stopped=true;stop()},session:()=>active?.host}
+}
+function createPanel(app){
+ let base
+ const key=randomBytes(32).toString('hex')
+ const files={'/':'index.html','/ui.js':'ui.js','/ui.css':'ui.css','/node-license':'../NODE-LICENSE.txt','/qr-license':'QR-LICENSE.txt'}
+ const errors=new Set(['signIn','install','occupied','occupiedPort','tailscaleStatus','https','browser','active','gateway','denied','busy'])
+ const panel=http.createServer(async(req,res)=>{
+  res.setHeader('Cache-Control','no-store')
+  res.setHeader('Referrer-Policy','no-referrer')
+  res.setHeader('X-Content-Type-Options','nosniff')
+  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+  function send(code,value,type='application/json'){
+   res.writeHead(code,{'Content-Type':type+'; charset=utf-8'})
+   res.end(type==='application/json'?JSON.stringify(value):value)
+  }
+  const route=req.url
+  if(!base||req.headers.host!==base.slice(7)||req.socket.remoteAddress!=='127.0.0.1'||
+    (req.headers.origin&&req.headers.origin!==base)||req.headers['sec-fetch-site']==='cross-site')return send(403,{})
+  try{
+   if(req.method==='GET'&&Object.hasOwn(files,route)){
+    const source=fs.readFileSync(path.join(__dirname,files[route]),'utf8')
+    const type=route==='/'?'text/html':route==='/ui.js'?'text/javascript':route==='/ui.css'?'text/css':'text/plain'
+    return send(200,source.replace('%%KEY%%',key),type)
+   }
+   if(req.method!=='POST'||req.headers.origin!==base||req.headers['x-diy-launcher']!==key||
+     req.headers['content-type']!=='application/json'||route!=='/control')return send(403,{})
+   let body=''
+   for await(const chunk of req){body+=chunk;if(body.length>200)return send(413,{})}
+   const {action,phones}=JSON.parse(body)
+   if(action==='status')return send(200,app.state())
+   if(action==='quit'&&!app.state().busy){send(200,{closed:true});close();return}
+   send(200,await app.action(action,phones===true))
+  }catch(e){send(409,{error:errors.has(e.message)?e.message:'unavailable'})}
+ })
+ const close=()=>{app.close();panel.close()}
+ const listen=()=>new Promise((resolve,reject)=>{
+  panel.once('error',reject)
+  panel.listen(0,'127.0.0.1',()=>{base='http://127.0.0.1:'+panel.address().port;resolve(base+'/')})
+ })
+ return {listen,close}
+}
+async function main(){
+ const data=path.join(process.env.LOCALAPPDATA,'DIYexpress','Quote workspace')
+ const app=controller({data})
+ const panel=createPanel(app)
+ let closing=false
+ async function exit(){
+  if(closing)return
+  closing=true
+  panel.close()
+  process.stdin.pause()
+ }
+ process.stdin.on('end',exit)
+ process.stdin.on('data',bytes=>{if(bytes.toString().trim()==='stop')exit()})
+ process.stdin.resume()
+ const url=await panel.listen()
+ console.log('OPEN '+url)
+ // Allow the native tray to exit as soon as the panel is closed in-browser.
+ const timer=setInterval(()=>{if(!closing&&app.state().closed)exit()},1000)
+ timer.unref()
+}
+if(require.main===module)main().catch(()=>process.exit(1))
+module.exports={controller,createPanel,pairingImage}
