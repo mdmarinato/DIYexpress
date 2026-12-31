@@ -1,6 +1,6 @@
 # DIYexpress
 
-**[Download 4.0.0](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.0/DIYexpress-4.0.0.zip)** · [Release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.0) · [Install and verify](docs/install.md) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.0/SHA256SUMS.txt)
+**[Published download 4.0.0](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.0/DIYexpress-4.0.0.zip)** · [Release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.0) · [Install and verify](docs/install.md) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.0/SHA256SUMS.txt)
 
 [![Build and tests](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml)
 [![Latest release](https://img.shields.io/github/v/release/mdmarinato/DIYexpress?label=version)](https://github.com/mdmarinato/DIYexpress/releases/latest)

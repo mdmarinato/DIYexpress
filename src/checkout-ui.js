@@ -6,7 +6,7 @@ function renderCartReview(q){
  const tr=(en,pt,es)=>({'pt-BR':pt,es}[DIYI18n.language]||en)
  const budget=opt('quickBudget')??null,extra=brl(value('extra'))
  const cart=q.totalCents==null&&q.portfolio.minimumCompleteCents!=null?directData(true):q
- const items=cart.lines.filter(l=>l.missing).map(({choice:x})=>x&&({id:String(x.id),variant:x.variant,packs:x.packs,price:x.priceCents}))
+ const items=cart.lines.filter(l=>l.missing).map(({choice:x})=>x&&!x.requiresPackReview&&({id:String(x.id),variant:x.variant,packs:x.packs,price:x.priceCents}))
  const complete=items.length&&items.every(x=>x&&/^\d{7,20}$/.test(x.id)&&x.variant&&x.price>0)
  const key=JSON.stringify([chosen,value('country'),budget,extra,items,DIYI18n.language])
  if(box.cartKey===key)return
@@ -68,6 +68,7 @@ function renderCartReview(q){
  }
  note(tr('1. Sign in yourself. No order or payment is submitted.','1. Faça login manualmente. Nenhum pedido ou pagamento será enviado.','1. Inicia sesión manualmente. No se enviará ningún pedido ni pago.'))
  if(cart!==q)note(tr('Pre-discount estimate exceeds the cap. Review only.','Estimativa antes do cupom acima do teto. Apenas revisão.','La estimación sin cupón supera el límite. Solo revisión.'))
+ if(cart.packReviewTypes)note(tr('Review pack quantities on each marked part before opening the cart.','Confira a quantidade de cada pacote marcado antes de abrir o carrinho.','Revisa las cantidades de cada paquete marcado antes de abrir el carrito.'))
  if(complete){
   for(const x of items)list.append(el('option',x.packs+' × '+x.variant+' · '+cash(x.price)+' · '+x.id))
   box.append(list)

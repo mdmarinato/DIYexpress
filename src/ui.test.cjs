@@ -359,3 +359,35 @@ test('blocked checkpoint requires explicit confirmation of restored store access
   assert.equal(crawler.status().state,'complete');assert.equal(attempts,2)
  }finally{app.close();fs.rmSync(dir,{recursive:true,force:true})}
 })
+
+test('an uncounted board remains reviewable without a budget balance or cart action',{skip:!chrome},async()=>{
+ const browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox']})
+ try{
+  const page=await browser.newPage()
+  await page.route(/^https?:/,r=>r.abort())
+  await page.goto(require('node:url').pathToFileURL(path.resolve(__dirname,'../Dashboard.html')).href)
+  await page.selectOption('#quickEquipment','Filtro')
+  await page.selectOption('#quickAssembly','pcb')
+  await page.fill('#quickBudget','100')
+  await page.evaluate(()=>{
+   const date='2026-01-01T00:00:00Z',title='Universal perfboard PCB 2.54mm',variant='7X9cm'
+   const targetEvidence={status:'matched',signature:'board|70x90',selectedVariant:variant}
+   rows=[{id:'12345678',title,name:title,status:'read',date,collectorRevision:3,targetEvidence,
+    offers:[{variant,date,targetEvidence,variantEvidence:'selected',priceEvidence:'variant',source:'vitrine AliExpress',priceCents:550,currency:'BRL'}]}]
+  })
+  await page.click('#quickQuote')
+  assert.match(await page.innerText('#quickSubtotal'),/Provisional subtotal/)
+  assert.match(await page.innerText('#quickBudgetStatus'),/Remaining budget is unknown/)
+  await page.evaluate(()=>{
+   const q=directData()
+   const preview={...q,lines:q.lines.filter(l=>l.choice),totalCents:q.subtotalCents}
+   session='fixture'
+   try{renderCartReview(preview)}finally{session=''}
+  })
+  assert.match(await page.textContent('#cartReview'),/Review pack quantities/)
+  assert.equal(await page.locator('#cartAdd').count(),0)
+  await page.getByRole('button',{name:'Review price',exact:true}).click()
+  assert.equal(await page.inputValue('#quickOfferQuantity'),'')
+  assert.equal(await page.inputValue('#quickOfferPrice'),'5.50')
+ }finally{await browser.close()}
+})

@@ -1,4 +1,18 @@
-# DIYexpress 4.0.0
+# DIYexpress 4.0.1 (local candidate)
+
+## Recheck a partial quote
+
+Close the previous version, make a backup and follow the [upgrade steps](install.md#upgrade-an-existing-installation-in-place). Run **Quote** again for fresh selections. In a cached search a price for a different selection remains a lead. **Review price** lets you enter the checked variant and actual quantity per pack. The app will not fill in a guessed quantity.
+
+For a single required unit, a selected BRL variant with a matching value and consistent fixed count in the listing and heading can contribute a provisional merchandise estimate. A selected board size, wire length and gauge, or solder weight can also support a minimum of one sale unit. These estimates require pack review. They do not establish a unit price, availability, delivery, technical compatibility or eligibility for cart actions. A complete quote with observed packs takes priority. Read the destination warning before relying on delivery costs.
+
+## Verification and limits
+
+- Offline replay of a seven-part PCB filter with a BRL 150 cap retained two priced lines with pack evidence (BRL 31.13) and added two estimates requiring review (BRL 26.59). Three prices, delivery and the remaining balance were unresolved. The replay used private observations outside the package.
+- Controlled Chromium pages exercised independent material selectors, a long resistor list, shorthand potentiometers, duplicate labels and incompatible solder paste. The quick view, manual review, diagnostic JSON, CSV and print output were checked locally.
+- The Windows archive uses the unchanged x64 mobile gateway from the published 4.0.0 ZIP. Local Linux tests cannot validate an installed Windows Chrome session. No live marketplace, account, purchase, physical assembly or checkout was tested for this patch.
+
+## Previous release 4.0.0
 
 ## Review a complete purchase
 

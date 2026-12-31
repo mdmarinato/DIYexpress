@@ -49,6 +49,13 @@ function relevantLead(code,title,term,known){
 }
 function leadCompatibility(code,row,title,requirement){
  const compatibility=S.compatibility(code,{...row,variant:title},requirement)
+ // A slash-separated list can make only the last gauge look unit-qualified.
+ // An exact available option is a lead, never a price for the current selection.
+ if(code==='WIRE'&&row.options?.some(v=>/^22\s*awg$/i.test(v))&&compatibility.conflicts.includes('22–26 AWG')){
+  compatibility.conflicts=compatibility.conflicts.filter(x=>x!=='22–26 AWG')
+  compatibility.unknown.push('22–26 AWG')
+  compatibility.status=compatibility.conflicts.length?'incompatível':'provisório'
+ }
  const nominal=S.nominalMatch(code,title)
  if(nominal?.matched&&nominal.conflict){
   compatibility.conflicts=compatibility.conflicts.filter(x=>x!=='valor nominal exato')
@@ -66,6 +73,33 @@ function stockAvailability(offer,packs){
  const e=offer.stockEvidence,t=Date.parse(e?.observedAt),priceDate=Date.parse(offer.date)
  if(!offer.variant||!e||e.source!=='AliExpress visible product'||e.scope!=='variant'||offer.source!=='vitrine AliExpress'||offer.imported===true||plain(e.variant)!==plain(offer.variant)||!Number.isFinite(t)||!Number.isFinite(priceDate)||Math.abs(t-priceDate)>300000||!Number.isSafeInteger(e.availablePacks)||e.availablePacks<0)return unknown
  return {status:e.availablePacks>=packs?'observed-sufficient':'observed-insufficient',availablePacks:e.availablePacks,observedAt:e.observedAt}
+}
+// A visible, targeted price for one sale unit may support a provisional
+// estimate. It does not prove pack contents, stock, delivery or cart eligibility.
+function provisionalPack(code,row,o,missing){
+ const target=o.targetEvidence
+ if(missing!==1||row.imported||row.status!=='read'||!Number.isInteger(row.collectorRevision)||row.collectorRevision<3||o.variantEvidence!=='selected'||
+    o.priceEvidence!=='variant'||o.priceBasis==='unit'||o.currency!=='BRL'||!priced(o.priceCents)||
+    o.quantity!=null||o.quantitySource||o.packPriceCents!=null||o.packQuantityTexts?.length||o.quantityConflict||
+    !o.variant||!['matched','already_selected'].includes(target?.status)||target.selectedVariant!==o.variant||
+    row.targetEvidence?.status!==target.status||row.targetEvidence?.selectedVariant!==o.variant||row.targetEvidence?.signature!==target.signature||
+    !target.signature||!Number.isFinite(Date.parse(o.date))||row.date!==o.date||!row.name||!row.title||S.packHint(o.variant))return null
+ const titles=[row.name,row.title],counts=titles.map(S.packHint)
+ if(['PCB','WIRE','SOLDER'].includes(code)&&!counts.some(Boolean)&&titles.every(t=>S.selectedMinimum(code,o.variant,t))){
+  return {quantity:1,evidence:'selected-minimum'}
+ }
+ // A fixed piece count must appear once in both the listing and the product
+ // heading. Reject quantity selectors, ranges, order minima and mixed packs.
+ const nominal=S.nominalMatch(code,o.variant)
+ const passive=nominal?.matched&&!nominal.conflict&&['R10','R100','C10','C100','C1','E10'].includes(code)&&titles.every(t=>S.nominalMatch(code,t)?.matched)
+ const pot=code==='P'&&titles.every(t=>S.linearPot(o.variant,t)||S.exactPart(code,o.variant)&&S.exactPart(code,t))
+ if(!(passive||pot)||row.extractionEvidence?.skuGroups!==1||
+    !Array.isArray(row.options)||row.options.some(x=>S.packHint(x))||!counts.every(c=>c&&!c.ambiguous&&c.min===counts[0].min&&c.min<=100))return null
+ if(!titles.every(t=>{
+  const pieces=[...t.matchAll(/(?<![\p{L}\p{N}.,])([0-9]+)\s*(?:pcs?|pieces?|peças?|pçs?|unidades?|units?)\b/giu)]
+  return pieces.length===1&&!/(?:minimum|min\.|mínimo|sold|vendid[oa]s?|orders?|sortido|assorted|\d+\s*[x×*~–—/-]\s*\d+\s*(?:pcs?|pieces?|peças?|pçs?|unidades?|units?)\b)/i.test(t)
+ }))return null
+ return {quantity:counts[0].min,evidence:'listing-title'}
 }
 function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},country=null,deliveryEvidence=null,budgetCents=null,reserveCents=0,requirements={},preferredOffers={},partBudgets={}}={}){
  const currentDelivery=(o,region,packs)=>packs===1&&!!country&&region===country&&o.countryVerified===true&&o.source==='vitrine AliExpress'&&deliveryEvidence?.country===country&&Number.isFinite(Date.parse(deliveryEvidence.since))&&Date.parse(o.date)>=Date.parse(deliveryEvidence.since);
@@ -95,20 +129,26 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
   for(const row of rows){
    if(!validId(row.id))continue
    const title=row.title||row.name||'',otherTitle=row.name||title
+   if(S.unsuitableMaterial(code,title)||S.unsuitableMaterial(code,otherTitle))continue
    const lead=relevantLead(code,title,term,known)||relevantLead(code,otherTitle,term,known)
    const fixedTitle=S.exactPart(code,title)&&S.exactPart(code,otherTitle)
    const optionLabels=Array.isArray(row.options)?row.options.filter(Boolean):[]
-   if(lead)line.diagnostics.leads++;if(lead)line.leads.push({...row,leadReason:'Anúncio relacionado; variante, quantidade ou preço ainda não conferidos.',matchingOptions:[...new Set(optionLabels.filter(v=>matches(code,v,term,known)||S.selectedMinimum(code,v,title)))].slice(0,12),qualityEvidence:S.qualityEvidence(row),compatibility:leadCompatibility(code,row,title,requirements[code]||{})})
+   if(lead)line.diagnostics.leads++;if(lead)line.leads.push({...row,leadReason:'Anúncio relacionado; variante, quantidade ou preço ainda não conferidos.',matchingOptions:[...new Set(optionLabels.filter(v=>matches(code,v,term,known)||S.selectedMinimum(code,v,title)||code==='P'&&S.linearPot(v,title)||code==='WIRE'&&/^22\s*awg$/i.test(v)))].slice(0,12),qualityEvidence:S.qualityEvidence(row),compatibility:leadCompatibility(code,row,title,requirements[code]||{})})
    if(lead&&(!Array.isArray(row.offers)||!row.offers.length))line.diagnostics.semVariante++
    for(const o of (Array.isArray(row.offers)?row.offers:[])){
     const region=o.country||row.country;if(other(region))continue;let quantity=safe(o.quantity??o.packQty),quantityEvidence=quantity?'selected-variant':null
     // Cached legacy collector observations and display-only prices are leads only.
-    // A current automatic quote must prove exact variant/fixed pack price and count.
+    // Separate one-sale-unit estimates from offers with an observed pack count.
     const strict=(Number.isInteger(row.collectorRevision)&&row.collectorRevision>=2&&o.source==='vitrine AliExpress')||o.priceEvidence==='display'
-    if(strict){
-     if(o.priceEvidence!=='variant'&&o.priceEvidence!=='manual'){if(lead)line.diagnostics.semPreco++;continue}
-     if(!priced(o.packPriceCents)||o.packPriceCents!==o.priceCents){if(lead)line.diagnostics.semPreco++;continue}
+    const provisional=strict&&lead&&o.source==='vitrine AliExpress'?provisionalPack(code,row,o,missing):null
+    if(provisional){
+     quantity=provisional.quantity;quantityEvidence=provisional.evidence
+    }else if(strict){
+     if(o.currency!=='BRL'){if(lead)line.diagnostics.moedaIncompativel++;continue}
+     if(!priced(o.priceCents)||o.priceBasis==='unit'){if(lead)line.diagnostics.semPreco++;continue}
+     if(o.priceEvidence!=='variant'&&o.priceEvidence!=='manual'){if(lead)line.diagnostics.semVariante++;continue}
      if(!quantity||!['selected-label','explicit-product-pack','manual'].includes(o.quantitySource)){if(lead)line.diagnostics.semQuantidade++;continue}
+     if(!priced(o.packPriceCents)||o.packPriceCents!==o.priceCents){if(lead)line.diagnostics.semPreco++;continue}
      if(o.quantitySource==='explicit-product-pack')quantityEvidence='explicit-product-pack';
     }
     const selected=o.variantEvidence==='selected'&&o.source==='vitrine AliExpress'&&row.status==='read'&&!row.imported
@@ -121,7 +161,8 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
     if(!o.variant&&!fixed){if(lead)line.diagnostics.semVariante++;continue}
     if(o.currency!=='BRL'){if(lead)line.diagnostics.moedaIncompativel++;continue}
     if(o.priceBasis==='unit'||!priced(o.priceCents)){if(lead)line.diagnostics.semPreco++;continue}
-    const matched=!!(matches(code,o.variant,term,known)||contextualPack||fixed||selectedUnit)
+    const linear=selected&&code==='P'&&S.linearPot(o.variant,title)&&S.linearPot(o.variant,otherTitle)
+    const matched=!!(linear||matches(code,o.variant,term,known)||contextualPack||fixed||selectedUnit)
     if(!quantity){
      const pack=S.packHint(title),variantPack=S.packHint(o.variant),otherPack=S.packHint(otherTitle),match=S.nominalMatch(code,o.variant)
      const singlePack=pack&&!pack.ambiguous&&(!otherPack||!otherPack.ambiguous&&otherPack.min===pack.min)
@@ -144,7 +185,7 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
     const totalCents=verified&&priced(o.totalCents)&&o.totalCents>=partial?o.totalCents:null
     const unit=totalCents??partial
     if(!Number.isSafeInteger(unit*packs)||unit*packs>1e12)continue
-    options.push({...row,...o,...(!verified?{shippingCents:null,taxCents:null,deliveredCents:null,subtotalCents:null}:{}),totalCents,id:String(row.id),title,selectedVariantImage:variantImage(row,o),image:variantImage(row,o)||row.image,quantity,packs,costCents:unit*packs,surplus:packs*quantity-missing,deliveryPending:totalCents==null,merchandiseCents:o.priceCents*packs,confirmed:false,confidence:imported?'importado':'vitrine',eligible:!imported&&!excessive,requiresBulkReview:excessive,nominalMatched:matched,quantityEvidence,titleContext:lead,descriptionContext:fixedTitle&&matched,contextualPack:contextualPack||fixed||selectedUnit})
+    options.push({...row,...o,...(!verified?{shippingCents:null,taxCents:null,deliveredCents:null,subtotalCents:null}:{}),totalCents,id:String(row.id),title,selectedVariantImage:variantImage(row,o),image:variantImage(row,o)||row.image,quantity,packs,costCents:unit*packs,surplus:packs*quantity-missing,deliveryPending:totalCents==null,merchandiseCents:o.priceCents*packs,confirmed:false,requiresPackReview:['listing-title','selected-minimum'].includes(quantityEvidence),confidence:imported?'importado':'vitrine',eligible:!imported&&!excessive,requiresBulkReview:excessive,nominalMatched:matched,quantityEvidence,titleContext:lead,descriptionContext:fixedTitle&&matched,contextualPack:contextualPack||fixed||selectedUnit})
    }
   }
   const enriched=options.map(x=>{
@@ -169,7 +210,8 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
   if(partCap!==Infinity&&enriched.some(x=>x.otherwiseEligible&&x.overPartBudget)&&!enriched.some(x=>x.eligible)){line.budgetExcluded=true;line.recommendation='Orçamento insuficiente para incluir esta peça; confira alternativas.'}
   const available=enriched.filter(x=>x.compatibility.status!=='incompatível'&&!x.requiresBulkReview&&!x.requiresQualityReview&&!x.requiresStockReview&&!x.overPartBudget)
   const trusted=available.filter(x=>x.eligible)
-  const pool=trusted.length?trusted:available
+  const proven=trusted.filter(x=>!x.requiresPackReview)
+  const pool=proven.length?proven:trusted.length?trusted:available
   const landed=pool.filter(x=>!x.deliveryPending).sort((a,b)=>a.costCents-b.costCents)
   const allLanded=pool.length>0&&landed.length===pool.length
   const provenCheaper=landed.length&&pool.every(x=>!x.deliveryPending?x.costCents>=landed[0].costCents:x.merchandiseCents>=landed[0].costCents)
@@ -271,7 +313,7 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
   costCents:alternative.cost,deliveryPending:alternative.covered>1||alternative.choices.some(x=>x.deliveryPending),
   items:alternative.choices.map((x,i)=>({code:active[i].code,id:x.id,variant:x.variant,packs:x.packs,costCents:x.costCents}))
  }:null,score:Math.round(selected.score*10)/10,qualityEvidenceTypes:active.filter(l=>l.choice?.qualityEvidence.source).length,sellerCount:selected.sellers.size,exact,withinBudget:hasCap?selected.cost+reserve<=budgetCents:null,minimumCompleteCents:minComplete?.cost??null,minimumCompleteExact:!!minComplete&&minimumCompleteExact,reason:'Cobertura do BOM, compatibilidade nominal, evidência de qualidade e custo; agrupamento de vendedor não presume frete combinado.'}
- return {lines,compatibilitySummary,portfolio,missingTypes,pricedTypes,subtotalCents,merchandiseSubtotalCents,totalCents:pricedTypes===missingTypes?subtotalCents:null,landedLineSubtotalCents:pricedTypes===missingTypes&&!deliveryPending?subtotalCents:null,verifiedDeliveredTotalCents:pricedTypes===missingTypes&&!deliveryPending&&missingTypes<=1?subtotalCents:null,comparisonBasis:lines.some(x=>x.comparisonBasis==='mercadoria')?'mercadoria':'entregue',unverifiedImports,deliveryPending:deliveryPending||pricedTypes<missingTypes||missingTypes>1}
+ return {lines,compatibilitySummary,portfolio,packReviewTypes:active.filter(l=>l.choice?.requiresPackReview).length,missingTypes,pricedTypes,subtotalCents,merchandiseSubtotalCents,totalCents:pricedTypes===missingTypes?subtotalCents:null,landedLineSubtotalCents:pricedTypes===missingTypes&&!deliveryPending?subtotalCents:null,verifiedDeliveredTotalCents:pricedTypes===missingTypes&&!deliveryPending&&missingTypes<=1?subtotalCents:null,comparisonBasis:lines.some(x=>x.comparisonBasis==='mercadoria')?'mercadoria':'entregue',unverifiedImports,deliveryPending:deliveryPending||pricedTypes<missingTypes||missingTypes>1}
 }
 return Object.freeze({composition,keyOf,record,trend,quoteEquipment})
 })

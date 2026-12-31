@@ -129,10 +129,23 @@
     }
     return [...new Map(found.map(x=>[x.join('x'),x])).values()]
   }
-  function listingFamily(code,value){
+  function linearPot(label,title){
+    const text=clean(title)
+    return /^(?:100\s*k(?:\s*ohms?)?|100 mil ohms?)$/.test(clean(label).trim())&&
+      /\b(?:potentiometers?|potenciometros?|wh148)\b/.test(text)&&/\blinear\b/.test(text)&&
+      /\bb\s*100\s*k\b/.test(text)&&!/\b(?:[ac]\s*\d+\s*[km]|log\w*|trimmer|3386p)\b/.test(text)
+  }
+  function unsuitableMaterial(code,value){
     const text=clean(value)
-    if(code==='PCB')return !pcbAccessory.test(text)&&!pcbContradiction.test(text)&&/\b(?:perfboard|prototype board|placa perfurada|placa universal|placa de circuito impresso|circuito impresso universal|pcb)\b/.test(text)&&/\b(?:universal|perfurad[ao]|perfboard|prototip[oa]|prototype|ilhas|isolated)\b/.test(text)
-    if(code==='WIRE')return /\b(?:fio|fios|cabos?|wire)\b/.test(text)&&/\bawg\b/.test(text)&&!(/\b(?:solder|solda|jumper|dupont|bare wire|fio nu|stranded|multifilar)\b/.test(text))
+    if(code==='WIRE')return /\b(?:stranded|multifilar|multi[ -]?core|multicondutor|(?:[2-9]|\d{2,})\s*(?:cores?|vias?|pinos?|pins?)|tira de led|led strip|extra macio|servo|futaba|extension|extensao|blindado|flexivel|bare wire|fio nu|ribbon cable)\b/.test(text)
+    if(code==='SOLDER')return /\b(?:acid flux|fluxo acido|plumbing|paste|pasta|flux gel)\b/.test(text)
+    return false
+  }
+  function listingFamily(code,value){
+    if(unsuitableMaterial(code,value))return false
+    const text=clean(value)
+    if(code==='PCB')return !pcbAccessory.test(text)&&!pcbContradiction.test(text)&&/\b(?:perfboard|prototype board|placa de prototipagem|placa perfurada|placa universal|placa de circuito impresso|circuito impresso universal|pcb)\b/.test(text)&&/\b(?:universal|perfurad[ao]|perfboard|prototip[oa]|prototype|ilhas|isolated)\b/.test(text)
+    if(code==='WIRE')return /\b(?:fio|fios|cabos?|wire)\b/.test(text)&&/\d\s*awg\b/.test(text)&&!(/\b(?:solder|solda|jumper|dupont|bare wire|fio nu|stranded|multifilar)\b/.test(text))
     if(code==='SOLDER')return /\b(?:solder(?:ing)? wire|fio de solda|solda eletronica|estanho para solda)\b/.test(text)&&!/\b(?:acid flux|fluxo acido|plumbing)\b/.test(text)
     if(code==='J')return /\b(?:jack|socket|soquete|conector|tomada)\b/.test(text)&&/\b(?:p10|6[.,]35\s*(?:mm)?|6[.,]5\s*mm)\b/.test(text)&&/\b(?:mono|ts)\b/.test(text)&&/\b(?:female|femea|feminino|feminina)\b/.test(text)&&!(/\b(?:cabo|cable|extension|extensao|adaptador)\b/.test(text))
     return null
@@ -164,7 +177,9 @@
       const gauges=[...text.matchAll(/\b(\d+)\s*awg\b/g)].map(x=>Number(x[1]))
       return lengths.length===1&&lengths[0]>=1&&gauges.length===1&&gauges[0]>=22&&gauges[0]<=26&&!/\b(?:\d+\s*cores?|stranded|multifilar|bare)\b/.test(text)
     }
-    if(code==='SOLDER'){const grams=[...text.matchAll(/\b(\d+(?:[.,]\d+)?)\s*g\b/g)];const remainder=text.replace(/\b\d+(?:[.,]\d+)?\s*(?:mm|g)\b/g,'').replace(/\b(?:tin wire|solder wire|fio de solda)\b/g,'').replace(/[\s/]+/g,'');return grams.length===1&&Number(grams[0][1].replace(',','.'))>=10&&!remainder}
+    if(code==='SOLDER'){
+      if(/^\d+(?:[.,]\d+)?\s*g\s*\/\s*1\s*pcs?\s*-\s*\d+(?:[.,]\d+)?\s*mm$/.test(text))return Number.parseFloat(text.replace(',','.'))>=10
+      const grams=[...text.matchAll(/\b(\d+(?:[.,]\d+)?)\s*g\b/g)];const remainder=text.replace(/\b\d+(?:[.,]\d+)?\s*(?:mm|g)\b/g,'').replace(/\b(?:tin wire|solder wire|fio de solda)\b/g,'').replace(/[\s/]+/g,'');return grams.length===1&&Number(grams[0][1].replace(',','.'))>=10&&!remainder}
     return false
   }
   function qualityEvidence(row={}){
@@ -285,5 +300,5 @@
       .sort((a,b)=>b.sourcing.score-a.sourcing.score||(a.sourcing.unitUsefulCents??Infinity)-(b.sourcing.unitUsefulCents??Infinity)||a.index-b.index)
       .map(x=>({...x.row,sourcing:x.sourcing}))
   }
-  return Object.freeze({recognise,rankOffers,normalizePartNumber,packHint,priceTrend,qualityEvidence,compatibility,nominalMatch,listingFamily,exactPart,packOnly,qualifiedPackOnly,packAxis,selectedMinimum,dimensions})
+  return Object.freeze({recognise,rankOffers,normalizePartNumber,packHint,priceTrend,qualityEvidence,compatibility,nominalMatch,linearPot,unsuitableMaterial,listingFamily,exactPart,packOnly,qualifiedPackOnly,packAxis,selectedMinimum,dimensions})
 })

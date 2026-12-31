@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.1 (unreleased)
+
+- Recognize exact wire gauge and length, solder mass with a selected diameter, and linear B100K shorthand. Keep ambiguous selections out of the quote.
+- Separate missing prices, unmatched variants and missing pack quantities. Mark one-sale-unit estimates for manual review and block cart actions until reviewed.
+- Keep incomplete totals and remaining budget unknown. Improve printed contrast, CSV warnings and destination diagnostics.
+
 ## 4.0.0
 
 - Add desktop cart review with manual login, one confirmed pack at a time, a plain-text coupon prompt and sequential visible-field checks. Compare the reconciled order total plus extras to the budget. No automated orders or payment.

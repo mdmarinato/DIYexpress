@@ -1,8 +1,8 @@
 """Audit a CI ZIP without executing or extracting it (Python 3.11+).
 
 Run at the release commit after npm ci --ignore-scripts in src:
-    python scripts/verify-package.py dist/DIYexpress-4.0.0.zip
-    python scripts/verify-package.py dist/DIYexpress-4.0.0.zip --platform linux
+    python scripts/verify-package.py dist/DIYexpress-4.0.1.zip
+    python scripts/verify-package.py dist/DIYexpress-4.0.1.zip --platform linux
 
 Compare the printed digest to the trusted CI result. A matching local manifest
 alone cannot authenticate an archive. Platform smoke tests are still required.

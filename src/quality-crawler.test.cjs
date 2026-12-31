@@ -211,3 +211,29 @@ test('fixed compatible listing needs a separately explicit pack field, not just 
   assert.equal(d.targetEvidence.status,'not_found');assert.equal(o.priceEvidence,'display');assert.equal(o.packPriceCents,null)
  })
 })
+
+test('material axes and shorthand B100K require an exact, stable selection',{skip:!chrome},async()=>{
+ const {parseTarget,chooseSku}=require('./sku-target.cjs')
+ await fixture('',async p=>{
+  const select=async(term,title,groups)=>{
+   await p.setContent(groups.map(g=>'<div data-role="sku-group">'+g.map((s,i)=>'<button aria-selected="'+(i===0)+'">'+s+'</button>').join('')+'</div>').join('')+
+    '<script>document.querySelectorAll("button").forEach(b=>b.onclick=()=>{document.body.dataset.clicked="yes";for(const x of b.parentElement.children)x.setAttribute("aria-selected",String(b===x))})</script>')
+   return chooseSku(p,parseTarget(term),async()=>{},{title})
+  }
+  const wire='22 AWG insulated solid core hookup wire 1 meter',title='Fio de cobre isolado 28/22 AWG'
+  const axes=[['White','Red'],['3 Meters','1 Meter'],['28AWG','22AWG']]
+  assert.equal((await select(wire,title,axes)).selectedVariant,'White / 1 Meter / 22AWG')
+  for(const groups of [[['Unknown'],...axes.slice(1)],[axes[1],['28AWG','22AWG','22 AWG']],[['50 cm'],axes[2]]]){
+   assert.equal((await select(wire,title,groups)).selectedVariant,null)
+   assert.equal(await p.locator('body').getAttribute('data-clicked'),null)
+  }
+  const solder='rosin flux core solder wire 10g'
+  assert.equal((await select(solder,'Fio de solda com núcleo de resina',[['10g'],['0.8mm Tin Wire']])).status,'already_selected')
+  assert.equal((await select(solder,'Electronics solder wire',[['50g','10g'],['1pc-0.8mm','2pcs-0.8mm']])).selectedVariant,'10g / 1pc-0.8mm')
+  assert.equal((await select(solder,'Pasta de solda com fluxo',[['50g','10g']])).selectedVariant,null)
+  const pot='linear potentiometer B100K',values=[['50K','100K','1M']]
+  assert.equal((await select(pot,'Linear WH148 B10K B100K B1M',values)).selectedVariant,'100K')
+  assert.equal((await select(pot,'Linear WH148 A100K B100K',values)).selectedVariant,null)
+  assert.equal((await select('10k ohm resistor','Resistors',[Array.from({length:180},(_,i)=>i===179?'10K':(i+50)+'K')])).selectedVariant,'10K')
+ })
+})

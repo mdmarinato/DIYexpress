@@ -400,3 +400,38 @@ test('v3 fixed listing with actual explicit package count is quoteable without a
  assert.equal(q.totalCents,180)
  assert.equal(q.lines[0].choice.quantityEvidence,'explicit-product-pack')
 })
+
+test('targeted single-pack estimates preserve price evidence and require review',()=>{
+ const date='2026-07-01T00:00:00Z'
+ function candidate(title,variant){
+  const targetEvidence={status:'matched',signature:'resistor|10000',selectedVariant:variant}
+  return {id:'13579246',name:title,title,status:'read',date,collectorRevision:3,targetEvidence,extractionEvidence:{skuGroups:1},options:[variant],
+   offers:[{variant,variantEvidence:'selected',source:'vitrine AliExpress',priceCents:800,currency:'BRL',country:'BR',countryVerified:true,
+    totalCents:900,priceEvidence:'variant',date,targetEvidence}]}
+ }
+ const row=candidate('100 peças resistor 10k 1/4W axial','10K')
+ const quote=(r,code='R10',n=1,extra={})=>K.quoteEquipment({need:{[code]:n},rows:[r],country:'BR',deliveryEvidence:{country:'BR',since:date},...extra})
+ const q=quote(row)
+ assert.equal(q.packReviewTypes,1)
+ assert.equal(q.lines[0].choice.quantityEvidence,'listing-title')
+ assert.equal(q.subtotalCents,800)
+ assert.equal(q.verifiedDeliveredTotalCents,null)
+ assert.equal(q.lines[0].choice.totalCents,null)
+ assert.equal(quote(row,'R10',2).totalCents,null)
+ assert.equal(quote(row,'R10',1,{lots:[{id:row.id,variant:'10K',priceCents:950,parts:{R10:50},maxPacks:1}]}).subtotalCents,950)
+ for(const bad of [{...row,imported:true},{...row,name:'50pcs resistor 10k'},{...row,options:['10pcs','100pcs']},candidate('10-100pcs resistor 10k','10K'),
+  ...[{priceEvidence:'display'},{currency:'USD'},{variant:'100K'},{quantityConflict:true},{priceBasis:'unit'},{packQuantityTexts:['10 units']}].map(x=>({...row,offers:[{...row.offers[0],...x}]}))]){
+  assert.equal(quote(bad).pricedTypes,0)
+ }
+ const pcb=candidate('Placa de prototipagem universal PCB 2.54mm','7X9cm')
+ assert.equal(quote(pcb,'PCB').lines[0].choice.quantityEvidence,'selected-minimum')
+ assert.equal(quote(candidate('Resistor axial 10k','10K')).lines[0].diagnostics.semQuantidade,1)
+ assert.equal(quote(candidate('Pasta de solda eletrônica','10g'),'SOLDER').lines[0].leads.length,0)
+ assert.equal(quote(candidate('22 AWG servo extension wire','22AWG 1m'),'WIRE').lines[0].leads.length,0)
+})
+
+test('solder wire accepts a typed single spool and rejects mixtures',()=>{
+ const S=require('./sourcing.js'),title='Rosin core solder wire'
+ assert.ok(S.selectedMinimum('SOLDER','10g / 1pc-0.8mm',title))
+ for(const variant of ['5g / 1pc-0.8mm','10g / 2pcs-0.8mm','10g / 1pc-0.8mm 20g'])assert.equal(S.selectedMinimum('SOLDER',variant,title),false)
+})

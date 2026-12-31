@@ -1,9 +1,13 @@
 """Build the versioned Windows ZIP with runtime files and pinned dependencies."""
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
-import hashlib, json, sys, os
+import argparse, hashlib, json, os
 root=Path(__file__).resolve().parents[1]
-dest=Path(sys.argv[1] if len(sys.argv)>1 else root/'dist').resolve()
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('destination',nargs='?',type=Path,default=root/'dist')
+parser.add_argument('--platform',choices=('windows','linux'),default='windows' if os.name=='nt' else 'linux')
+args=parser.parse_args()
+dest=args.destination.resolve()
 dest.mkdir(parents=True,exist_ok=True)
 version=json.loads((root/'src/package.json').read_text())['version']
 name=f'DIYexpress-{version}.zip'
@@ -38,7 +42,7 @@ for folder,names in {
   files.append(p)
 files += [root/'mobile-assets'/file for file in ('icon-192.png','icon-512.png','manifest.webmanifest','offline.html','sw.js')]
 files += [root/'mobile-gateway'/p for p in ('THIRD_PARTY_NOTICES.txt',)]
-binary=root/'mobile-gateway/bin'/('diyexpress-mobile.exe' if os.name=='nt' else 'diyexpress-mobile')
+binary=root/'mobile-gateway/bin'/('diyexpress-mobile.exe' if args.platform=='windows' else 'diyexpress-mobile')
 if not binary.is_file(): raise SystemExit('Missing platform gateway binary: '+str(binary))
 files.append(binary)
 for dep in ('playwright-core','yazl','buffer-crc32'):

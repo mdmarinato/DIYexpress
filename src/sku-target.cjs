@@ -1,4 +1,5 @@
 'use strict'
+const {listingFamily,linearPot,unsuitableMaterial}=require('./sourcing.js')
 const {parseQuantity,safeImage}=require('./offer-data.cjs')
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[µμ]/g,'u').replace(/ω/gi,'ohm').toLowerCase()
 function nominals(text,kind){const s=normalize(text),out=[]
@@ -14,7 +15,7 @@ function measure(text,kind){
 }
 function parseTarget(term){
  const text=normalize(term)
- let family=/resistor|resistencia/.test(text)?'resistor':/capacitor|condensador/.test(text)?'capacitor':/inductor|indutor|choke|bobina/.test(text)?'inductor':/jumper|dupont/.test(text)?'jumper':/protoboard|breadboard|perfboard|isolated pad|placa perfurada/.test(text)?'board':/jack|conector.*6\.35|female.*socket/.test(text)?'jack':/potenciomet|potentiomet|wh148|\bb100k\b/.test(text)?'potentiometer':/diod|diode|1n4148/.test(text)?'diode':/battery holder|suporte.*pilha|porta.?pilha/.test(text)?'holder':/\baaa\b.*(?:batter|pilha|alcalin)|(?:batter|pilha|alcalin).*\baaa\b/.test(text)?'battery':/solder wire|rosin flux|fio de solda|estanho.*solda/.test(text)?'solder':/hookup wire|solid core|\bawg\b|fio.*isolad|fio rigido/.test(text)?'wire':/\b(?:cd\d{4,5}|lm\d+|ne\d+|tl\d+)\w*/.test(text)?'chip':null
+ let family=/resistor|resistencia/.test(text)?'resistor':/capacitor|condensador/.test(text)?'capacitor':/inductor|indutor|choke|bobina/.test(text)?'inductor':/jumper|dupont/.test(text)?'jumper':/protoboard|breadboard|perfboard|isolated pad|placa perfurada/.test(text)?'board':/jack|conector.*6\.35|female.*socket/.test(text)?'jack':/potenciomet|potentiomet|wh148|\bb100k\b/.test(text)?'potentiometer':/diod|diode|1n4148/.test(text)?'diode':/battery holder|suporte.*pilha|porta.?pilha/.test(text)?'holder':/\baaa\b.*(?:batter|pilha|alcalin)|(?:batter|pilha|alcalin).*\baaa\b/.test(text)?'battery':/solder wire|rosin flux|fio de solda|estanho.*solda/.test(text)?'solder':/hookup wire|solid core|\d\s*awg\b|fio.*isolad|fio rigido/.test(text)?'wire':/\b(?:cd\d{4,5}|lm\d+|ne\d+|tl\d+)\w*/.test(text)?'chip':null
  const values=['resistor','capacitor','inductor'].includes(family)?nominals(text,family):[]
  const model=text.match(/\b(?:cd\d{4,5}[a-z]*|lm\d+[a-z]*|ne\d+[a-z]*|tl\d+[a-z]*|1n4148)\b/)?.[0]||null
  const board=text.match(/\b(170|400|830)[ -]*(?:points?|pontos?|holes?|furos?)\b/)?.[1]||null
@@ -53,13 +54,14 @@ function matchesTarget(t,label){
  }
  return false
 }
-const FAMILY={jumper:/jumper|dupont|cabo.*protoboard|fio.*protoboard/,board:/protoboard|breadboard|solderless|perfboard|isolated pad|pcb universal|placa perfurada|ilhas? isoladas?|placa (?:de )?(?:circuito impresso|pcb)|circuito impresso universal|universal pcb|prototype board/,jack:/jack|connector|conector|socket|plug/,resistor:/resistor|resistencia|ohm/,capacitor:/capacitor|condensador|\b[0-9]+\s*(?:pf|nf|uf)\b/,inductor:/inductor|indutor|bobina|choke|\b[0-9]+\s*(?:uh|mh)\b/,potentiometer:/potenciomet|potentiomet|wh148|\b[ab]\d+k\b/,holder:/battery holder|suporte.*pilha|porta.?pilha/,battery:/\baaa\b.*(?:batter|pilha|alcalin)|(?:batter|pilha|alcalin).*\baaa\b/,solder:/solder wire|rosin|flux core|fio de solda|estanho.*solda/,wire:/hookup wire|solid core|\bawg\b|fio.*isolad|fio rigido/,diode:/diode|diodo|1n4148/,chip:/integrated circuit|circuito integrado|\b(?:cd\d{4,5}|lm\d+|ne\d+|tl\d+)\w*/}
+const FAMILY={jumper:/jumper|dupont|cabo.*protoboard|fio.*protoboard/,board:/protoboard|breadboard|solderless|perfboard|isolated pad|pcb universal|placa perfurada|ilhas? isoladas?|placa (?:de )?(?:circuito impresso|pcb)|circuito impresso universal|universal pcb|prototype board/,jack:/jack|connector|conector|socket|plug/,resistor:/resistor|resistencia|ohm/,capacitor:/capacitor|condensador|\b[0-9]+\s*(?:pf|nf|uf)\b/,inductor:/inductor|indutor|bobina|choke|\b[0-9]+\s*(?:uh|mh)\b/,potentiometer:/potenciomet|potentiomet|wh148|\b[ab]\d+k\b/,holder:/battery holder|suporte.*pilha|porta.?pilha/,battery:/\baaa\b.*(?:batter|pilha|alcalin)|(?:batter|pilha|alcalin).*\baaa\b/,solder:/solder wire|rosin|flux core|fio de solda|estanho.*solda/,wire:/hookup wire|solid core|\d\s*awg\b|fio.*isolad|fio rigido/,diode:/diode|diodo|1n4148/,chip:/integrated circuit|circuito integrado|\b(?:cd\d{4,5}|lm\d+|ne\d+|tl\d+)\w*/}
 const SMD=/\b(?:smd|smt|surface mount|montagem superficial|0402|0603|0805|1206|1812|2220)\b/
 const THT=/\b(?:through[ -]?hole|tht|axial|radial|furo passante|pinos? passantes)\b/
 function relevantTitle(t,title){
  const s=normalize(title)
  if(/\b(?:sueter|sweater|calca|vestido|women|woman|wool|roupa|clothing|hoodie|knitwear|harem)\b/.test(s))return false
  if(!t?.family)return true
+ if(unsuitableMaterial(t.family==='wire'?'WIRE':t.family==='solder'?'SOLDER':null,s))return false
  if(t.throughHole&&SMD.test(s)&&!THT.test(s))return false
  if(t.family==='jumper'&&!FAMILY.jumper.test(s)&&/\b(?:kit|conjunto|set)\b/.test(s))return false
  if(t.family==='jack'&&/\b(?:extensao|extension|cabo|cable)\b/.test(s)&&!/\b(?:painel|panel|chassi|chassis)\b/.test(s))return false
@@ -143,10 +145,41 @@ function selectedSkuEvidence(snapshot){
  const images=[...new Set(values.map(x=>safeImage(x.image)).filter(Boolean))]
  return {label:labels.join(' / '),image:images.length===1?images[0]:null,labels}
 }
+// Choose only typed material axes. Keep the existing color or diameter.
+function materialPlan(target,snap,title){
+ const wire=target.family==='wire'
+ if(!selectedSkuEvidence(snap)||!listingFamily(wire?'WIRE':'SOLDER',title))return null
+ const choices=new Map(),axes=new Set(),order=[]
+ for(const [i,group] of snap.groups.entries()){
+  const labels=group.map(x=>normalize(x.label).trim())
+  const all=re=>labels.every(label=>re.test(label))
+  const enabled=group.filter(x=>!x.disabled)
+  let kind,options
+  if(wire&&all(/^\d{1,2}\s*awg$/)){
+   kind='gauge';options=enabled.filter(x=>matchesTarget(target,x.label))
+  }else if(wire&&all(/^\d+(?:[.,]\d+)?\s*(?:meters?|metres?|metros?|cm|m)$/)){
+   const length=x=>measure(x.label,'length')
+   const shortest=Math.min(...enabled.map(length).filter(n=>n>=(target.length||1)))
+   kind='length';options=enabled.filter(x=>length(x)===shortest)
+  }else if(wire&&all(/^(?:white|black|blue|green|red|yellow|orange|brown|gr[ae]y|purple|pink|branco|preto|azul|verde|vermelho|amarelo|laranja|marrom|cinza|roxo)$/)){
+   kind='color';options=enabled.filter(x=>x.selected)
+  }else if(!wire&&all(/^\d+(?:[.,]\d+)?\s*g$/)){
+   kind='mass';options=enabled.filter(x=>matchesTarget(target,x.label))
+  }else if(!wire&&all(/^(?:\d+\s*pcs?\s*-\s*)?\d+(?:[.,]\d+)?\s*mm(?: tin wire| solder wire)?$/)){
+   kind='diameter';options=enabled.filter(x=>x.selected&&!/^(?!1\s*pc)\d+\s*pcs?/i.test(x.label))
+  }else return null
+  if(axes.has(kind)||options.length!==1)return null
+  axes.add(kind);choices.set(i,options[0].label)
+  if(kind==='gauge'||kind==='mass')order.unshift(i)
+  else order.push(i)
+ }
+ if(wire?!(axes.has('gauge')&&axes.has('length')):!(axes.has('mass')&&axes.has('diameter')))return null
+ return {choices,order}
+}
 // Support an independent exact nominal/model axis and a distinct explicit pack
 // axis. Unknown or unobserved axes must never be guessed, nor purchased.
 async function chooseIndependentPackSku(page,target,guard,snap,evidence){
- if(snap.overflow||snap.groups.length!==2||!selectedSkuEvidence(snap)||snap.groups.some(g=>g.length>150))return {...evidence,status:'multi_axis'}
+ if(snap.overflow||snap.groups.length!==2||!selectedSkuEvidence(snap))return {...evidence,status:'multi_axis'}
  const plans=snap.groups.map((group,index)=>({group,index,pack:group.every(x=>onlyPack(x.label)!=null),exact:group.filter(x=>!x.disabled&&matchesTarget(target,x.label))}))
  const packs=plans.filter(x=>x.pack),specs=plans.filter(x=>!x.pack)
  if(packs.length!==1||specs.length!==1||specs[0].exact.length!==1)return {...evidence,status:'multi_axis'}
@@ -154,16 +187,21 @@ async function chooseIndependentPackSku(page,target,guard,snap,evidence){
  if(!available.length)return {...evidence,status:'unresolved'}
  const min=Math.min(...available.map(x=>onlyPack(x.label))),packMatches=available.filter(x=>onlyPack(x.label)===min)
  if(packMatches.length!==1)return {...evidence,status:'no_unique_match'}
- const choices=new Map([[spec.index,spec.exact[0].label],[pack.index,packMatches[0].label]]),labels=snap.groups.map((_,i)=>choices.get(i))
+ const choices=new Map([[spec.index,spec.exact[0].label],[pack.index,packMatches[0].label]])
+ return applyAxisPlan(page,guard,snap,evidence,choices,[spec.index,pack.index],'exact-option-independent-pack')
+}
+async function applyAxisPlan(page,guard,snap,evidence,choices,order,selectionBasis){
+ const unchanged=now=>!now.overflow&&now.groups.length===snap.groups.length&&now.groups.every((g,i)=>
+  g.length===snap.groups[i].length&&g.every((x,j)=>x.label===snap.groups[i][j].label))
+ const labels=snap.groups.map((_,i)=>choices.get(i))
  if(labels.join(' / ').length>120)return {...evidence,status:'unresolved'}
  let changed=false
  // Select the exact specification before the pack because it can change offer availability.
- for(const axis of [spec.index,pack.index]){
+ for(const axis of order){
   await guard(page)
   const current=await inspectSku(page)
-  if(current.overflow||current.groups.length!==2||!selectedSkuEvidence(current))return {...evidence,status:'unresolved'}
-  const g=current.groups[axis],original=snap.groups[axis]
-  if(g.length!==original.length||g.some((x,i)=>x.label!==original[i].label))return {...evidence,status:'unresolved'}
+  if(!unchanged(current)||!selectedSkuEvidence(current))return {...evidence,status:'unresolved'}
+  const g=current.groups[axis]
   const matches=g.filter(x=>x.label===choices.get(axis)&&!x.disabled)
   if(matches.length!==1)return {...evidence,status:'unresolved'}
   const option=matches[0]
@@ -174,15 +212,15 @@ async function chooseIndependentPackSku(page,target,guard,snap,evidence){
   let verified=false
   for(let i=0;i<10;i++){
    await new Promise(r=>setTimeout(r,250));await guard(page)
-   const again=await inspectSku(page),sel=again.groups.length===2&&again.groups[axis].filter(x=>x.selected&&!x.disabled)
+   const again=await inspectSku(page),sel=unchanged(again)&&again.groups[axis].filter(x=>x.selected&&!x.disabled)
    if(sel&&sel.length===1&&sel[0].label===choices.get(axis)){verified=true;break}
   }
   if(!verified)return {...evidence,status:'unresolved'}
  }
  await guard(page)
- const actual=selectedSkuEvidence(await inspectSku(page))
+ const final=await inspectSku(page),actual=unchanged(final)&&selectedSkuEvidence(final)
  if(!actual||actual.label!==labels.join(' / '))return {...evidence,status:'unresolved'}
- return {...evidence,status:changed?'matched':'already_selected',selectedVariant:actual.label,selectedVariantImage:actual.image,selectionBasis:'exact-option-independent-pack'}
+ return {...evidence,status:changed?'matched':'already_selected',selectedVariant:actual.label,selectedVariantImage:actual.image,selectionBasis}
 }
 async function chooseSku(page,target,guard,{title=''}={}){
  const evidence={term:target?.term||'',signature:target?.signature||null,status:'unsupported',selectedVariant:null}
@@ -190,10 +228,19 @@ async function chooseSku(page,target,guard,{title=''}={}){
  if(!target.required&&!target.model&&!target.board&&!target.polarity&&!target.pair&&!target.dims&&!target.potCode&&!target.gauge&&!target.mass)return {...evidence,status:'unresolved'}
  const snap=await inspectSku(page),visible=snap.groups
  if(snap.overflow)return {...evidence,status:'multi_axis'}
+ if(target.gauge||target.mass){
+  if(!relevantTitle(target,title))return {...evidence,status:'unresolved'}
+  if(visible.length===2||visible.length===3){
+   const plan=materialPlan(target,snap,title)
+   if(plan)return applyAxisPlan(page,guard,snap,evidence,plan.choices,plan.order,'exact-material-axes')
+  }
+ }
  if(visible.length===2)return chooseIndependentPackSku(page,target,guard,snap,evidence)
  if(visible.length!==1)return {...evidence,status:visible.length?'multi_axis':'not_found'}
- if(visible[0].length>150)return {...evidence,status:'unresolved'}
  let matches=visible[0].filter(x=>!x.disabled&&matchesTarget(target,x.label)),selectionBasis='exact-option'
+ if(!matches.length&&target.potCode==='b100k'){
+  matches=visible[0].filter(x=>!x.disabled&&linearPot(x.label,title));selectionBasis='linear-pot-title'
+ }
  if(!matches.length&&exactTitle(target,title)&&visible[0].every(x=>onlyPack(x.label)!=null)){
   const packs=visible[0].filter(x=>!x.disabled),min=Math.min(...packs.map(x=>onlyPack(x.label)))
   matches=packs.filter(x=>onlyPack(x.label)===min);selectionBasis='exact-title-smallest-pack'

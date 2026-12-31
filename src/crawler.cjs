@@ -5,7 +5,7 @@ const {searchUrl}=require('./search-url.js')
 const categories=fs.readFileSync(path.join(__dirname,'search-queries.txt'),'utf8').trim().split(/\r?\n/).map(s=>{
  const [group,pt,en]=s.split('|');return {group,pt,en}
 })
-const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=3
+const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=4
 const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis,packQuantityEvidence}=require('./offer-data.cjs')
 const {applyDestination,observeMarket,destinationSummary,guard:storeGuard,observeResponse}=require('./market-locale.cjs')
 const {parseTarget,relevantTitle,discoveryScore,chooseSku,inspectSku,selectedSkuEvidence,exactTitle}=require('./sku-target.cjs')
@@ -306,7 +306,7 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
    if(info.name&&(info.price||explicitPrice(info.priceCandidates)||i>=8)){
     const sku=await inspectSku(p),allOptions=sku.groups.flat(),selection=selectedSkuEvidence(sku)
     info.extractionEvidence=info.extractionEvidence||{};info.extractionEvidence.skuGroups=sku.groups.length;info.extractionEvidence.skuOptions=allOptions.length
-    if(allOptions.length)info.options=[...new Set([...allOptions.map(x=>x.label),...(info.options||[])])].slice(0,35)
+    if(allOptions.length)info.options=[...new Set([...(selection?.labels||[]),...allOptions.map(x=>x.label),...(info.options||[])])].slice(0,35)
     // Every visible SKU axis must have a unique, enabled selection. A lone
     // explicit selected marker without a recognized group is legacy evidence
     // for the displayed variant, not permission to guess an option.
@@ -544,6 +544,9 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
    const onLocale=(value,manualAction,diagnostic)=>{
     localeAttempted=true
     state.locale.destinationVerified=state.locale.countryVerified&&state.locale.currencyObserved&&(!postalCode||value==='applied')
+    // A read-only summary on resume must not erase the attempted panel steps.
+    const previous=state.locale.diagnostic
+    if(previous&&diagnostic?.strategy==='visible-summary')diagnostic={...previous,verified:diagnostic.verified}
     localeResult(value,manualAction,diagnostic)
    }
    const onMarket=value=>{

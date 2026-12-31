@@ -1,4 +1,10 @@
-# DIYexpress 4.0.0 — desktop and private browser verification checklist
+# DIYexpress 4.0.1 — desktop and private browser verification checklist
+
+## Partial quotes and package review
+
+- Select the adjustable RC filter, soldered PCB, Brazil and BRL 150. Verify missing prices do not appear as zero or leave a spendable balance.
+- On a selected board without a pack count, check the review warning, blank quantity field and absence of cart actions. Confirm the quantity only after checking the listing. Verify that the warning clears for that item.
+- Compare CSV, diagnostic JSON and print preview. Check that the provisional subtotal, outstanding reviews and unverified delivery are consistent. Never include a postal code in exports.
 
 ## 1. Optional tools
 1. Close the previous DIYexpress server, its managed Chrome and optional installer. Back up your existing installation folder locally, then extract the complete 4.0 ZIP into that same folder and accept file replacement. A fresh separate folder also works. Node.js 22 or 24 LTS is recommended and required for updated local vision.
