@@ -237,3 +237,56 @@ test('material axes and shorthand B100K require an exact, stable selection',{ski
   assert.equal((await select('10k ohm resistor','Resistors',[Array.from({length:180},(_,i)=>i===179?'10K':(i+50)+'K')])).selectedVariant,'10K')
  })
 })
+
+test('pagination refuses visually hidden controls and form-associated native buttons',()=>{
+ const vm=require('node:vm'),{nextControl}=require('./crawler.cjs')
+ const args={selector:'a[rel="next"],nav a,nav button',pagination:'nav',expected:2}
+ function candidate(options={}){
+  return {
+   isConnected:true,tagName:options.anchor?'A':'BUTTON',className:'',innerText:options.label||'Next',href:options.anchor?'https://pt.aliexpress.com/w/wholesale-resistor.html?page=2':undefined,
+   type:options.type||'button',form:options.form?{}:null,disabled:!!options.disabled,
+   getClientRects:()=>[{}],checkVisibility:()=>!options.transparent,
+   getAttribute:k=>k==='aria-label'?options.aria||null:null,hasAttribute:k=>options.attribute===k,
+   querySelectorAll:()=>options.fragment?[{innerText:'Next',getClientRects:()=>[{}],checkVisibility:()=>false,closest:()=>null}]:[],
+   closest:s=>s==='nav'?{}:options.hidden&&s.includes('[aria-hidden="true"]')?{}:options.form&&s.includes('form')?{}:null,
+   matches:s=>s==='button'?!options.anchor:s==='a[rel="next"]'||s==='a[href]'?!!options.anchor:false,
+  }
+ }
+ function read(...controls){
+  return JSON.parse(JSON.stringify(vm.runInNewContext('('+nextControl.toString()+')(args)',{args,document:{querySelectorAll:()=>controls.map(candidate)},getComputedStyle:()=>({visibility:'visible'})},{timeout:1000})))
+ }
+ for(const flags of [{transparent:true},{anchor:true,transparent:true},{hidden:true},{fragment:true},{form:true},{attribute:'form'},{attribute:'formaction'},{type:'reset'},{disabled:true},{label:'Checkout',aria:'Next'}])assert.equal(read(flags),null,JSON.stringify(flags))
+ assert.equal(read({},{}),null)
+ assert.equal(read({label:'Next'},{label:'2'}).index,0)
+ assert.equal(read({}).button,true)
+ assert.equal(read({anchor:true}).href,'https://pt.aliexpress.com/w/wholesale-resistor.html?page=2')
+ const original=read({})
+ assert.equal(vm.runInNewContext('('+nextControl.toString()+')(args)',{args:{...args,expectedControl:original,asElement:true},document:{querySelectorAll:()=>[candidate({label:'Next page'})]}}),null)
+})
+
+test('controlled Chromium pagination rejects transparent, form, reset and contradictory controls',{skip:!chrome},async()=>{
+ const {nextControl}=require('./crawler.cjs'),args={selector:'nav button,nav a',pagination:'nav',expected:2}
+ await fixture('',async page=>{
+  for(const html of [
+   '<nav style="opacity:0"><button>Next</button></nav>',
+   '<nav><button aria-hidden="true">Next</button></nav>',
+   '<nav><button><span style="opacity:0">Next</span></button></nav>',
+   '<form><nav><button>Next</button></nav></form>',
+   '<form id="other"></form><nav><button form="other">Next</button></nav>',
+   '<nav><button formaction="/checkout">Next</button></nav>',
+   '<nav><button type="reset">Next</button></nav>',
+   '<nav><button aria-label="Next">Checkout</button></nav>'
+  ]){
+   await page.setContent(html)
+   assert.equal(await page.evaluate(nextControl,args),null,html)
+  }
+  await page.setContent('<nav><button>Next</button><a href="?page=2">2</a></nav>')
+  const original=await page.evaluate(nextControl,args)
+  assert.equal(original.button,true)
+  const handle=await page.evaluateHandle(nextControl,{...args,asElement:true,expectedControl:original})
+  assert.equal(await handle.asElement().innerText(),'Next')
+  await handle.dispose()
+  await page.locator('button').evaluate(e=>e.textContent='Next page')
+  assert.equal(await page.evaluate(nextControl,{...args,expectedControl:original}),null)
+ })
+})

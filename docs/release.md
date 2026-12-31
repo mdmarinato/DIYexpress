@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 09 (unreleased)
+
+Search pagination now requires a rendered, unambiguous navigation control. Hidden or transparent links and buttons, hidden textual fragments, disabled controls, contradictory visible button labels, and form-associated/reset buttons cannot advance discovery. A direct Next link is rechecked against the same route/page/query immediately before navigation. A JavaScript-only Next button is revalidated and bound to that native element rather than clicking a live locator index that could resolve to a different node. The existing route bounds, partial checkpoint recovery and marketplace traffic guards remain in place.
+
+**Local verification:** the original checkpoint 08 browser callback explicitly selected a CSS-transparent Next control in the synthetic DOM regression. The corrected callback rejects transparent and accessibility-hidden controls, hidden labels, form-associated/reset/disabled controls, contradictory label and stale descriptors, while retaining a unique safe button or link. Targeted suite: 2 passed, 26 browser skips. Full available Node suite: 265/375 passed, 110 optional/browser skipped, no failures, plus 15 analytical software/model checks. Repository checks and deterministic offline build passed. A controlled Chromium fixture is prepared for actual form ownership, inherited opacity and native element handle revalidation, but local Chromium remains unavailable. No marketplace navigation, account, order, payment, Windows runtime or physical build was exercised. Published releases remain unchanged.
+
 ## Development checkpoint 08 (unreleased)
 
 Search discovery now ranks only rendered listing and card evidence. Transparent or accessibility-hidden product links are excluded; price and quality fields containing hidden text fragments no longer provide discovery hints. Hidden listing photos are omitted, and malformed or credential-bearing/port-modified listing links cannot create a discovery row. A visible card remains a candidate, not a verified quotation; product-level observation is still required.

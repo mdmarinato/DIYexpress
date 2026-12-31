@@ -110,22 +110,30 @@ function nextHref(current,href,expected){
   return stable(a)===stable(b)?b.href:null
  }catch{return null}
 }
-function nextControl({selector,pagination,expected}){
- const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'
+function nextControl({selector,pagination,expected,asElement=false,expectedControl=null}){
+ const visible=e=>!!e.getClientRects().length&&e.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&
+  !e.closest('[hidden],[aria-hidden="true"],[inert]')
+ const safeButton=e=>e.tagName==='BUTTON'&&!e.disabled&&!e.form&&!e.hasAttribute('form')&&!e.hasAttribute('formaction')&&e.type!=='reset'&&!e.closest('form,a,fieldset[disabled]')
  const label=e=>(e.getAttribute('aria-label')||e.getAttribute('title')||e.innerText||e.closest('[class*="pagination-next" i],[class*="pagination--next" i],[data-role="pagination-next"]')?.getAttribute('title')||'').trim()
+ const nextLabel=text=>/^(?:next(?: page)?|pr[oó]xim[ao](?: p[aá]gina)?|siguiente(?: p[aá]gina)?|p[aá]gina (?:siguiente|seguinte)|[›»>])$/i.test(text)||text===String(expected)
  const all=Array.from(document.querySelectorAll(selector))
  let candidates=all.map((e,index)=>({e,index})).filter(({e})=>{
-  if(!visible(e)||e.matches('[disabled],[aria-disabled="true"]')||/disabled/i.test(e.className)||e.closest('[class*="recommend" i],[class*="related" i],[class*="pagination-disabled" i],[aria-disabled="true"]'))return false
+  if(!e.isConnected||!visible(e)||Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!visible(child))||
+     e.matches('[disabled],[aria-disabled="true"]')||/disabled/i.test(e.className)||e.closest('[class*="recommend" i],[class*="related" i],[class*="pagination-disabled" i],[aria-disabled="true"],dialog,[role="dialog"],[class*="checkout" i],[class*="cart" i],[class*="account" i]'))return false
+  if(!e.matches('a[href]')&&!safeButton(e))return false
   if(e.matches('a[rel="next"]'))return true
   if(!e.closest(pagination))return false
-  const text=label(e)
-  return (!text&&!!e.closest('[class*="pagination-next" i],[class*="pagination--next" i],[data-role="pagination-next"]'))||/^(?:next(?: page)?|pr[oó]xim[ao](?: p[aá]gina)?|siguiente(?: p[aá]gina)?|p[aá]gina (?:siguiente|seguinte)|[›»>])$/i.test(text)||text===String(expected)
+  const text=label(e),shownText=e.innerText?.trim()||''
+  if(!e.matches('a[href]')&&shownText&&!nextLabel(shownText))return false
+  return (!text&&!!e.closest('[class*="pagination-next" i],[class*="pagination--next" i],[data-role="pagination-next"]'))||nextLabel(text)
  })
  const preferred=candidates.filter(({e})=>e.matches('a[rel="next"]')||label(e)!==String(expected))
  if(preferred.length)candidates=preferred
  if(candidates.length!==1)return null
  const {e,index}=candidates[0]
- return {index,label:label(e),href:e.matches('a[href]')?e.href:null,button:e.matches('button')}
+ const result={index,label:label(e),href:e.matches('a[href]')?e.href:null,button:safeButton(e)}
+ if(expectedControl&&Object.keys(result).some(k=>result[k]!==expectedControl[k]))return null
+ return asElement?e:result
 }
 function searchCardSnapshot(){
  return Array.from(document.links,a=>{
@@ -200,10 +208,25 @@ async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNaviga
   const href=next.href?nextHref(p.url(),next.href,pageNo+1):null
   if(next.href&&!href||!next.href&&!next.button)return rows
   await blocked(p,navigationFailure)
-  onSearchNavigate?.(pageNo+1,href===searchUrl(t.q)+'?page='+(pageNo+1))
   try{
-   if(href){const response=await p.goto(href,{waitUntil:'domcontentloaded',timeout:25000});await blocked(p,response);if(!sameSearchRoute(route,p.url())||pageNumber(p.url())!==pageNo+1)return rows}
-   else{const check=await p.evaluate(nextControl,{selector:NEXT,pagination:PAGINATION,expected:pageNo+1});if(!check||check.index!==next.index||check.label!==next.label||!check.button)return rows;await p.locator(NEXT).nth(next.index).click({timeout:2500});await blocked(p,navigationFailure)}
+   if(href){
+    const check=await p.evaluate(nextControl,{selector:NEXT,pagination:PAGINATION,expected:pageNo+1,expectedControl:next})
+    if(!check||nextHref(p.url(),check.href,pageNo+1)!==href)return rows
+    onSearchNavigate?.(pageNo+1,href===searchUrl(t.q)+'?page='+(pageNo+1))
+    const response=await p.goto(href,{waitUntil:'domcontentloaded',timeout:25000})
+    await blocked(p,response);if(!sameSearchRoute(route,p.url())||pageNumber(p.url())!==pageNo+1)return rows
+   }else{
+    // Bind the uniquely revalidated native button itself, not a locator
+    // index which may resolve to a different control after a DOM update.
+    const handle=await p.evaluateHandle(nextControl,{selector:NEXT,pagination:PAGINATION,expected:pageNo+1,expectedControl:next,asElement:true})
+    try{
+     const button=handle.asElement()
+     if(!button)return rows
+     onSearchNavigate?.(pageNo+1,false)
+     await button.click({timeout:2500})
+     await blocked(p,navigationFailure)
+    }finally{await handle.dispose()}
+   }
   }catch(e){if(['BLOQUEADO','VERIFICAR','Destino externo'].includes(e.message))throw e;return rows}
  }
  return rows
@@ -715,4 +738,4 @@ async function run(){
  finally{clearInterval(timer);rl.close()}
 }
 if(require.main===module)run().catch(e=>{console.error(terminalMessage(failureCode(e)));process.exitCode=1})
-module.exports={terminalMessage,mergeMarketEvidence,managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog,productSnapshot,searchCardSnapshot}
+module.exports={terminalMessage,mergeMarketEvidence,managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog,productSnapshot,searchCardSnapshot,nextControl}
