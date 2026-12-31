@@ -19,8 +19,8 @@ async function readSummary(page){
   const empty={subtotal:null,shipping:null,tax:null,discount:null,total:null}
   const labels={
    subtotal:/^(?:(?:items?|products?|merchandise) )?subtotal(?: (?:dos? (?:produtos|itens)|de (?:los )?(?:productos|articulos)))?(?:\s*\(\d{1,4}\s*(?:items?|item|itens|produtos?|products?|articulos?)?\))?(?=\s|:|$)/,
-   shipping:/^(?:shipping(?: cost| fee| fees| and handling)?|delivery fee|frete|custo (?:do|de) frete|envio|gastos de envio|costo de envio)(?=\s|:|$)/,
-   tax:/^(?:tax(?:es)?|import tax(?:es)?|impostos?(?: de importacao)?|impuestos?(?: de importacion)?|tributos?)(?=\s|:|$)/,
+   shipping:/^(?:shipping(?: cost| fee| fees| and handling)?|delivery fee|frete|custo (?:do|de) (?:frete|envio)|valor do frete|taxa de entrega|envio|gastos de envio|costo de envio)(?=\s|:|$)/,
+   tax:/^(?:tax(?:es)?|import tax(?:es)?|impostos?(?: de importacao)?|taxas? de importacao|impuestos?(?: de importacion)?|tributos?)(?=\s|:|$)/,
    discount:/^(?:(?:total |order )?discounts?|descontos?(?: totais| total)?|descuentos?(?: totales| total)?)(?=\s|:|$)/,
    total:/^(?:grand total|order total|total amount|amount to pay|total payable|total \(brl\)|total(?: do pedido| del pedido| a pagar| geral| da compra)?)(?=\s|:|$)/
   }

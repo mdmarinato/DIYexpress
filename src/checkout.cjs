@@ -56,6 +56,7 @@ function plan(items){
  return items.map(({id,variant,packs,price})=>{
   if(typeof id!=='string'||!/^\d{7,20}$/.test(id)||typeof variant!=='string'||!variant.trim()||variant.length>120||
      !Number.isInteger(packs)||packs<1||packs>1000||!amount(price)||price===0)stop('plan')
+  if(price>Math.floor(MAX_CENTS/packs))stop('plan')
   return {id,variant,packs,price}
  })
 }
@@ -97,6 +98,7 @@ function createCheckout({launch=openManaged,delayMs}={}){
     await visit(CART)
     return result('login')
    }
+   if(data.items!==undefined&&JSON.stringify(plan(data.items))!==JSON.stringify(items))stop('changed')
    const location=await check()
    if(data.action==='cart'){await visit(CART);return result('cart')}
    if(data.action==='item'||data.action==='add'){
@@ -123,11 +125,19 @@ function createCheckout({launch=openManaged,delayMs}={}){
    if(!['read','test'].includes(data.action))stop('plan')
    const {cap,extra}=data
    if(!(cap===null||amount(cap))||!amount(extra))stop('plan')
+   const planned=items.reduce((sum,x)=>sum+x.price*x.packs,0)
+   if(!amount(planned))stop('plan')
    const verify=async()=>{
     const u=await check()
     if(!reviewPath.test(u.pathname)||u.href!==location.href)stop('navigate')
    }
-   const read=async()=>{await verify();const s=await readSummary(page);await verify();return s}
+   const read=async()=>{
+    await verify()
+    const s=await readSummary(page)
+    await verify()
+    if(data.action==='test'&&s.subtotal!==planned)stop('mismatch')
+    return s
+   }
    await verify()
    if(data.action==='test'){
     let codes,remaining
@@ -142,6 +152,10 @@ function createCheckout({launch=openManaged,delayMs}={}){
    await page.waitForTimeout(500)
    const last=await read()
    if(JSON.stringify(first)!==JSON.stringify(last))stop('unstable')
+   // A matching subtotal is necessary but does not prove basket identity.
+   // The user separately confirms the exact contents and address in Chrome.
+   if(last.subtotal!==null&&last.subtotal!==planned)
+    return result('mismatch',{...last,cost:null,budget:'pending',remaining:null})
    return result('summary',assess(last,cap,extra))
   }catch(e){
    if(e.message==='BLOQUEADO')blocked=true

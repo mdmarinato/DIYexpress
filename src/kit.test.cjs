@@ -520,3 +520,21 @@ test('extended 22 kΩ needs a selected value and consistent pack evidence even f
   assert.equal(quote(extra).pricedTypes,0)
  }
 })
+
+test('cart simulation counts freight, taxes, extras and discounts once, without resolving missing charges',()=>{
+ const rows=[offer('12345678','Resistor 10k 2pcs',2,400,{country:'BR',countryVerified:true,source:'vitrine AliExpress',shippingCents:200,taxCents:100})]
+ const quote=since=>K.quoteEquipment({need:{R10:1},rows,country:'BR',deliveryEvidence:{country:'BR',since}})
+ const q=quote('2026-12-30T00:00:00Z')
+ assert.equal(q.totalCents,700)
+ assert.deepEqual(q.delivery,{shippingCents:200,taxCents:100,shippingLines:1,taxLines:1,lines:1})
+ assert.equal(K.simulateOrder(q,{extra:20,discount:30}),690)
+ assert.equal(K.simulateOrder(q,{shipping:0,tax:0,extra:1}),401)
+ assert.equal(K.simulateOrder(q,{shipping:0,tax:0,discount:401}),null)
+ assert.equal(K.simulateOrder(q,{shipping:-1}),null)
+ assert.equal(q.verifiedDeliveredTotalCents,null)
+ const old=quote('2027-01-01T00:00:00Z')
+ assert.equal(K.simulateOrder(old),null)
+ assert.equal(K.simulateOrder(old,{shipping:0}),null)
+ assert.equal(K.simulateOrder(old,{shipping:0,tax:99}),499)
+ assert.equal(K.simulateOrder({...q,pricedTypes:0},{shipping:0,tax:0}),null)
+})

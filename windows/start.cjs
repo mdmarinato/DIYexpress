@@ -19,7 +19,9 @@ function quotes(data){
  const folder=path.join(data,'src')
  fs.mkdirSync(folder,{recursive:true})
  const crawler=createCrawler({file:path.join(folder,'progress.json')})
- return makeServer({stateRoot:data,crawler,quotesOnly:true,keepAlive:true})
+ // Only the local desktop dashboard can request an assisted review.
+ // trialHost and the Rust phone gateway deny all store checkout commands.
+ return makeServer({stateRoot:data,crawler,keepAlive:true})
 }
 function publicCheck(signal){
  const proc=spawn(process.execPath,[path.join(__dirname,'../src/launcher.cjs'),'--check-offers'],

@@ -49,10 +49,14 @@ async function test(){
   stage=16
   assert.equal((await call('quote')).status,200)
   const desktop=app.session().desktopUrl
-  assert.ok((await (await fetch(desktop)).text()).includes('<body data-quotes-only>'))
+  const ui=await (await fetch(desktop)).text()
+  assert.ok(ui.includes('id="cartReview"')&&!ui.includes('<body data-quotes-only>'))
   const desktopToken=(await (await fetch(desktop+'api/session')).json()).token
-  const denied=await post(desktop,'api/checkout',{action:'open'},{'X-DIYexpress-Session':desktopToken})
+  // No plan can launch Chrome without eligible items and a local session.
+  const denied=await post(desktop,'api/checkout',{action:'open'})
   assert.equal(denied.status,403)
+  const invalid=await post(desktop,'api/checkout',{action:'open',items:[]},{'X-DIYexpress-Session':desktopToken})
+  assert.equal((await invalid.json()).state,'plan')
   const closed=waitExit()
   await call('end')
   await closed
