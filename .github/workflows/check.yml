@@ -135,7 +135,7 @@ jobs:
           $menu = @("invalid", "D", "Q") | & '.\Install optional tools.cmd'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $out = $menu -join "`n"
-          if ($out -notmatch 'Invalid choice' -or ([regex]::Matches($out, 'Choose 1, 2, 3, 4, D or Q: ')).Count -ne 3) {
+          if ($out -notmatch 'Invalid choice' -or ([regex]::Matches($out, 'Choose 1, 2, 3, 4, A, D or Q: ')).Count -ne 3) {
             throw "Installer menu did not return after an invalid choice"
           }
           $report = Get-Content 'DIYexpress-optional-diagnostics.json' -Raw | ConvertFrom-Json
