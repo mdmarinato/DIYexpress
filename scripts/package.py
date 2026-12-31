@@ -7,11 +7,28 @@ dest=Path(sys.argv[1] if len(sys.argv)>1 else root/'dist').resolve()
 dest.mkdir(parents=True,exist_ok=True)
 version=json.loads((root/'src/package.json').read_text())['version']
 name=f'DIYexpress-{version}.zip'
-files=[root/'start mobile access.cmd',root/'start DIYexpress.cmd',root/'Install optional tools.cmd',root/'README.md',root/'Dashboard.html',root/'CHANGELOG.md',root/'AGENTS.md',root/'LICENSE',root/'THIRD_PARTY_NOTICES.md']
-files += [p for p in (root/'docs').rglob('*') if p.is_file() and p.suffix!='.cjs']
-files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('browser.cjs','crawler.cjs','cart.cjs','search-cli.cjs','report.cjs','server.cjs','agent.cjs','mcp.cjs','visual-service.cjs','visual-evidence.cjs','visual-triage.cjs','install-optional.cjs','optional-diagnostics.cjs','mobile-host.cjs','offer-crop.cjs','dashboard-template.html','optimizer.js','bom.js','sourcing.js','providers.js','circuit.js','kit.js','offer-data.cjs','market-locale.cjs','sku-target.cjs','search-url.js','search-queries.txt','links.json','listing-history.txt','package.json','package-lock.json')]
+files=[root/'start DIYexpress.cmd',root/'Install optional tools.cmd',root/'README.md',root/'AGENTS.md',root/'Dashboard.html',root/'CHANGELOG.md',root/'LICENSE',root/'THIRD_PARTY_NOTICES.md']
+# Only published guides, credits and linked screenshots belong in the ZIP.
+# Exclude development plans, generated fixtures and untracked local material.
+guides = (
+ 'circuit2dsp-integration.md','circuits.txt','deep-study.md','install.md',
+ 'kicad-inventree-interchange.md','mcp-sdk.md','mcp.md','mobile-access.md',
+ 'projects.txt','release.md','supplier-research.md','test-checklist.md',
+ 'visual-evidence.md','visual-triage.md','screens/quick-home.png',
+ 'screens/quick-progress.png','screens/quick-attention.png','screens/mobile-remote.png',
+ 'licenses/AliSearcher.txt','licenses/Circuit2DSP.txt','licenses/parts-finder-mcp.txt',
+ 'references/README.txt','references/SOURCES.md','references/assembly-3.4.md',
+ 'references/catalog-3.3.md'
+)
+files += [root/'docs'/name for name in guides]
+for part in ('MAX9744','MCP4725'):
+ files += [root/'docs/references'/part/file for file in ('LICENSE','ORIGIN.txt','adafruit_'+part.lower()+'.py')]
+for guide in ('vision-research.md','browser-stability.md','checkout.md'):
+ p=root/'docs'/guide
+ if p.is_file(): files.append(p)
+files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('launcher.cjs','checkout.cjs','checkout-summary.cjs','coupons.cjs','optional-store.cjs','browser.cjs','crawler.cjs','cart.cjs','search-cli.cjs','report.cjs','server.cjs','agent.cjs','mcp.cjs','visual-service.cjs','visual-evidence.cjs','visual-triage.cjs','install-optional.cjs','optional-diagnostics.cjs','mobile-host.cjs','offer-crop.cjs','dashboard-template.html','optimizer.js','bom.js','sourcing.js','providers.js','circuit.js','kit.js','offer-data.cjs','market-locale.cjs','sku-target.cjs','search-url.js','search-queries.txt','links.json','listing-history.txt','package.json','package-lock.json')]
 for folder,names in {
- 'visual-tools':('package.json','package-lock.json','assets-manifest.json','prepare-assets.cjs','install.cmd'),
+ 'visual-tools':('package.json','package-lock.json','assets-manifest.json','prepare-assets.cjs'),
  'vision-tools':('package.json','package-lock.json','model-manifest.json','setup-model.cjs'),
  'mcp-sdk':('package.json','package-lock.json','server.mjs'),
 }.items():
@@ -19,15 +36,20 @@ for folder,names in {
   p=root/folder/entry_name
   if not p.is_file(): raise SystemExit('Missing optional setup source: '+str(p))
   files.append(p)
-files += [p for p in (root/'mobile-assets').rglob('*') if p.is_file()]
-files += [root/'mobile-gateway'/p for p in ('Cargo.toml','Cargo.lock','rust-toolchain.toml','THIRD_PARTY_NOTICES.txt','src/main.rs','src/lib.rs','tests/contract.rs')]
+files += [root/'mobile-assets'/file for file in ('icon-192.png','icon-512.png','manifest.webmanifest','offline.html','sw.js')]
+files += [root/'mobile-gateway'/p for p in ('THIRD_PARTY_NOTICES.txt',)]
 binary=root/'mobile-gateway/bin'/('diyexpress-mobile.exe' if os.name=='nt' else 'diyexpress-mobile')
 if not binary.is_file(): raise SystemExit('Missing platform gateway binary: '+str(binary))
 files.append(binary)
 for dep in ('playwright-core','yazl','buffer-crc32'):
  folder=root/'src/node_modules'/dep
  if not (folder/'package.json').is_file():raise SystemExit(f'Missing dependency: {dep}')
- files += [p for p in folder.rglob('*') if p.is_file()]
+ for p in folder.rglob('*'):
+  if not p.is_file(): continue
+  # Trace viewers, recorder pages, HTML test reports and TypeScript
+  # declarations are not used by the collector or the offline dashboard.
+  if dep=='playwright-core' and p.relative_to(folder).as_posix().startswith(('types/','lib/vite/')): continue
+  files.append(p)
 out=dest/name
 with ZipFile(out,'w',ZIP_DEFLATED,compresslevel=8) as z:
  for p in sorted(set(files)):
@@ -41,7 +63,9 @@ with ZipFile(out,'w',ZIP_DEFLATED,compresslevel=8) as z:
 with ZipFile(out) as z:
  assert z.testzip() is None
  assert 'start DIYexpress.cmd' in z.namelist()
- assert 'start mobile access.cmd' in z.namelist()
+ assert sorted(p for p in z.namelist() if p.lower().endswith('.cmd'))==['Install optional tools.cmd','start DIYexpress.cmd']
+ assert 'src/launcher.cjs' in z.namelist()
+ assert 'src/optional-store.cjs' in z.namelist()
  assert binary.relative_to(root).as_posix() in z.namelist()
  assert 'mobile-gateway/THIRD_PARTY_NOTICES.txt' in z.namelist()
  assert 'Install optional tools.cmd' in z.namelist()
