@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 19 (unreleased)
+
+The explicitly confirmed desktop cart-to-review transition now binds one uniquely rendered, safe native checkout-review button. It rejects hidden or transparent controls, hidden textual labels, disabled or form-associated/reset buttons, contradictory visible captions and stale control identity. The exact cart URL and button evidence are rechecked immediately before one authorized review click. The host reports review only after observing a recognized store review route; a delayed or unrecognized transition remains pending/manual rather than retrying. No purchase, payment or order submission action is added.
+
+**Local verification:** the checkpoint 18 desktop host mock clicked an opacity-zero review button and reported review. The corrected synthetic host refuses unsafe controls before any click, requires explicit confirmation, and distinguishes a successful mocked review route from an unchanged cart or payment route. Full available Node suite: 281/401 passed, 120 optional/browser skipped, zero failures, plus 15 analytical software/model checks. Repository checks and deterministic offline build passed. A separate controlled Chromium fixture intercepts all navigation and checks form-associated and misleading review buttons; Chromium remains unavailable locally. No live checkout click, marketplace, account, order, payment, Windows runtime or physical build was performed. Published releases remain unchanged.
+
 ## Development checkpoint 18 (unreleased)
 
 SKU evidence now requires exactly one selected, enabled option per rendered axis. A stale disabled selected marker alongside an enabled marker is contradictory, not confirmation. The single-axis selection remains unresolved if the option structure changes or the selected target disappears during settlement. Both single and independent multi-axis selection bind the actual uniquely revalidated DOM element and exact observed option state before a permitted variant click rather than re-resolving an index. Form-associated or reset SKU buttons are not candidates. Collector revision 9 enables future requested reinspection without erasing history or starting live requests.
