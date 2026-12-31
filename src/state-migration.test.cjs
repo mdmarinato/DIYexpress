@@ -27,6 +27,15 @@ test('legacy app state is read but never overwritten; new state takes precedence
   assert.equal(res.status,200);assert.equal(JSON.parse(fs.readFileSync(old,'utf8')).stock.R10,2)
   assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).stock.R10,3)
   state=await (await fetch(url+'api/state')).json();assert.equal(state.data.stock.R10,3)
+  for(const damaged of ['{invalid JSON','null','[]']){
+   fs.writeFileSync(file,damaged)
+   const read=await fetch(url+'api/state')
+   assert.equal(read.status,409)
+   assert(!JSON.stringify(await read.json()).includes(root))
+   const save=await fetch(url+'api/state',{method:'POST',headers:{origin:url.slice(0,-1),'x-diyexpress-session':token,'content-type':'application/json'},body:JSON.stringify({lots:[],stock:{},selected:[],country:'BR'})})
+   assert.equal(save.status,409)
+   assert.equal(fs.readFileSync(file,'utf8'),damaged)
+  }
   for(const name of ['estado-local.json','app-state.json','progress.json','progresso.json'])assert.equal((await fetch(url+'src/'+name)).status,404)
  }finally{app.close();fs.rmSync(root,{recursive:true,force:true})}
 })
