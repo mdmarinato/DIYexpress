@@ -2,12 +2,27 @@
 ;(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./sourcing.js'));else root.PatchKit=factory(root.PatchSourcing)})(typeof globalThis==='undefined'?globalThis:this,function(S){
 'use strict'
 const safe=(x)=>Number.isSafeInteger(x)&&x>=0?x:0
+const validMoney=n=>Number.isSafeInteger(n)&&n>=0&&n<=1e12
 function composition(lot,missing={}){
  const counts=Object.entries(lot.parts||{}).filter(([k,n])=>/^[A-Z][A-Z0-9_-]{0,31}$/.test(k)&&Number.isSafeInteger(n)&&n>0)
  const mapped=counts.reduce((a,[,n])=>a+n,0),declared=safe(lot.packSize),useful=counts.reduce((a,[k,n])=>a+Math.min(n,safe(missing[k])),0)
- const itemPrice=Number.isSafeInteger(lot.priceCents)&&lot.priceCents>=0&&(lot.priceCents>0||lot.confirmedFree===true)?lot.priceCents:null,deliveryKnown=Number.isSafeInteger(lot.deliveredCents)&&lot.deliveredCents>=0||itemPrice!=null&&Number.isSafeInteger(lot.shippingCents)&&lot.shippingCents>=0&&Number.isSafeInteger(lot.taxCents)&&lot.taxCents>=0
- const merchandiseCents=itemPrice==null?null:Math.max(0,itemPrice-(lot.discountApplied?safe(lot.discountCents):0)),estimate=Number.isSafeInteger(lot.deliveredCents)&&lot.deliveredCents>=0?lot.deliveredCents:merchandiseCents==null?null:merchandiseCents+safe(lot.shippingCents)+safe(lot.taxCents)
- return {mapped,declared,useful,unmapped:Math.max(0,declared-mapped),excess:Math.max(0,mapped-useful),inconsistent:declared>0&&mapped>declared,costCents:estimate,merchandiseCents,deliveryKnown,costUsefulCents:useful&&estimate!=null?Math.round(estimate/useful):null,components:counts.map(([code,qty])=>({code,qty,useful:Math.min(qty,safe(missing[code])),excess:Math.max(0,qty-safe(missing[code]))}))}
+ const itemPrice=validMoney(lot.priceCents)&&(lot.priceCents>0||lot.confirmedFree===true)?lot.priceCents:null
+ const discount=lot.discountApplied===true?lot.discountCents:0
+ const priceConflict=!validMoney(discount)||(itemPrice!=null&&discount>itemPrice)
+ const merchandiseCents=itemPrice==null||priceConflict?null:itemPrice-discount
+ const shippingKnown=validMoney(lot.shippingCents),taxKnown=validMoney(lot.taxCents)
+ const shippingDiscount=lot.shippingDiscountApplied===true?lot.shippingDiscountCents:0
+ const shippingConflict=(lot.shippingCents!=null&&!shippingKnown)||!validMoney(shippingDiscount)||shippingDiscount>0&&(!shippingKnown||shippingDiscount>lot.shippingCents)
+ const knownFloor=merchandiseCents==null||shippingConflict||lot.taxCents!=null&&!taxKnown?null:merchandiseCents+safe(lot.shippingCents)-shippingDiscount+safe(lot.taxCents)
+ // An explicit total may include additional unitemized charges, but cannot
+ // contradict the merchandise and charges actually entered by the user.
+ const delivered=validMoney(lot.deliveredCents)?lot.deliveredCents:null
+ const amountConflict=(lot.taxCents!=null&&!taxKnown)||(lot.deliveredCents!=null&&delivered==null)||(knownFloor!=null&&!validMoney(knownFloor))
+ const deliveryConflict=knownFloor!=null&&delivered!=null&&delivered<knownFloor
+ const conflicted=priceConflict||shippingConflict||amountConflict||deliveryConflict
+ const deliveryKnown=!conflicted&&merchandiseCents!=null&&(delivered!=null||shippingKnown&&taxKnown)
+ const estimate=priceConflict||shippingConflict||amountConflict||merchandiseCents==null?null:deliveryConflict?knownFloor:delivered??knownFloor
+ return {mapped,declared,useful,unmapped:Math.max(0,declared-mapped),excess:Math.max(0,mapped-useful),inconsistent:declared>0&&mapped>declared,priceConflict,shippingConflict,amountConflict,deliveryConflict,costCents:estimate,merchandiseCents,deliveryKnown,costUsefulCents:useful&&estimate!=null?Math.round(estimate/useful):null,components:counts.map(([code,qty])=>({code,qty,useful:Math.min(qty,safe(missing[code])),excess:Math.max(0,qty-safe(missing[code]))}))}
 }
 function keyOf(x){return [String(x.id||''),String(x.variant||'').trim().toLowerCase(),String(x.seller||'').trim().toLowerCase(),String(x.country||'')].join('|')}
 function record(history,lot){
@@ -122,9 +137,9 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
    const quantity=x.parts[code],packs=Math.ceil(missing/quantity)
    if(packs>safe(x.maxPacks)||packs*quantity>Number.MAX_SAFE_INTEGER)continue
    // Manual and cached shipping remain useful leads, not current per-order evidence.
-   const manualCurrent=packs===1&&country===x.country&&x.countryVerified===true&&Array.isArray(deliveryEvidence?.manualLots)&&deliveryEvidence.manualLots.includes(x);const base=manualCurrent?x:{...x,shippingCents:null,taxCents:null,deliveredCents:null};const r=composition(base,{[code]:missing})
+   const manualCurrent=packs===1&&country===x.country&&x.countryVerified===true&&Array.isArray(deliveryEvidence?.manualLots)&&deliveryEvidence.manualLots.includes(x);const base=manualCurrent?x:{...x,shippingCents:null,shippingDiscountCents:null,shippingDiscountApplied:false,taxCents:null,deliveredCents:null};const r=composition(base,{[code]:missing})
    if(r.inconsistent||!priced(r.costCents)||!Number.isSafeInteger(r.costCents*packs))continue
-   options.push({...base,quantity,packs,costCents:r.costCents*packs,surplus:packs*quantity-missing,deliveryPending:!r.deliveryKnown,merchandiseCents:r.merchandiseCents*packs,confirmed:true,confidence:'conferido',eligible:true})
+   options.push({...base,...(r.deliveryConflict?{deliveredCents:null}:{}),deliveryConflict:r.deliveryConflict,quantity,packs,costCents:r.costCents*packs,surplus:packs*quantity-missing,deliveryPending:!r.deliveryKnown,merchandiseCents:r.merchandiseCents*packs,confirmed:true,confidence:'conferido',eligible:true})
   }
   for(const row of rows){
    if(!validId(row.id))continue

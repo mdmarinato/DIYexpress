@@ -148,3 +148,27 @@ test('descontos de frete apenas confirmados e reserva independente opcional',()=
  const b=solve(['Filtro'],{budgetCents:100000,lots:[lot('frete',parts,10000,{shippingCents:2000,taxCents:0,shippingDiscountCents:1000})]}).best
  assert.equal(b.costCents,12000)
 })
+
+test('an explicit delivered total cannot undercut already-known charges',()=>{
+ const n='Filtro',parts=O.needFor([n],'serial')
+ const base={shippingCents:300,taxCents:200}
+ const check=(extra)=>solve([n],{budgetCents:1500,lots:[lot('kit',parts,1000,{...base,...extra})]})
+ for(const extra of [
+   {deliveredCents:1100},
+   {deliveredCents:1499},
+   {taxCents:null,deliveredCents:1299},
+   {deliveredCents:1400,discountCents:100,discountApplied:false},
+ ])assert.throws(()=>check(extra),/encargos conhecidos/)
+ assert.equal(check({deliveredCents:1500}).best.costCents,1500)
+ assert.equal(check({deliveredCents:1400,discountCents:100,discountApplied:true}).best.costCents,1400)
+ assert.equal(check({deliveredCents:1350,discountCents:100,discountApplied:true,shippingDiscountApplied:true,shippingDiscountCents:50}).best.costCents,1350)
+})
+
+test('optimizer does not infer an applied discount from missing cents',()=>{
+ const n='Filtro',parts=O.needFor([n],'serial')
+ for(const extra of [{discountApplied:true},{discountApplied:true,discountCents:null},{shippingDiscountApplied:true,shippingCents:0}]){
+  assert.throws(()=>solve([n],{lots:[lot('kit',parts,1000,extra)]}),/inválido/)
+ }
+ const valid=solve([n],{lots:[lot('kit',parts,1000,{discountApplied:true,discountCents:0,shippingCents:0,shippingDiscountApplied:true,shippingDiscountCents:0,taxCents:0})]})
+ assert.equal(valid.best.costCents,1000)
+})

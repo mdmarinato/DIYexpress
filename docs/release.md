@@ -1,5 +1,12 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 01 (unreleased)
+
+Manual lot estimates no longer accept a delivered total that is lower than the merchandise after explicitly applied discounts plus known shipping and taxes. For example, BRL 10 merchandise + BRL 3 shipping + BRL 2 tax cannot be reported as a verified BRL 11 total. An imported/current manual conflict stays pending at the BRL 15 known lower bound; its contradictory delivered amount is not exported as verified. The manual form rejects the contradiction before saving and the advanced optimizer rejects the inconsistent lot. Explicit zero fees remain valid, missing charges remain unknown, and a higher explicit delivered total may include other unitemized charges. An applied discount requires an explicit integer amount, including an explicit zero; stale shipping discounts do not apply to another destination or repeated-pack estimate.
+
+**Local verification (checkpoint source):** 69 focused quote/optimizer tests passed, including the demonstrated contradictory total, one-cent boundary, incomplete fees, valid applied discounts, explicit zero, malformed amounts and technical monetary bounds. The full available Node suite passed 252/354 tests (102 optional/browser skips, no failures), plus all 15 analytical software/model checks. The controlled dashboard form regression is prepared for Chromium; this cloud environment has no runnable Chromium and its official Playwright download returned HTTP 403. No real marketplace, account, order, payment, physical circuit, Windows installation or DAW behavior was tested. The published 4.0.1 ZIP and tag remain unchanged; a local packaging check reuses only its SHA-256-verified unchanged Windows x64 gateway, not a new gateway build.
+
+
 ## Print a shopping list
 
 Choose **Export → PDF / Print**. The compact A4 layout keeps part names, quantities, variants, clickable listing links, prices and outstanding checks together. Longer lists use tighter rows and continue on the next page. Use the dashboard for detailed evidence and the CSV for line data.

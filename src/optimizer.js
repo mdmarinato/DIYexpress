@@ -194,17 +194,17 @@
     if(row.priceCents==null || row.priceCents==='') return null
     const price=int(row.priceCents,'Preço do pacote')
     if(!price&&!row.confirmedFree) return null // Missing offers must never become free stock.
-    const discount=row.discountApplied===true?int(row.discountCents??0,'Desconto'):0
+    const discount=row.discountApplied===true?int(row.discountCents,'Desconto'):0
     // Discounts may apply to merchandise; full delivered quotes can override the landed calculation.
     if(discount>price)throw new Error('Desconto maior que o preço.')
     const subtotal=price-discount
     const shipping=row.shippingCents==null?null:int(row.shippingCents,'Frete')
-    const shippingDiscount=row.shippingDiscountApplied===true?int(row.shippingDiscountCents??0,'Desconto no frete'):0
+    const shippingDiscount=row.shippingDiscountApplied===true?int(row.shippingDiscountCents,'Desconto no frete'):0
     if(shippingDiscount&&(shipping==null||shippingDiscount>shipping))throw Error('Desconto no frete exige valor confirmado e não pode excedê-lo.')
     const ship=shipping==null?null:shipping-shippingDiscount
     const tax=row.taxCents==null?null:int(row.taxCents,'Tributos')
     const delivered=row.deliveredCents==null?null:int(row.deliveredCents,'Total entregue')
-    if(delivered!=null && delivered<subtotal)throw new Error('Total entregue menor que subtotal; confira desconto e preço.')
+    if(delivered!=null && delivered<subtotal+(ship??0)+(tax??0))throw new Error('Total entregue menor que o subtotal e os encargos conhecidos; confira os valores.')
     const cost=int(delivered??(subtotal+(ship??0)+(tax??0)),'Custo total do pacote')
     const pending=delivered==null&&(ship==null||tax==null)
     const maxPacks=int(row.maxPacks??1,'Número de pacotes',1000)
