@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 06 (unreleased)
+
+Product observation applies the same rendered-evidence principle before reporting monetary values or pack/stock evidence. A transparent current-price node, shipping/tax/total node, selected marker or a readable-looking container with a hidden textual descendant no longer produces a confirmed observation. The exact browser callback is independently testable. The collector revision advances to 5 so previous product observations can be revisited on the next requested quote; no cached history is erased and no automatic marketplace refresh was performed.
+
+**Local verification:** the original checkpoint 05 product callback returned the matching BRL price from a CSS-transparent node in an isolated synthetic evaluator test. The corrected callback refuses transparent and hidden-child price, shipping, tax, total, pack count, stock and selected markers, while preserving the fully rendered counterpart. Full available Node suite: 262/369 passed, 107 optional/browser skipped, no failures, plus 15 analytical software/model checks. Repository checks and deterministic offline build passed. A separate real Chromium fixture checks ancestor and descendant opacity with actual DOM; Chromium remains unavailable locally. Search-card speculation and OCR are separate paths, not qualified by this test. No live marketplace refresh, purchase, payment, Windows runtime or physical build was performed. Published releases are unchanged.
+
 ## Development checkpoint 05 (unreleased)
 
 SKU selection and both assisted-cart add paths now reject DOM controls that have layout boxes but are not rendered to the operator (including opacity-zero ancestors and accessibility-hidden controls). A visible container with hidden textual descendants cannot establish the variant or pack price. The one-pack input and native add button also require rendered evidence. If the browser cannot establish this visibility, the action remains pending; no price is inferred and no cart action is authorized by these checks alone.

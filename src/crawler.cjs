@@ -5,7 +5,7 @@ const {searchUrl}=require('./search-url.js')
 const categories=fs.readFileSync(path.join(__dirname,'search-queries.txt'),'utf8').trim().split(/\r?\n/).map(s=>{
  const [group,pt,en]=s.split('|');return {group,pt,en}
 })
-const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=4
+const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=5
 const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis,packQuantityEvidence}=require('./offer-data.cjs')
 const {applyDestination,observeMarket,destinationSummary,guard:storeGuard,observeResponse}=require('./market-locale.cjs')
 const {parseTarget,relevantTitle,discoveryScore,chooseSku,inspectSku,selectedSkuEvidence,exactTitle}=require('./sku-target.cjs')
@@ -208,6 +208,54 @@ async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNaviga
  return rows
  }finally{p.off('response',navigationResponse)}
 }
+// Browser-only extractor: serializable and shared with the offline evidence tests.
+function productSnapshot(){
+    const visible=a=>!!a.getClientRects().length&&a.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&!a.closest('[class*="recommend" i],[class*="related" i],[class*="review-list" i],[aria-hidden="true"],[hidden],[inert],dialog,[role="dialog"],[class*="address" i],[class*="account" i],[class*="login" i]')
+    // A transparent child can still be included in innerText. Do not
+    // treat a hidden fragment as a confirmed price, specification or fee.
+    const readable=a=>visible(a)&&!Array.from(a.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!visible(child))
+    const pick=(s,max=120)=>Array.from(document.querySelectorAll(s)).filter(readable).map(a=>a.getAttribute('title')||a.alt||a.innerText||Array.from(a.querySelectorAll('img')).find(visible)?.alt).filter(Boolean).slice(0,35).map(s=>s.trim().slice(0,max))
+    const picture=a=>a.currentSrc||a.src||a.getAttribute('data-src')||a.getAttribute('data-lazy-src')
+    const gallery=Array.from(document.querySelectorAll('[class*="gallery"] img,[class*="slider"] img,[class*="sku-item"] img')).filter(visible).map(picture).filter(Boolean)
+    const image=document.querySelector('meta[property="og:image"]')?.content||gallery[0]
+    const selectedMarkers=[...new Set(pick('[data-role="sku-option"][aria-selected="true"],[data-role="sku-option"][aria-checked="true"],[class*="sku-item"][aria-selected="true"],[class*="sku-item"][aria-checked="true"],[class*="sku-item--selected"],[class*="sku-item--active"],[class*="sku-property"] [aria-selected="true"],[class*="sku-property"] [aria-checked="true"]'))],selectedVariant=selectedMarkers.join(' / ')
+    const one=(list,re)=>{const values=[...new Set(list.filter(x=>re.test(x)))];return values.length===1?values[0]:null}
+    const shippingText=one(pick('[class*="shipping"] [class*="price"],[class*="delivery"] [class*="price"],[class*="shipping--info"],[class*="delivery--price"],[class*="shipping--content"],[class*="delivery--shipping"],[data-role="shipping-cost"]'),/^(?:frete|env[ií]o|entrega|shipping|delivery|free\s+(?:shipping|delivery))\s*:?/i)
+    const taxText=one(pick('[class*="tax"] [class*="price"],[class*="tax--info"],[class*="tax--price"],[class*="import-tax"]'),/^(?:impostos?|tributos?|taxas?)\s*:?/i)
+    const totalText=one(pick('[class*="total"] [class*="price"],[class*="total--price"],[class*="order-total"]'),/^total\s+/i)
+    const metric=s=>Array.from(document.querySelectorAll(s)).filter(readable).flatMap(a=>[a.getAttribute('aria-label'),a.innerText]).filter(Boolean).slice(0,20)
+    const quantityTexts=metric('[data-role="pack-quantity"],[data-role="product-pack-quantity"],[class*="pack--quantity"],[class*="product-pack-quantity"],[class*="sku--lot-size"],[class*="packageQuantity"],[class*="package-quantity"]')
+    for(const field of document.querySelectorAll('[data-role="pack-quantity"],[data-role="product-pack-quantity"],[class*="sku--lot-size"],[class*="product-pack-quantity"]'))if(readable(field)){
+     const text=field.innerText.trim()
+     if(/^\d{1,5}\s*(?:pcs?|pieces?|peças?|pçs?|unidades?|units?)$/i.test(text))quantityTexts.push('Package quantity: '+text)
+    }
+    const stockTexts=metric('[class*="quantity--stock"],[class*="inventory--available"],[data-role="variant-stock"],[class*="quantity--availability"]')
+    const quality={rating:metric('[class*="product-reviewer--rating"],[class*="reviewer--rating"],[class*="reviewer--star"],[class*="product-rating"],[data-role="product-rating"]'),reviews:metric('[class*="product-reviewer--reviews"],[class*="reviewer--reviews"],[class*="reviewer--reviewCount"],[class*="product-reviewer--review"],[data-role="product-review-count"]'),sold:metric('[class*="product-reviewer--sold"],[class*="reviewer--sold"],[class*="reviewer--trade"],[class*="product-sold"],[data-role="product-sold"]'),orders:metric('[class*="product-reviewer--order"],[class*="reviewer--order"],[class*="product-order-count"],[data-role="product-order-count"]'),sellerRating:metric('[class*="store--rating"],[class*="store-info--rating"],[class*="store-rating"],[data-role="seller-rating"]'),sellerPositivePercent:metric('[class*="store--positive"],[class*="store-info--positive"],[class*="store-positive"],[data-role="seller-positive-feedback"]')}
+    const specifications=Array.from(document.querySelectorAll('[class*="specification"] tr,[id*="specification"] tr,[data-role="product-specifications"] tr,[class*="specification"] [class*="row"],[class*="specification--prop"],[class*="product-specs"] tr,[class*="specification--list"] > li')).filter(readable).slice(0,50).map(row=>{const cells=Array.from(row.children).filter(readable);return cells.length===2?{name:cells[0].innerText,value:cells[1].innerText}:null}).filter(Boolean)
+    for(const spec of specifications)if(/^(?:pack(?:age)? (?:quantity|size|contents)|quantity per (?:pack|lot)|conteúdo (?:do pacote|da embalagem)|quantidade (?:por pacote|por lote|da embalagem|do pacote)|cantidad por paquete)$/i.test(spec.name.trim()))quantityTexts.push(spec.name+': '+spec.value)
+    const descriptionNodes=Array.from(document.querySelectorAll('[data-role="product-description"],[class*="product-description--content"],[class*="description--content"],#product-description')).filter(readable)
+    const description=descriptionNodes.filter(a=>!descriptionNodes.some(other=>other!==a&&a.contains(other))).map(a=>a.innerText).filter(Boolean).join(' ').slice(0,4000)
+    // Sites often render "from" and "/piece" outside the element
+    // containing the number. Read those adjacent qualifiers before pricing.
+    const neighbor=(e,dir)=>{
+     for(let node=e[dir];node;node=node[dir]){
+      const text=node.nodeType===3?node.textContent:node.nodeType===1&&visible(node)?node.innerText:null
+      if(text?.trim())return text.trim()
+     }
+     return ''
+    }
+    const scopedPrice=a=>{
+     if(!readable(a)||a.closest('s,del,strike,[class*="coupon" i],[class*="shipping" i],[class*="delivery" i],[class*="discount" i],[class*="tax--" i],[class*="total--" i],[class*="installment" i],[class*="original-price" i],[class*="cart--" i]')||getComputedStyle(a).textDecorationLine.includes('line-through'))return ''
+     const before=neighbor(a,'previousSibling'),after=neighbor(a,'nextSibling')
+     if(/(?:^|\s)(?:from|a partir de|desde|save|discount|desconto|descuento|economize|frete|shipping|env[ií]o|coupon|cup[oó]n|cupom|tax|impostos?|total)\s*:?\s*$/i.test(before))return ''
+     if(/^(?:[-–—]|to\b|a\b|até\b)\s*(?:R\$|BRL|\d)/i.test(after))return ''
+     if(/^(?:\/|per\b|por\b)/i.test(after))return a.innerText+' '+after.replace(/^(?:per|por)\b/i,'/')
+     if(/^(?:each|cada)\b/i.test(after))return a.innerText+' /piece'
+     return a.innerText
+    }
+    const prices=Array.from(document.querySelectorAll('[class*="price--current"],[class*="price-default--current"],[class*="product-price-value"],[class*="product-price--current"],[data-role="product-current-price"],[data-testid="product-price"],[class*="price-current"],[class*="product-price"] [class*="current"],[itemprop="price"]')).map(scopedPrice).filter(Boolean)
+    return {name:pick('h1',460)[0],description,stockTexts,quantityTexts,selectedMarkers,extractionEvidence:{visibleQualityFields:Object.values(quality).filter(a=>a.length).length,visibleSpecifications:specifications.length,visibleDescription:Number(!!description),visiblePriceFields:prices.length},priceCandidates:prices,options:pick('[class*="sku-item"] [title],[class*="sku-item"] img,[class*="sku-item--text"]'),shop:pick('[class*="store--name"],[class*="store-info--name"],[data-role="seller-name"]')[0],image,images:gallery,selectedVariant,shippingText,taxText,totalText,quality,specifications}
+}
 async function read(p,t,options={}){
  let navigationFailure=null
  const watch=response=>{observeResponse(p,response);try{const req=response.request();if(req.isNavigationRequest()&&req.frame()===p.mainFrame()&&[401,403,429,451,404].includes(response.status()))navigationFailure=response}catch{}}
@@ -259,50 +307,7 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
   const u=await guard(p)
   if(t.id){
    if(u.pathname!='/item/'+t.id+'.html')continue
-   const info=await p.evaluate(()=>{
-    const visible=a=>!!a.getClientRects().length&&getComputedStyle(a).visibility!=='hidden'&&getComputedStyle(a).display!=='none'&&!a.closest('[class*="recommend" i],[class*="related" i],[class*="review-list" i],[aria-hidden="true"],[hidden],[inert],dialog,[role="dialog"],[class*="address" i],[class*="account" i],[class*="login" i]')
-    const pick=(s,max=120)=>Array.from(document.querySelectorAll(s)).filter(visible).map(a=>a.getAttribute('title')||a.alt||a.innerText||a.querySelector('img')?.alt).filter(Boolean).slice(0,35).map(s=>s.trim().slice(0,max))
-    const picture=a=>a.currentSrc||a.src||a.getAttribute('data-src')||a.getAttribute('data-lazy-src')
-    const gallery=Array.from(document.querySelectorAll('[class*="gallery"] img,[class*="slider"] img,[class*="sku-item"] img')).filter(visible).map(picture).filter(Boolean)
-    const image=document.querySelector('meta[property="og:image"]')?.content||gallery[0]
-    const selectedMarkers=[...new Set(pick('[data-role="sku-option"][aria-selected="true"],[data-role="sku-option"][aria-checked="true"],[class*="sku-item"][aria-selected="true"],[class*="sku-item"][aria-checked="true"],[class*="sku-item--selected"],[class*="sku-item--active"],[class*="sku-property"] [aria-selected="true"],[class*="sku-property"] [aria-checked="true"]'))],selectedVariant=selectedMarkers.join(' / ')
-    const one=(list,re)=>{const values=[...new Set(list.filter(x=>re.test(x)))];return values.length===1?values[0]:null}
-    const shippingText=one(pick('[class*="shipping"] [class*="price"],[class*="delivery"] [class*="price"],[class*="shipping--info"],[class*="delivery--price"],[class*="shipping--content"],[class*="delivery--shipping"],[data-role="shipping-cost"]'),/^(?:frete|env[ií]o|entrega|shipping|delivery|free\s+(?:shipping|delivery))\s*:?/i)
-    const taxText=one(pick('[class*="tax"] [class*="price"],[class*="tax--info"],[class*="tax--price"],[class*="import-tax"]'),/^(?:impostos?|tributos?|taxas?)\s*:?/i)
-    const totalText=one(pick('[class*="total"] [class*="price"],[class*="total--price"],[class*="order-total"]'),/^total\s+/i)
-    const metric=s=>Array.from(document.querySelectorAll(s)).filter(visible).flatMap(a=>[a.getAttribute('aria-label'),a.innerText]).filter(Boolean).slice(0,20)
-    const quantityTexts=metric('[data-role="pack-quantity"],[data-role="product-pack-quantity"],[class*="pack--quantity"],[class*="product-pack-quantity"],[class*="sku--lot-size"],[class*="packageQuantity"],[class*="package-quantity"]')
-    for(const field of document.querySelectorAll('[data-role="pack-quantity"],[data-role="product-pack-quantity"],[class*="sku--lot-size"],[class*="product-pack-quantity"]'))if(visible(field)){
-     const text=field.innerText.trim()
-     if(/^\d{1,5}\s*(?:pcs?|pieces?|peças?|pçs?|unidades?|units?)$/i.test(text))quantityTexts.push('Package quantity: '+text)
-    }
-    const stockTexts=metric('[class*="quantity--stock"],[class*="inventory--available"],[data-role="variant-stock"],[class*="quantity--availability"]')
-    const quality={rating:metric('[class*="product-reviewer--rating"],[class*="reviewer--rating"],[class*="reviewer--star"],[class*="product-rating"],[data-role="product-rating"]'),reviews:metric('[class*="product-reviewer--reviews"],[class*="reviewer--reviews"],[class*="reviewer--reviewCount"],[class*="product-reviewer--review"],[data-role="product-review-count"]'),sold:metric('[class*="product-reviewer--sold"],[class*="reviewer--sold"],[class*="reviewer--trade"],[class*="product-sold"],[data-role="product-sold"]'),orders:metric('[class*="product-reviewer--order"],[class*="reviewer--order"],[class*="product-order-count"],[data-role="product-order-count"]'),sellerRating:metric('[class*="store--rating"],[class*="store-info--rating"],[class*="store-rating"],[data-role="seller-rating"]'),sellerPositivePercent:metric('[class*="store--positive"],[class*="store-info--positive"],[class*="store-positive"],[data-role="seller-positive-feedback"]')}
-    const specifications=Array.from(document.querySelectorAll('[class*="specification"] tr,[id*="specification"] tr,[data-role="product-specifications"] tr,[class*="specification"] [class*="row"],[class*="specification--prop"],[class*="product-specs"] tr,[class*="specification--list"] > li')).filter(visible).slice(0,50).map(row=>{const cells=Array.from(row.children).filter(visible);return cells.length===2?{name:cells[0].innerText,value:cells[1].innerText}:null}).filter(Boolean)
-    for(const spec of specifications)if(/^(?:pack(?:age)? (?:quantity|size|contents)|quantity per (?:pack|lot)|conteúdo (?:do pacote|da embalagem)|quantidade (?:por pacote|por lote|da embalagem|do pacote)|cantidad por paquete)$/i.test(spec.name.trim()))quantityTexts.push(spec.name+': '+spec.value)
-    const descriptionNodes=Array.from(document.querySelectorAll('[data-role="product-description"],[class*="product-description--content"],[class*="description--content"],#product-description')).filter(visible)
-    const description=descriptionNodes.filter(a=>!descriptionNodes.some(other=>other!==a&&a.contains(other))).map(a=>a.innerText).filter(Boolean).join(' ').slice(0,4000)
-    // Sites often render "from" and "/piece" outside the element
-    // containing the number. Read those adjacent qualifiers before pricing.
-    const neighbor=(e,dir)=>{
-     for(let node=e[dir];node;node=node[dir]){
-      const text=node.nodeType===3?node.textContent:node.nodeType===1&&visible(node)?node.innerText:null
-      if(text?.trim())return text.trim()
-     }
-     return ''
-    }
-    const scopedPrice=a=>{
-     if(!visible(a)||a.closest('s,del,strike,[class*="coupon" i],[class*="shipping" i],[class*="delivery" i],[class*="discount" i],[class*="tax--" i],[class*="total--" i],[class*="installment" i],[class*="original-price" i],[class*="cart--" i]')||getComputedStyle(a).textDecorationLine.includes('line-through'))return ''
-     const before=neighbor(a,'previousSibling'),after=neighbor(a,'nextSibling')
-     if(/(?:^|\s)(?:from|a partir de|desde|save|discount|desconto|descuento|economize|frete|shipping|env[ií]o|coupon|cup[oó]n|cupom|tax|impostos?|total)\s*:?\s*$/i.test(before))return ''
-     if(/^(?:[-–—]|to\b|a\b|até\b)\s*(?:R\$|BRL|\d)/i.test(after))return ''
-     if(/^(?:\/|per\b|por\b)/i.test(after))return a.innerText+' '+after.replace(/^(?:per|por)\b/i,'/')
-     if(/^(?:each|cada)\b/i.test(after))return a.innerText+' /piece'
-     return a.innerText
-    }
-    const prices=Array.from(document.querySelectorAll('[class*="price--current"],[class*="price-default--current"],[class*="product-price-value"],[class*="product-price--current"],[data-role="product-current-price"],[data-testid="product-price"],[class*="price-current"],[class*="product-price"] [class*="current"],[itemprop="price"]')).map(scopedPrice).filter(Boolean)
-    return {name:pick('h1',460)[0],description,stockTexts,quantityTexts,selectedMarkers,extractionEvidence:{visibleQualityFields:Object.values(quality).filter(a=>a.length).length,visibleSpecifications:specifications.length,visibleDescription:Number(!!description),visiblePriceFields:prices.length},priceCandidates:prices,options:pick('[class*="sku-item"] [title],[class*="sku-item"] img,[class*="sku-item--text"]'),shop:pick('[class*="store--name"],[class*="store-info--name"],[data-role="seller-name"]')[0],image,images:gallery,selectedVariant,shippingText,taxText,totalText,quality,specifications}
-   })
+   const info=await p.evaluate(productSnapshot)
    if(info.name&&(info.price||explicitPrice(info.priceCandidates)||i>=8)){
     const sku=await inspectSku(p),allOptions=sku.groups.flat(),selection=selectedSkuEvidence(sku)
     info.extractionEvidence=info.extractionEvidence||{};info.extractionEvidence.skuGroups=sku.groups.length;info.extractionEvidence.skuOptions=allOptions.length
@@ -709,4 +714,4 @@ async function run(){
  finally{clearInterval(timer);rl.close()}
 }
 if(require.main===module)run().catch(e=>{console.error(terminalMessage(failureCode(e)));process.exitCode=1})
-module.exports={terminalMessage,mergeMarketEvidence,managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog}
+module.exports={terminalMessage,mergeMarketEvidence,managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog,productSnapshot}

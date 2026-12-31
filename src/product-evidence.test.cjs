@@ -57,3 +57,68 @@ test('Spanish pack and explicit availability stay distinct from units sold',()=>
  assert.equal(normalizeOffer({...raw,stockTexts:['3 piezas disponibles']}).stockEvidence,null)
  assert.equal(normalizeOffer({...raw,stockTexts:['3 paquetes vendidos']}).stockEvidence,null)
 })
+
+// Run the actual browser callback in an isolated synthetic DOM. This
+// models selected fields and inherited CSS visibility, not browser layout.
+function syntheticProduct(fields){
+ const vm=require('node:vm'),{productSnapshot}=require('./crawler.cjs')
+ const element=(text,options={})=>({
+  innerText:text,checkVisibility:()=>!options.transparent,getClientRects:()=>[{}],
+  closest:()=>null,getAttribute:()=>null,
+  querySelector:()=>null,querySelectorAll:()=>options.hiddenChild?[element(text,{transparent:true})]:[],
+  contains:()=>false,previousSibling:null,nextSibling:null,
+ })
+ const rules=[
+  ['h1',[['Resistor 10K',{}]]],['price--current',fields.price||[]],['shipping--info',fields.shipping||[]],
+  ['tax--info',fields.tax||[]],['total--price',fields.total||[]],['variant-stock',fields.stock||[]],
+  ['pack-quantity',fields.quantity||[]],['aria-selected="true"',fields.selected||[]],
+ ]
+ const document={querySelector:()=>null,querySelectorAll(selector){
+  const rule=rules.find(([key])=>selector.includes(key))
+  return rule?rule[1].map(([text,opts])=>element(text,opts)):[]
+ }}
+ const info=vm.runInNewContext('('+productSnapshot.toString()+')()',{document,getComputedStyle:()=>({visibility:'visible',display:'block',textDecorationLine:'none'})},{timeout:1000})
+ return JSON.parse(JSON.stringify(info))
+}
+test('the product extractor cannot promote transparent price or delivery evidence',()=>{
+ for(const flags of [{transparent:true},{hiddenChild:true}]){
+  const result=syntheticProduct({price:[['R$ 2,00',flags]],shipping:[['Free shipping',flags]],tax:[['Impostos R$ 0,00',flags]],total:[['Total com frete e impostos R$ 2,00',flags]],stock:[['2 packs available',flags]],quantity:[['Package quantity: 10 pcs',flags]],selected:[['10K 10pcs',flags]]})
+  assert.equal(result.name,'Resistor 10K')
+  assert.deepEqual(result.priceCandidates,[])
+  assert.equal(result.shippingText,null)
+  assert.equal(result.taxText,null)
+  assert.equal(result.totalText,null)
+  assert.deepEqual(result.stockTexts,[])
+  assert.deepEqual(result.quantityTexts,[])
+  assert.deepEqual(result.selectedMarkers,[])
+ }
+ const visible=syntheticProduct({price:[['R$ 2,00',{}]],shipping:[['Free shipping',{}]],tax:[['Impostos R$ 0,00',{}]],total:[['Total com frete e impostos R$ 2,00',{}]],stock:[['2 packs available',{}]],quantity:[['Package quantity: 10 pcs',{}]],selected:[['10K 10pcs',{}]]})
+ assert.deepEqual(visible.priceCandidates,['R$ 2,00'])
+ assert.equal(visible.shippingText,'Free shipping')
+ assert.deepEqual(visible.stockTexts,['2 packs available'])
+ assert.deepEqual(visible.quantityTexts,['Package quantity: 10 pcs'])
+ assert.deepEqual(visible.selectedMarkers,['10K 10pcs'])
+})
+test('real DOM: product snapshot refuses transparent monetary and pack fields',{skip:!chrome},async t=>{
+ const page=await pageFor(t),{productSnapshot}=require('./crawler.cjs')
+ const fields='<h1>Resistor 10K</h1><section id="details"><div class="price--current"><span>R$ 2,00</span></div><div class="shipping--info"><span>Free shipping</span></div><div class="tax--info"><span>Impostos R$ 0,00</span></div><div class="total--price"><span>Total com frete e impostos R$ 2,00</span></div><div data-role="pack-quantity"><span>Package quantity: 10 pcs</span></div><div data-role="variant-stock"><span>2 packs available</span></div></section>'
+ for(const style of ['#details{opacity:0}','#details span{opacity:0}']){
+  await page.setContent(fields+'<style>'+style+'</style>')
+  const info=await page.evaluate(productSnapshot)
+  assert.equal(info.name,'Resistor 10K')
+  assert.deepEqual(info.priceCandidates,[])
+  assert.equal(info.shippingText,null)
+  assert.equal(info.taxText,null)
+  assert.equal(info.totalText,null)
+  assert.deepEqual(info.quantityTexts,[])
+  assert.deepEqual(info.stockTexts,[])
+ }
+ await page.setContent(fields)
+ const visible=await page.evaluate(productSnapshot)
+ assert.deepEqual(visible.priceCandidates,['R$ 2,00'])
+ assert.equal(visible.shippingText,'Free shipping')
+ assert.equal(visible.taxText,'Impostos R$ 0,00')
+ assert.equal(visible.totalText,'Total com frete e impostos R$ 2,00')
+ assert.deepEqual(visible.quantityTexts,['Package quantity: 10 pcs'])
+ assert.deepEqual(visible.stockTexts,['2 packs available'])
+})
