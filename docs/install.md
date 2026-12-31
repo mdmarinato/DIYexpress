@@ -4,18 +4,23 @@
 
 ### Verify your download
 
-Download the [standalone EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Windows-x64.exe) with its [EXE checksum](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Windows-SHA256.txt) or the [full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip) with its [ZIP checksum](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt). In PowerShell, open the download folder and run the line for your file.
+Choose the [Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Setup-x64.exe) ([Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-SHA256.txt)), [Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Portable-x64.exe) ([Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-SHA256.txt)) or [Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip) ([ZIP SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt)). In PowerShell, open the download folder and run the line for your file.
 
 ```powershell
-Get-FileHash .\DIYexpress-4.0.2-Windows-x64.exe -Algorithm SHA256
+Get-FileHash .\DIYexpress-4.0.2-Setup-x64.exe -Algorithm SHA256
+Get-FileHash .\DIYexpress-4.0.2-Portable-x64.exe -Algorithm SHA256
 Get-FileHash .\DIYexpress-4.0.2.zip -Algorithm SHA256
 ```
 
-Compare all 64 hexadecimal characters with the corresponding checksum. Stop if they differ. The EXE is unsigned. Follow your organization's Windows security policy.
+Compare all 64 hexadecimal characters with the corresponding checksum. Stop if they differ. The Windows builds are unsigned. Follow your organization's Windows security policy.
 
-### Standalone EXE
+### Windows installer and portable
 
-Run the EXE as a standard user on Windows 10 or 11 x64. It includes Node.js. Use **Connection test** to try the dashboard without store access. For live quotes, install Chrome or Edge and choose **Prepare quote**. The launcher disables checkout. For iPhone and Android, see [private QR pairing](release.md#standalone-windows-launcher). Use **Quit** from the launcher or Windows tray to end the session.
+1. Quit DIYexpress from the Windows notification area before updating. Closing a browser tab leaves the host running. Back up `%LOCALAPPDATA%\DIYexpress\Quote workspace` while it is closed.
+2. On Windows 10 or 11 x64, run Setup as your normal user. Leave **Start DIYexpress when I sign in to Windows** unchecked for manual startup. Setup never launches the app at the end. Open **DIYexpress** from the desktop or Start menu. The installed program is `%LOCALAPPDATA%\Programs\DIYexpress\DIYexpress.exe`. Alternatively, run the portable file directly.
+3. Use **Start on this PC** and **Open dashboard** or [generate a private QR code](release.md#standalone-windows-launcher). Node.js is bundled. Live quotes need Chrome or Edge. Checkout is disabled in both builds.
+
+For an update, run the newer verified installer over the existing installation. Setup replaces its program, recreates its shortcuts and asks again about startup. To turn startup off, reinstall with the option unchecked. No background updater, service or scheduled task is installed. Uninstall from **Settings → Apps → DIYexpress → Uninstall**. The installer leaves quote data in the shared portable workspace, including `src\app-state.json` and `src\progress.json`. ZIP installations and optional engines have separate locations.
 
 ### Full ZIP
 

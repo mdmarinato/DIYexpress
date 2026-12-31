@@ -1,4 +1,4 @@
-name: Attach verified Windows EXE to Latest
+name: Attach verified Windows portable and setup to Latest
 on:
   workflow_dispatch:
     inputs:
@@ -7,7 +7,11 @@ on:
         required: true
         type: string
       sha256:
-        description: Independently verified SHA-256 of the executable
+        description: Independently verified SHA-256 of the portable
+        required: true
+        type: string
+      setup_sha256:
+        description: Independently verified SHA-256 of the installer
         required: true
         type: string
 permissions:
@@ -20,16 +24,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Check provenance and add only the EXE and its checksum
+      - name: Verify both executables and manifests before adding them to Latest
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ inputs.run }}
+          SETUP_SHA256: ${{ inputs.setup_sha256 }}
           EXE_SHA256: ${{ inputs.sha256 }}
         shell: bash
         run: |
           set -euo pipefail
-          [[ $RUN_ID =~ ^[1-9][0-9]*$ && $EXE_SHA256 =~ ^[0-9a-f]{64}$ ]]
+          [[ $RUN_ID =~ ^[1-9][0-9]*$ && $SETUP_SHA256 =~ ^[0-9a-f]{64}$ && $EXE_SHA256 =~ ^[0-9a-f]{64}$ ]]
           base="repos/$GH_REPO"
           run="$base/actions/runs/$RUN_ID"
           sha=$(gh api "$run" | jq -er --arg repo "$GH_REPO" '
@@ -42,7 +47,7 @@ jobs:
           version=$(gh api "$base/contents/src/package.json?ref=$sha" --jq .content | base64 -d | jq -er .version)
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           gh api "$run/artifacts" | jq -e --arg sha "$sha" '
-            [.artifacts[] | select(.name == "DIYexpress-Windows-EXE" and
+            [.artifacts[] | select(.name == "DIYexpress-Windows-R2" and
               .workflow_run.head_sha == $sha and .expired == false)] |
               if length == 1 then .[0] else error("Expected one Windows EXE artifact") end' > artifact.json
           id=$(jq -er .id artifact.json)
@@ -50,17 +55,24 @@ jobs:
           [[ $id =~ ^[1-9][0-9]*$ && $digest =~ ^sha256:[a-f0-9]{64}$ ]]
           gh api "$base/actions/artifacts/$id/zip" > bundle.zip
           printf '%s  bundle.zip\n' "${digest#sha256:}" | sha256sum -c -
-          exe="DIYexpress-$version-Windows-x64.exe"
-          manifest=Windows-SHA256.txt
-          printf '%s\n' "$exe" "$manifest" | cmp - <(unzip -Z1 bundle.zip | LC_ALL=C sort)
-          unzip -p bundle.zip "$exe" > "$exe"
-          unzip -p bundle.zip "$manifest" > "$manifest"
-          printf '%s  %s\n' "$EXE_SHA256" "$exe" | cmp - <(tr -d '\r' < "$manifest")
-          printf '%s  %s\n' "$EXE_SHA256" "$exe" | sha256sum -c -
+          portable="DIYexpress-$version-Portable-x64.exe"
+          setup="DIYexpress-$version-Setup-x64.exe"
+          files=("$portable" "$setup" Portable-SHA256.txt Setup-SHA256.txt)
+          printf '%s\n' "${files[@]}" | cmp - <(unzip -Z1 bundle.zip | LC_ALL=C sort)
+          check_binary() {
+            local exe="$1" manifest="$2" hash="$3"
+            unzip -p bundle.zip "$exe" > "$exe"
+            unzip -p bundle.zip "$manifest" > "$manifest"
+            printf '%s  %s\n' "$hash" "$exe" | cmp - <(tr -d '\r' < "$manifest")
+            printf '%s  %s\n' "$hash" "$exe" | sha256sum -c -
+          }
+          check_binary "$portable" Portable-SHA256.txt "$EXE_SHA256"
+          check_binary "$setup" Setup-SHA256.txt "$SETUP_SHA256"
           [[ $(gh api "$base/commits/main" --jq .sha) == "$GITHUB_SHA" ]]
-          gh api "$base/releases/latest" | jq -e --arg v "$version" --arg exe "$exe" --arg sum "$manifest" '
+          gh api "$base/releases/latest" | jq -e --arg v "$version" --arg portable "$portable" --arg setup "$setup" '
             .tag_name == ("v" + $v) and (.draft or .prerelease or .immutable | not) and
             any(.assets[]; .name == ("DIYexpress-" + $v + ".zip") and .state == "uploaded") and
             any(.assets[]; .name == "SHA256SUMS.txt" and .state == "uploaded") and
-            all(.assets[]; .name != $exe and .name != $sum)'
-          gh release upload "v$version" "$exe" "$manifest"
+            all(.assets[]; .name != $portable and .name != $setup and
+              .name != "Portable-SHA256.txt" and .name != "Setup-SHA256.txt")'
+          gh release upload "v$version" "${files[@]}"

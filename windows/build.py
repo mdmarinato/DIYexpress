@@ -7,7 +7,7 @@ OUT = HERE.parent / 'dist'
 VERSION = '22.24.0'
 NODE_SHA256 = '4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366'
 APP = OUT / 'DIYexpress-4.0.2.zip'
-EXE = OUT / 'DIYexpress-4.0.2-Windows-x64.exe'
+EXE = OUT / 'DIYexpress-4.0.2-Portable-x64.exe'
 
 
 def payload(app, node, dest):
@@ -40,11 +40,11 @@ def main():
         # Package the existing 192px PWA icon as a single-image ICO.
         png = (HERE.parent / 'mobile-assets/icon-192.png').read_bytes()
         icon = struct.pack('<HHHBBBBHHII', 0, 1, 1, 192, 192, 0, 0, 1, 32, len(png), 22)
-        (temp / 'icon.ico').write_bytes(icon + png)
+        (OUT / 'setup.ico').write_bytes(icon + png)
         subprocess.run([str(csc), '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001',
                         '/reference:System.IO.Compression.dll', '/reference:System.Windows.Forms.dll',
                         '/reference:System.Drawing.dll', '/resource:app.zip,app.zip',
-                        '/win32icon:' + str(temp/'icon.ico'), '/out:' + str(EXE), str(HERE/'Launcher.cs')],
+                        '/win32icon:' + str(OUT/'setup.ico'), '/out:' + str(EXE), str(HERE/'Launcher.cs')],
                        cwd=temp, check=True)
         folder = temp / 'Instalação com espaços'
         folder.mkdir()
@@ -58,7 +58,7 @@ def main():
             raise RuntimeError('Unexpected leftover files after launcher shutdown')
         print('PASS Windows x64 single-file startup, embedded Node, private pairing and offline quote')
     digest = hashlib.sha256(EXE.read_bytes()).hexdigest()
-    (OUT/'Windows-SHA256.txt').write_bytes(f'{digest}  {EXE.name}\n'.encode())
+    (OUT/'Portable-SHA256.txt').write_bytes(f'{digest}  {EXE.name}\n'.encode())
     print(digest, EXE.name)
 
 

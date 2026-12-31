@@ -1,6 +1,6 @@
 # DIYexpress
 
-**[Download Windows x64 EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Windows-x64.exe)** · **[Download ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip)** · [4.0.2 release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2)
+**[Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Setup-x64.exe)** · **[Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Portable-x64.exe)** · **[Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip)** · [4.0.2 release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2)
 
 [![Build and tests](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml)
 [![Latest release](https://img.shields.io/github/v/release/mdmarinato/DIYexpress?label=version)](https://github.com/mdmarinato/DIYexpress/releases/latest)
@@ -12,25 +12,28 @@ Choose a DIY audio circuit, compare compatible AliExpress components and export 
 
 | Download | Best for | Requirements | Checksum |
 | --- | --- | --- | --- |
-| [Single EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Windows-x64.exe) | Quotes and QR pairing for iPhone and Android. Cart and checkout are disabled. | Windows 10 or 11 x64. Node.js is included. Chrome or Edge for live offers. | [EXE SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Windows-SHA256.txt) |
+| [Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Setup-x64.exe) | Recommended for regular use. Desktop and Start menu shortcuts, in-place updates and uninstall. Start at sign-in is off by default. | Windows 10 or 11 x64, current user. | [Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-SHA256.txt) |
+| [Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Portable-x64.exe) | The same quote and phone features in a single file without installation. | Windows 10 or 11 x64. | [Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-SHA256.txt) |
 | [Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip) | Desktop checkout review, coupons, optional tools and existing ZIP installations. | Extract all files. Node.js 20+ and Chrome for collection. | [ZIP SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt) |
 
-The EXE is unsigned. [Verify the download](docs/install.md#windows) before opening it. The EXE keeps its workspace separate from existing ZIP installations.
+Both Windows R2 downloads include Node.js and require Chrome or Edge for live quotes. They are unsigned. [Verify your download](docs/install.md#windows). The installer and portable share the same quote workspace, separate from ZIP installations. Both disable cart and checkout.
 
 ## Quick start
 
-- **EXE** — Open the file and choose **Connection test** for a local trial or **Prepare quote** for real offers. Select **Open dashboard**. For two phones, enable **Connect iPhone and Android** before starting and follow the [private QR pairing guide](docs/release.md#standalone-windows-launcher).
+![Windows quote and phone controls](docs/screens/windows-r2.png)
+
+- **Start on this PC** opens a local session. Select **Open dashboard** to choose parts. Installing the app does not start it.
+- **Generate QR code** starts private phone access from the home screen or a running session. Connect the PC and each phone to the same Tailscale network first. [Pair an iPhone or Android](docs/release.md#standalone-windows-launcher).
+- **Tests and diagnostics** contains offline trials and a separate public listing check.
 - **ZIP** — Extract the complete folder and run **start DIYexpress.cmd**. For an upgrade, [back up your existing installation](docs/install.md#upgrade-an-existing-installation-in-place) first.
 
-In either dashboard, choose a device or kit, assembly type, destination and optional BRL budget. Select **Find parts & quote**, review the exact variants and quantities, then export your list. A connection test keeps prices pending.
+In either dashboard, choose a device or kit, assembly type, destination and optional BRL budget. Select **Find parts & quote**, review the exact variants and quantities, then export your list. If AliExpress asks for a CAPTCHA or postal code, finish in the store window. Wait for the page to return, then select **Resume** in the DIYexpress dashboard. Stop if access is denied. Unverified delivery costs stay pending.
 
 In the ZIP desktop dashboard, open **Cart, coupons & final budget** for [assisted checkout review](docs/checkout.md). Sign in manually and paste one coupon per line or load a TXT file.
 
-![DIYexpress equipment quote](docs/screens/quick-home.png)
-
 ## New in 4.0.2
 
-- The standalone EXE includes a temporary workspace, QR pairing and a read-only public offer check. Private phone access requires Tailscale on the PC and both phones with HTTPS and Serve enabled.
+- Windows R2 adds an offline installer, a dark and yellow workspace, one-click QR pairing, and a short wait for manual verification to settle. The original ZIP and earlier portable remain available on the release page.
 - In the ZIP, **Install optional tools.cmd** checks installed engines, updates missing or outdated components and reuses the verified model. Option **D** exports a local diagnostic.
 - Review coupon results against the current basket. Hidden and stale notices cannot confirm a discount. Unknown prices, fees and balances stay pending.
 - Use `"start DIYexpress.cmd" --test-phone` for a [temporary paired workspace](docs/mobile-access.md#windows-phone-qualification) without store access or checkout. A private HTTPS route is needed for iPhone. Android also supports USB forwarding.

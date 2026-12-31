@@ -18,7 +18,7 @@ guides = (
  'circuit2dsp-integration.md','circuits.txt','deep-study.md','install.md',
  'kicad-inventree-interchange.md','mcp-sdk.md','mcp.md','mobile-access.md',
  'projects.txt','release.md','supplier-research.md','test-checklist.md',
- 'visual-evidence.md','visual-triage.md','screens/quick-home.png',
+ 'visual-evidence.md','visual-triage.md','screens/quick-home.png','screens/windows-r2.png',
  'screens/quick-progress.png','screens/quick-attention.png','screens/mobile-remote.png',
  'licenses/AliSearcher.txt','licenses/Circuit2DSP.txt','licenses/parts-finder-mcp.txt','licenses/validator.js.txt','quality-research.md',
  'references/README.txt','references/SOURCES.md','references/assembly-3.4.md',

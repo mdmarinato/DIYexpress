@@ -348,8 +348,23 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
  if(t.id&&!idRE.test(String(t.id)))throw Error('Anúncio inválido')
  const url=t.id?item(t.id):searchUrl(t.q)+(checkpoint?'?page='+checkpoint.nextPage:'')
  // A warning that appeared after the previous read must not be overwritten by a new navigation.
- if(safeDestination(p.url()))await storeGuard(p,{previous:true})
- let response;const here=resumeVerification?p.url():'';if(!resumeVerification||!safeDestination(here)||(!/captcha|punish|login\.|signin|\/login/i.test(here)&&new URL(here).pathname!==new URL(url).pathname))response=await p.goto(url,{waitUntil:'domcontentloaded',timeout:25000})
+ if(safeDestination(p.url())){
+  // A manual resume can race the final redirect or a fading verification overlay.
+  // Only observe the current page. A refusal always takes precedence over waiting.
+  const deadline=Date.now()+3000
+  for(;;){
+   try{await storeGuard(p,{previous:true});break}
+   catch(e){
+    if(!resumeVerification||e.message!=='VERIFICAR'||Date.now()>=deadline)throw e
+    await sleep(200)
+   }
+  }
+ }
+ let response
+ const here=p.url()
+ const verifying=/captcha|punish|login\.|signin|\/login/i.test(here)
+ if(!resumeVerification||!safeDestination(here)||(!verifying&&new URL(here).pathname!==new URL(url).pathname))
+  response=await p.goto(url,{waitUntil:'domcontentloaded',timeout:25000})
  await guard(p,response)
  const destination=normalizeCountry(country),postal=normalizePostal(destination,postalCode??cep)
  const requested=!!(country||postal)

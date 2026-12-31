@@ -32,6 +32,14 @@ async function startUnified({port=8787,origin='http://127.0.0.1:'+port,binary=ga
   if(e.code==='EADDRINUSE')throw Error('DIYexpress desktop port '+desktopPort+' is already in use. Use the existing host window, or close it before starting another.')
   throw Error('Could not start the local DIYexpress server.')
  }
+ log('  Desktop URL  : '+desktopUrl)
+ log('  Stop         : Ctrl+C / Exit (stops desktop and mobile)')
+ const gateway=await startGateway({desktopUrl,port,origin,binary,mobile,log,server})
+ return {...gateway,get child(){return gateway.child},stop(){gateway.stop();server.close()}}
+}
+// The Windows panel can add a private route to a running quote. Its gateway
+// has separate credentials and can stop without interrupting the desktop.
+async function startGateway({desktopUrl,port=8787,origin,binary=gatewayPath(),mobile=true,log=()=>{},server}){
  const upstreamPort=Number(new URL(desktopUrl).port),key=()=>crypto.randomBytes(32).toString('hex')
  const pair=crypto.randomBytes(16).toString('hex'),cookie=key(),csrf=key()
  let child=null,stopped=false,restartTimer=null,restartUsed=false,resolveInitial
@@ -42,10 +50,7 @@ async function startUnified({port=8787,origin='http://127.0.0.1:'+port,binary=ga
   stopped=true;clearTimeout(restartTimer);finishInitial({ok:false,code:'stopped'})
   if(child&&child.exitCode===null&&child.signalCode===null&&!child.killed)child.kill()
  }
- const stop=()=>{stopGateway();server.close()}
- server.onClosing(stopGateway)
- log('  Desktop URL  : '+desktopUrl)
- log('  Stop         : Ctrl+C / Exit (stops desktop and mobile)')
+ server?.onClosing(stopGateway)
  function unavailable(code){
   finishInitial({ok:false,code})
   if(!stopped)log('  Mobile       : unavailable ('+code+'); desktop remains connected.')
@@ -103,7 +108,7 @@ async function startUnified({port=8787,origin='http://127.0.0.1:'+port,binary=ga
    spawnGateway()
   }
  }
- return {desktopUrl,origin,pair,upstreamPort,get child(){return child},ready,stop}
+ return {desktopUrl,origin,pair,upstreamPort,get child(){return child},ready,stop:stopGateway}
 }
 // Compatibility for programmatic callers; CLI always uses the single host port.
 function startMobile(options={}){return startUnified({...options,desktopPort:options.desktopPort??(options.server?0:DESKTOP_PORT)})}
@@ -116,4 +121,4 @@ async function main(){
  process.once('SIGINT',session.stop);process.once('SIGTERM',session.stop)
 }
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1})
-module.exports={DESKTOP_PORT,parseOptions,startUnified,startMobile,main}
+module.exports={DESKTOP_PORT,parseOptions,startUnified,startGateway,startMobile,main}

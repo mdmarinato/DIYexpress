@@ -41,11 +41,20 @@ function serves(config,origin,target){
  return !proxies.some(c=>Object.values(c?.AllowFunnel||{}).some(Boolean))&&
   proxies.some(c=>c?.Web?.[host]?.Handlers?.['/']?.Proxy?.replace(/\/$/,'')===target)
 }
+// Only relay the official one-node Serve approval link to the local panel.
+// Never forward arbitrary CLI output, login links or a public Funnel request.
+function serveApproval(text){
+ return text.match(/(?:^|\s)(https:\/\/login\.tailscale\.com\/f\/serve\?node=[A-Za-z0-9_-]{1,100})(?=\s|$)/)?.[1]
+}
 async function open(file,origin,port,onLost){
  // Recheck after binding the gateway to avoid claiming an occupied root.
  if(await inspect(file)!==origin)fail('tailscaleStatus')
  const target='http://127.0.0.1:'+port
- const child=spawn(file,['serve','--https=443',target],{windowsHide:true,stdio:'ignore'})
+ const child=spawn(file,['serve','--https=443',target],{windowsHide:true,stdio:['ignore','pipe','pipe']})
+ let notice=''
+ const capture=bytes=>{if(notice.length<8192)notice+=bytes.toString().slice(0,8192)}
+ child.stdout.on('data',capture)
+ child.stderr.on('data',capture)
  let ready=false,ended=false,closing=false
  function endedOnce(){
   if(ended)return
@@ -56,12 +65,19 @@ async function open(file,origin,port,onLost){
  child.once('exit',endedOnce)
  const stop=()=>{closing=true;if(!ended)child.kill()}
  try{
-  for(let i=0;i<18&&!ended;i++){
+  const deadline=Date.now()+12000
+  while(!ended&&Date.now()<deadline){
    await wait(450)
+   if(serveApproval(notice))break
    const config=await read(file,['serve','status','--json'])
    if(!ended&&serves(config,origin,target)){ready=true;return stop}
   }
   fail('https')
- }catch(e){stop();throw e}
+ }catch(e){
+  stop()
+  const authorization=serveApproval(notice)
+  if(authorization)throw Object.assign(Error('https'),{authorization})
+  throw e
+ }
 }
-module.exports={tools,privateOrigin,vacant,serves,inspect,open}
+module.exports={tools,privateOrigin,vacant,serves,inspect,open,serveApproval}
