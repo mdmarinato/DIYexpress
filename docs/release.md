@@ -1,10 +1,18 @@
 # DIYexpress 4.0.2
 
-**[Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R3-Setup-x64.exe)** · **[Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R3-Portable-x64.exe)** · **[Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip)** · [4.0.2 release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2) · [Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R3-SHA256.txt) · [Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R3-SHA256.txt)
+**[Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R4-Portable-x64.exe)** · **[Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R4-Setup-x64.exe)** · **[Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip)** · [4.0.2 release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2) · [Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R4-SHA256.txt) · [Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R4-SHA256.txt)
 
 This release combines the quote, variant, coupon and gateway checkpoints since 4.0.1. It preserves the previous release downloads. Back up the installation before upgrading. Use a new folder for a clean trial.
 
 ## Standalone Windows launcher
+
+### Windows R4
+
+Use the **portable EXE** for the quote dashboard and private phone access. The optional installer places that same executable on disk and maintains shortcuts. Both share the existing workspace. The original ZIP, earlier Windows builds and published tags remain available.
+
+- **Quit** releases the launcher pipe and closes private access. The desktop waits for the collector's last save before releasing its port. **Exit** in the PC dashboard also shuts down the launcher. **Back to start** keeps the panel open. A second launch asks the first copy to open its panel. [Update instructions](install.md#windows-installer-and-portable) include recovery if the old tray is stuck.
+- Circuit-specific resistor and capacitor values now follow the same single-pack estimate rules as standard values. The selected variant must match the requested value. A fixed count must agree in the listing and product headings, with one option group and no competing pack selector. These estimates require review and remain ineligible for checkout or a verified delivered total.
+- Reproduced a tray stop with a persistent input pipe and an omitted 22 kΩ estimate using local fixtures. Regression coverage includes split commands, parent exit, incomplete HTTP requests, immediate relaunch, manual shutdown during a check, paired access and rejected pack evidence. The Windows self-test invokes the native Quit menu item without launching a browser. A controlled test cannot establish live availability, delivery or package contents.
 
 ### Windows R3
 
@@ -17,9 +25,9 @@ R3 is an additional Windows build for 4.0.2. Quit the previous host from the not
 
 Regression checks cover six controlled layouts, a virtualized grid, the 13-query Drone PCB preset with a reopened workspace, an unreadable grid, CSV and JSON exports, and a simulated disk write failure. A cloud connection to the live search page was unavailable. Controlled prices provide no evidence about current AliExpress offers.
 
-### Windows R2 and R3 controls
+### Windows controls
 
-[Install or update on Windows](install.md#windows-installer-and-portable). Both EXEs use the same program and data folder. Setup adds shortcuts and an uninstaller. Startup at Windows sign-in is optional and unchecked. Quit any older tray host before launching R2.
+[Install or update on Windows](install.md#windows-installer-and-portable). Both EXEs use the same program and data folder. Setup adds shortcuts and an uninstaller. Startup at Windows sign-in is optional and unchecked. Quit any older tray host before launching R4.
 
 1. For PC only, select **Start on this PC → Open dashboard**. For mobile, sign in to Tailscale on the PC and each phone on the same private network. Select **Generate QR code** on the home screen or during a quote. This explicitly requests temporary HTTPS access through Tailscale Serve. If prompted, review the Serve permission on Tailscale and try the QR button again. Leave Funnel off. The launcher will not replace existing Serve configurations.
 2. Scan the QR on your iPhone or Android and tap **Connect**. Repeat with the second phone. Edit from one device at a time. The code hides after 60 seconds or when the tab is hidden. **Show QR code** reveals it again. The pairing page clears the URL fragment before submission. Keep the QR and scan history private. **Disconnect phones** invalidates the session without closing the PC dashboard. **Quit** ends both.
