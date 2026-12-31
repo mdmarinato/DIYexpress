@@ -21,9 +21,9 @@ function quotes(data){
  const crawler=createCrawler({file:path.join(folder,'progress.json')})
  return makeServer({stateRoot:data,crawler,quotesOnly:true,keepAlive:true})
 }
-function publicCheck(){
+function publicCheck(signal){
  const proc=spawn(process.execPath,[path.join(__dirname,'../src/launcher.cjs'),'--check-offers'],
-  {windowsHide:true,stdio:['ignore','pipe','ignore']})
+  {signal,windowsHide:true,stdio:['ignore','pipe','ignore']})
  let data=''
  return new Promise((resolve,reject)=>{
   const timeout=setTimeout(()=>{proc.kill();reject(Error('timeout'))},90000)
@@ -45,6 +45,7 @@ function publicCheck(){
 }
 function controller({tools=network.tools(),data,net=network,readOffers=publicCheck,localTest=false}={}){
  let active=null,busy=false,report=null,stopped=false,lastError=''
+ const lifetime=new AbortController()
  if(tools.browser)process.env.CHROME_PATH=tools.browser
  const state=()=>({browser:tools.label,installed:!!tools.tailscale,busy,report,lastError,closed:stopped,
   mode:active?.mode||'',desktop:active?.host?.desktopUrl,origin:active?.route?active.gateway.origin:null})
@@ -88,7 +89,8 @@ function controller({tools=network.tools(),data,net=network,readOffers=publicChe
    item.host=await startUnified({server,log:()=>{},mobile:localTest&&!phones})
    const ready=await item.host.ready
    if(localTest&&!phones&&!ready.ok)throw Error('gateway')
-   server.onClosing(()=>{if(active===item)stop()})
+   // Desktop Exit shuts down the launcher. End session detaches active first.
+   server.onClosing(()=>{if(active===item)close()})
    if(phones)await connect(item,origin)
    if(stopped||active!==item)throw Error('gateway')
   }catch(e){
@@ -111,7 +113,7 @@ function controller({tools=network.tools(),data,net=network,readOffers=publicChe
     if(!tools.browser)throw Error('browser')
     if(active)throw Error('active')
     if(report?.some(row=>row.status!=='observed'))throw Error('denied')
-    report=await readOffers()
+    report=await readOffers(lifetime.signal)
    }else if(name==='pair'){
     if(!active?.route||!active.gateway)throw Error('gateway')
     return {image:pairingImage(active.gateway.origin,active.gateway.pair),code:active.gateway.pair}
@@ -119,7 +121,13 @@ function controller({tools=network.tools(),data,net=network,readOffers=publicChe
   }finally{busy=false}
   return state()
  }
- return {action,state,close:()=>{stopped=true;stop()},session:()=>active?.gateway||active?.host}
+ function close(){
+  if(stopped)return
+  stopped=true
+  lifetime.abort()
+  stop()
+ }
+ return {action,state,close,signal:lifetime.signal,session:()=>active?.gateway||active?.host}
 }
 function createPanel(app){
  let base
@@ -150,11 +158,17 @@ function createPanel(app){
    for await(const chunk of req){body+=chunk;if(body.length>200)return send(413,{})}
    const {action,phones}=JSON.parse(body)
    if(action==='status')return send(200,app.state())
-   if(action==='quit'&&!app.state().busy){send(200,{closed:true});close();return}
+   if(action==='quit'){send(200,{closed:true});close();return}
    send(200,await app.action(action,phones===true))
   }catch(e){send(409,{error:errors.has(e.message)?e.message:'unavailable',authorization:e.message==='https'?network.serveApproval(e.authorization||''):undefined})}
  })
- const close=()=>{app.close();panel.close()}
+ const close=()=>app.close()
+ app.signal.addEventListener('abort',()=>{
+  panel.close()
+  // Let the Quit response flush. Even a half-written local request must
+  // not keep the native process waiting for the HTTP header timeout.
+  setTimeout(()=>panel.closeAllConnections(),250).unref()
+ },{once:true})
  const listen=()=>new Promise((resolve,reject)=>{
   panel.once('error',reject)
   panel.listen(0,'127.0.0.1',()=>{base='http://127.0.0.1:'+panel.address().port;resolve(base+'/')})
@@ -165,21 +179,16 @@ async function main(){
  const data=path.join(process.env.LOCALAPPDATA,'DIYexpress','Quote workspace')
  const app=controller({data})
  const panel=createPanel(app)
- let closing=false
- async function exit(){
-  if(closing)return
-  closing=true
-  panel.close()
-  process.stdin.pause()
- }
- process.stdin.on('end',exit)
- process.stdin.on('data',bytes=>{if(bytes.toString().trim()==='stop')exit()})
- process.stdin.resume()
  const url=await panel.listen()
+ // The parent waits for Node before removing its tray icon. Pausing stdin
+ // inside a data event can leave that pipe live forever. Release both ends,
+ // then let the collector finish its last write before Node exits naturally.
+ app.signal.addEventListener('abort',()=>process.stdin.destroy(),{once:true})
+ const input=require('node:readline').createInterface({input:process.stdin,terminal:false})
+ input.on('line',line=>{if(line.trim()==='stop')panel.close()})
+ input.once('close',panel.close)
+ process.stdin.once('error',panel.close)
  console.log('OPEN '+url)
- // Allow the native tray to exit as soon as the panel is closed in-browser.
- const timer=setInterval(()=>{if(!closing&&app.state().closed)exit()},1000)
- timer.unref()
 }
 if(require.main===module)main().catch(()=>process.exit(1))
 module.exports={controller,createPanel,pairingImage}

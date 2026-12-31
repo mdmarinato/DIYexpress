@@ -26,10 +26,11 @@ const text={
  hide:['Hide code','Ocultar código','Ocultar código'],
  privacy:['Private session. Do not share the code or screenshots.','Sessão privada. Não compartilhe o código nem capturas da tela.','Sesión privada. No compartas el código ni capturas de pantalla.'],
  manual:['Manual pairing code','Código para digitar manualmente','Código para introducir manualmente'],
- end:['End session','Encerrar sessão','Cerrar sesión'],
+ end:['Back to start','Voltar ao início','Volver al inicio'],
  licenses:['Licenses','Licenças','Licencias'],
  quit:['Quit','Sair','Salir'],
- footer:['Reopen from the Windows tray.','Reabra pelo ícone na bandeja do Windows.','Vuelve a abrir desde la bandeja de Windows.'],
+ footer:['Quit stops DIYexpress and disconnects phones. Open the EXE again to return to this panel.','Sair fecha o DIYexpress e desconecta os celulares. Abra o EXE de novo para voltar a este painel.','Salir cierra DIYexpress y desconecta los móviles. Abre el EXE de nuevo para volver al panel.'],
+ offline:['Panel disconnected. Reopen the EXE to continue.','Painel desconectado. Abra o EXE para continuar.','Panel desconectado. Abre el EXE para continuar.'],
  closed:['Session closed. You can close this tab.','Sessão encerrada. Pode fechar esta aba.','Sesión terminada. Puedes cerrar esta pestaña.'],
  working:['Preparing the dashboard…','Preparando o painel…','Preparando el panel…'],
  linking:['Checking Tailscale and private HTTPS for your QR code…','Verificando o Tailscale e o HTTPS privado para gerar o QR Code…','Comprobando Tailscale y el HTTPS privado para generar el QR…'],
@@ -53,7 +54,7 @@ const text={
 }
 const locales=['en','pt','es']
 let lang=Math.max(0,locales.indexOf(navigator.language.split('-')[0]))
-let state,waiting=false,hideTimer
+let state,waiting=false,hideTimer,quitting=false,ended=false
 const t=k=>(text[k]||text.unavailable)[lang]
 function note(k,authorization){
  $('feedback').hidden=!k;$('feedback').textContent=k?t(k):''
@@ -112,23 +113,35 @@ function translate(){
  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t))
  render()
 }
+function finish(message){
+ ended=true
+ clearInterval(poll)
+ hide()
+ const main=document.querySelector('main')
+ main.setAttribute('role','status')
+ main.textContent=t(message)
+ document.querySelector('header').hidden=true
+}
 async function run(action,phones=false){
- if(waiting)return
+ if(ended||quitting||waiting&&action!=='quit')return
+ if(action==='quit')quitting=true
  if(action==='pair'&&!$('secret').hidden){hide();return}
  const closing=['end','quit','disconnect'].includes(action)
  if(closing)hide()
  waiting=true
- document.querySelectorAll('button,input').forEach(e=>e.disabled=true)
+ document.querySelectorAll('button,input').forEach(e=>e.disabled=quitting||e.dataset.do!=='quit')
  const linking=phones||action==='connect'||action==='pair'
  if(action!=='status')note(closing?'closing':linking?'linking':action==='offers'?'reading':'working')
  try{
   const result=await request(action,phones)
-  if(result.closed){hide();document.querySelector('main').textContent=t('closed');document.querySelector('header').hidden=true;clearInterval(poll);return}
+  if(ended||quitting&&action!=='quit')return
+  if(result.closed)return finish('closed')
   if(action!=='pair')state=result
   render()
   if(linking&&!document.hidden){
    // Never include credentials in status polls. Only reveal after an explicit click.
    const secret=action==='pair'?result:await request('pair')
+   if(ended||quitting)return
    if(!document.hidden){
     hide()
     $('qr').src=secret.image;$('code').textContent=secret.code;$('secret').hidden=false
@@ -139,15 +152,22 @@ async function run(action,phones=false){
   }
   if(action!=='status'||result.lastError)note(result.lastError)
   if(action==='offers')$('results').scrollIntoView({block:'nearest'})
- }catch(e){if(action==='status')hide();note(e.message,e.authorization)}
- finally{
-  waiting=false
-  document.querySelectorAll('button,input').forEach(e=>e.disabled=false)
+ }catch(e){
+  if(ended||quitting&&action!=='quit')return
+  if(action==='status'&&e instanceof TypeError)return finish('offline')
+  if(action==='status')hide()
+  note(e.message,e.authorization)
+ }finally{
+  if(action==='quit')quitting=false
+  if(!quitting&&!ended){
+   waiting=false
+   document.querySelectorAll('button,input').forEach(e=>e.disabled=false)
+  }
  }
 }
 $('lang').onchange=()=>{lang=locales.indexOf($('lang').value);translate()}
 document.querySelectorAll('[data-do]').forEach(button=>button.onclick=()=>run(button.dataset.do,button.hasAttribute('data-phones')))
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('secret'))hide()})
 translate()
-const poll=setInterval(()=>{if(!document.hidden&&state?.mode)run('status')},4500)
+const poll=setInterval(()=>{if(!document.hidden&&state)run('status')},4500)
 run('status')

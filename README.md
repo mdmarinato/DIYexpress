@@ -1,6 +1,6 @@
 # DIYexpress
 
-**[Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R3-Setup-x64.exe)** · **[Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R3-Portable-x64.exe)** · **[Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip)** · [4.0.2 release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2)
+**[Download DIYexpress 4.0.2 R4 for Windows x64](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R4-Portable-x64.exe)** · [Verify SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R4-SHA256.txt) · [Release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2)
 
 [![Build and tests](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml)
 [![Latest release](https://img.shields.io/github/v/release/mdmarinato/DIYexpress?label=version)](https://github.com/mdmarinato/DIYexpress/releases/latest)
@@ -8,15 +8,22 @@
 
 Choose a DIY audio circuit, compare compatible AliExpress components and export an estimated shopping list.
 
-## Choose your Windows download
+## Run on Windows
+
+Download the portable EXE above and open it. No installation or administrator access is needed. Double-click the EXE again to reopen your running panel. Select **Quit** in the Windows panel or tray to close the app and disconnect phones. [Switch from an older build](docs/install.md#windows-installer-and-portable).
+
+<details>
+<summary>Checksums, optional installer and original ZIP</summary>
 
 | Download | Best for | Requirements | Checksum |
 | --- | --- | --- | --- |
-| [Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R3-Setup-x64.exe) | Recommended for regular use. Desktop and Start menu shortcuts, in-place updates and uninstall. Start at sign-in is off by default. | Windows 10 or 11 x64, current user. | [Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R3-SHA256.txt) |
-| [Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R3-Portable-x64.exe) | The same quote and phone features in a single file without installation. | Windows 10 or 11 x64. | [Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R3-SHA256.txt) |
+| [Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R4-Portable-x64.exe) | The same quote and phone features in a single file without installation. | Windows 10 or 11 x64. | [Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R4-SHA256.txt) |
+| [Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R4-Setup-x64.exe) | Optional. Desktop and Start menu shortcuts, in-place updates and uninstall. Start at sign-in is off by default. | Windows 10 or 11 x64, current user. | [Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R4-SHA256.txt) |
 | [Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip) | Desktop checkout review, coupons, optional tools and existing ZIP installations. | Extract all files. Node.js 20+ and Chrome for collection. | [ZIP SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt) |
 
-Both Windows R3 downloads include Node.js and require Chrome or Edge for live quotes. They are unsigned. [Verify your download](docs/install.md#windows). The installer and portable share the same quote workspace, separate from ZIP installations. Both disable cart and checkout.
+Both Windows R4 downloads include Node.js and require Chrome or Edge for live quotes. They are unsigned. [Verify your download](docs/install.md#windows). The installer and portable share the same quote workspace, separate from ZIP installations. Both disable cart and checkout.
+
+</details>
 
 ## Quick start
 
@@ -33,6 +40,7 @@ In the ZIP desktop dashboard, open **Cart, coupons & final budget** for [assiste
 
 ## New in 4.0.2
 
+- [Windows R4](docs/release.md#windows-r4) fixes tray shutdown, reopens an existing session on a second launch and extends provisional pack review to circuit-specific resistor and capacitor values.
 - Windows R3 keeps listings visible before scrolling, separates unconfirmed listing prices in CSV, and adds per-query diagnostics. If the store page is unreadable, [check the report and use a direct listing](docs/release.md#windows-r3).
 - Windows R2 adds an offline installer, a dark and yellow workspace, one-click QR pairing, and a short wait for manual verification to settle. The original ZIP and earlier portable remain available on the release page.
 - In the ZIP, **Install optional tools.cmd** checks installed engines, updates missing or outdated components and reuses the verified model. Option **D** exports a local diagnostic.

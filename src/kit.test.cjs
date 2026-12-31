@@ -496,3 +496,27 @@ test('applied discounts require explicit cents and oversized or malformed charge
  assert.equal(r.costCents,1000)
  assert.equal(r.deliveryKnown,true)
 })
+
+test('extended 22 kΩ needs a selected value and consistent pack evidence even for a provisional subtotal',()=>{
+ const code='EXT_R_22EP3',variant='22K',date='2026-01-02T00:00:00Z'
+ const title='20 peças resistor de filme de metal 1W 10K 22K 47K'
+ const targetEvidence={status:'matched',signature:'resistor|22000||||false||||true',selectedVariant:variant}
+ const offer={variant,variantEvidence:'selected',source:'vitrine AliExpress',currency:'BRL',priceEvidence:'variant',
+  priceCents:415,quantity:null,quantitySource:null,packPriceCents:null,date,targetEvidence}
+ const row={id:'23579135',name:title,title,status:'read',date,collectorRevision:3,targetEvidence,
+  extractionEvidence:{skuGroups:1},options:['10K','22K','47K'],offers:[offer]}
+ const quote=(extra={},count=1)=>K.quoteEquipment({need:{[code]:count},country:'BR',rows:[{...row,...extra}]})
+ const q=quote()
+ assert.equal(q.pricedTypes,1)
+ assert.equal(q.subtotalCents,415)
+ assert.equal(q.lines[0].choice.requiresPackReview,true)
+ assert.equal(q.lines[0].choice.quantityEvidence,'listing-title')
+ assert.equal(q.lines[0].choice.packPriceCents,null)
+ assert.equal(q.verifiedDeliveredTotalCents,null)
+ assert.equal(quote({},2).pricedTypes,0)
+ for(const extra of [{name:'100 peças resistor 22K'},{title:'20 peças resistor 2K2'},{options:['22K','100pcs']},
+  {extractionEvidence:{skuGroups:2}},{imported:true},{targetEvidence:{...targetEvidence,selectedVariant:'10K'}},
+  ...[{variant:'220K'},{priceEvidence:'display'},{quantityConflict:true},{currency:'USD'}].map(x=>({offers:[{...offer,...x}]}))]){
+  assert.equal(quote(extra).pricedTypes,0)
+ }
+})

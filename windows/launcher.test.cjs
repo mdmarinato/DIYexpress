@@ -171,3 +171,94 @@ test('one click reveals the QR, local quoting survives a lost route and supports
  assert.ok((await page.innerText('#code')).length===0)
  assert.equal((await fetch(first.desktopUrl)).status,200)
 })
+
+test('packaged controller quits with the native writer still open and releases the desktop for relaunch',{timeout:30000},async()=>{
+ const {spawn}=require('node:child_process'),{once}=require('node:events'),net=require('node:net')
+ const data=fs.mkdtempSync(path.join(os.tmpdir(),'DIYexpress-tray-'))
+ try{
+  for(const mode of ['tray','split','panel','desktop','eof']){
+   const child=spawn(process.execPath,[path.join(__dirname,'start.cjs')],{
+    env:{...process.env,LOCALAPPDATA:data},stdio:['pipe','pipe','inherit']})
+   const exit=once(child,'exit')
+   let socket,timer
+   try{
+    const [buffer]=await once(child.stdout,'data')
+    const url=buffer.toString().trim().split(' ')[1],origin=new URL(url).origin
+    const token=(await (await fetch(url)).text()).match(/name="session" content="([a-f0-9]{64})"/)[1]
+    const post=(target,headers,action)=>fetch(target,{method:'POST',body:JSON.stringify({action}),
+     headers:{...headers,'Content-Type':'application/json',Origin:new URL(target).origin}})
+    const call=action=>post(url+'control',{'X-DIY-Launcher':token},action)
+    const {desktop}=await (await call('trial')).json()
+    assert.equal((await fetch(desktop+'api/status')).status,200)
+    // An unfinished HTTP request must not keep the EXE alive after shutdown.
+    if(mode==='panel'||mode==='desktop'){
+     socket=net.connect(Number(new URL(mode==='panel'?origin:desktop).port),'127.0.0.1')
+     socket.on('error',()=>{})
+     await once(socket,'connect')
+     socket.write('GET / HTTP/1.1\r\nHost: ')
+    }
+    if(mode==='desktop'){
+     const session=await (await fetch(desktop+'api/session')).json()
+     assert.equal((await post(desktop+'api/command',{'X-DIYexpress-Session':session.token},'exit')).status,200)
+    }else if(mode==='panel')assert.equal((await (await call('quit')).json()).closed,true)
+    else if(mode==='eof')child.stdin.end()
+    else if(mode==='split'){
+     child.stdin.write('st')
+     await new Promise(r=>setTimeout(r,75))
+     child.stdin.write('op\r\n')
+    }else child.stdin.write('stop\r\n')
+    const result=await Promise.race([exit,new Promise(r=>{timer=setTimeout(()=>r(null),3000)})])
+    assert.deepEqual(result,[0,null],mode+' did not stop cleanly')
+   }finally{
+    clearTimeout(timer)
+    socket?.destroy()
+    if(child.exitCode===null&&child.signalCode===null)child.kill()
+    await exit
+   }
+  }
+ }finally{fs.rmSync(data,{recursive:true,force:true,maxRetries:3})}
+})
+
+test('Windows Quit stays usable during a check and ignores the late response',{skip:!process.env.CHROME_PATH},async t=>{
+ let started=false,aborted=false
+ const app=controller({tools:{browser:process.env.CHROME_PATH,label:'Chromium'},readOffers:signal=>new Promise((resolve,reject)=>{
+  started=true
+  signal.addEventListener('abort',()=>{aborted=true;reject(Error('cancelled'))},{once:true})
+ })})
+ const panel=createPanel(app),browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
+ t.after(async()=>{panel.close();await browser.close()})
+ const errors=[],page=await browser.newPage({locale:'pt-BR'})
+ page.on('pageerror',e=>errors.push(e.message))
+ await page.goto(await panel.listen())
+ await page.click('#check summary')
+ await page.click('[data-do=offers]')
+ await page.waitForFunction(()=>document.querySelector('#feedback').textContent.includes('90 segundos'))
+ assert.ok(await page.isEnabled('[data-do=quit]'))
+ assert.ok(started)
+ await page.click('[data-do=quit]')
+ await page.waitForFunction(()=>document.querySelector('main').textContent.includes('Pode fechar esta aba'))
+ assert.ok(aborted)
+ assert.ok(app.state().closed)
+ assert.deepEqual(errors,[])
+})
+
+test('Exit in the PC dashboard shuts the launcher down, including paired access',{skip:!process.env.CHROME_PATH},async t=>{
+ const app=controller({localTest:true,tools:{browser:process.env.CHROME_PATH,label:'Chromium'}})
+ const panel=createPanel(app),browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
+ t.after(async()=>{panel.close();await browser.close()})
+ const url=await panel.listen()
+ await app.action('trial')
+ const {desktopUrl,child}=app.session()
+ const exited=new Promise(resolve=>child.once('exit',resolve))
+ const page=await browser.newPage()
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ await page.goto(desktopUrl)
+ await page.click('#exit',{timeout:5000})
+ await page.waitForSelector('main [role=status]',{timeout:5000})
+ await exited
+ assert.equal(app.state().closed,true)
+ assert.equal(app.session(),undefined)
+ await assert.rejects(fetch(url))
+ assert.deepEqual(errors,[])
+})
