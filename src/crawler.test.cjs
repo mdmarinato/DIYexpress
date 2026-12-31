@@ -359,3 +359,36 @@ test('a proxy tunnel refusal stops the batch once, survives restart and never fa
  await assert.rejects(restored.start({resume:true}),/BLOQUEADO/)
  assert.equal(calls.length,1)
 })
+
+test('unreadable grids stop early with explicit remaining work and no automatic repeat',async()=>{
+ let visits=0
+ const [c,dir]=make({reader:async(t,context)=>{
+  visits++
+  context.onGrid?.({links:60,itemLinks:0,visibleLinks:0,visibleCards:24,readableCards:0,withPrice:0,withPhoto:0,privateText:'omit me'})
+  throw Object.assign(Error('Sem dados legíveis'),{emptyGrid:true})
+ }})
+ const status=await c.start({terms:Array.from({length:13},(_,i)=>'component '+i)})
+ assert.equal(visits,2)
+ assert.equal(status.metrics.retries,0)
+ assert.equal(status.state,'error')
+ assert.equal(status.errorCode,'unreadable')
+ assert.equal(status.progress.remaining,11)
+ assert.equal(status.grid.visibleCards,24)
+ assert.equal(status.grid.privateText,undefined)
+ assert.ok(!fs.readFileSync(path.join(dir,'progress.json'),'utf8').includes('omit me'))
+ assert.equal(c.getFailures().length,2)
+})
+
+test('a failed progress write reports storage instead of repeating the store request',async()=>{
+ let visits=0
+ const [c,dir]=make({reader:async t=>{visits++;return result(t)}})
+ try{
+  fs.mkdirSync(path.join(dir,'progress.json.tmp'))
+  await assert.rejects(c.start({term:'resistor'}),e=>e.code==='storage')
+  assert.equal(c.status().state,'error')
+  assert.equal(c.status().errorCode,'storage')
+  assert.equal(visits,1)
+  assert.equal(c.diagnostics().storage.verified,false)
+  assert.equal(c.diagnostics().trace.queries[0].outcome,'storage')
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+})
