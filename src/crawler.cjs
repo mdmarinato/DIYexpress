@@ -5,7 +5,7 @@ const {searchUrl}=require('./search-url.js')
 const categories=fs.readFileSync(path.join(__dirname,'search-queries.txt'),'utf8').trim().split(/\r?\n/).map(s=>{
  const [group,pt,en]=s.split('|');return {group,pt,en}
 })
-const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=5
+const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=6
 const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis,packQuantityEvidence,reconcileDelivered}=require('./offer-data.cjs')
 const {applyDestination,observeMarket,destinationSummary,guard:storeGuard,observeResponse}=require('./market-locale.cjs')
 const {parseTarget,relevantTitle,discoveryScore,chooseSku,inspectSku,selectedSkuEvidence,exactTitle}=require('./sku-target.cjs')
@@ -243,10 +243,28 @@ function productSnapshot(){
     const gallery=Array.from(document.querySelectorAll('[class*="gallery"] img,[class*="slider"] img,[class*="sku-item"] img')).filter(visible).map(picture).filter(Boolean)
     const image=document.querySelector('meta[property="og:image"]')?.content||gallery[0]
     const selectedMarkers=[...new Set(pick('[data-role="sku-option"][aria-selected="true"],[data-role="sku-option"][aria-checked="true"],[class*="sku-item"][aria-selected="true"],[class*="sku-item"][aria-checked="true"],[class*="sku-item--selected"],[class*="sku-item--active"],[class*="sku-property"] [aria-selected="true"],[class*="sku-property"] [aria-checked="true"]'))],selectedVariant=selectedMarkers.join(' / ')
-    const one=(list,re)=>{const values=[...new Set(list.filter(x=>re.test(x)))];return values.length===1?values[0]:null}
-    const shippingText=one(pick('[class*="shipping"] [class*="price"],[class*="delivery"] [class*="price"],[class*="shipping--info"],[class*="delivery--price"],[class*="shipping--content"],[class*="delivery--shipping"],[data-role="shipping-cost"]'),/^(?:frete|env[ií]o|entrega|shipping|delivery|free\s+(?:shipping|delivery))\s*:?/i)
-    const taxText=one(pick('[class*="tax"] [class*="price"],[class*="tax--info"],[class*="tax--price"],[class*="import-tax"]'),/^(?:impostos?|tributos?|taxas?)\s*:?/i)
-    const totalText=one(pick('[class*="total"] [class*="price"],[class*="total--price"],[class*="order-total"]'),/^total\s+/i)
+    // Pricing fields are evidence only in their rendered context. Do not
+    // prefer a title attribute or truncate away a visible qualification.
+    const feeText=(selector,context,label)=>{
+     const values=new Set(),qualifier=/^(?:over\b|above\b|from\b|a partir de\b|desde\b|acima\b|mais de\b|minimum\b|m[ií]nimo\b|para (?:compras|pedidos)\b|(?:en|por) (?:compras|pedidos)\b|(?:for|on) (?:orders?|purchases?)\b|superior(?:es)?\b|per\b|por\b|\/|each\b|cada\b|estimated\b|estimad[oa]s?\b|calculad[oa]s?\b|calculated\b|depending\b|dependendo\b|if\b|when\b|se\b|si\b|only\b|somente\b|apenas\b|solo\b|eligible\b|condicionad[oa]\b|(?:R\$|BRL)\s*\d)/i
+     const adjacent=(el,dir)=>{for(let n=el[dir];n;n=n[dir]){const text=n.nodeType===3?n.textContent:n.nodeType===1&&readable(n)?n.innerText:'';if(text?.trim())return text.trim()}return ''}
+     for(const field of document.querySelectorAll(selector)){
+      if(!readable(field))continue
+      let scope=field
+      // A broader, type-specific wrapper can contain the minimum-spend,
+      // destination, installment or other qualifier outside the amount.
+      for(let parent=field.parentElement,depth=0;parent&&depth<5&&!['BODY','HTML','MAIN'].includes(parent.tagName);parent=parent.parentElement,depth++)if(parent.matches(context))scope=parent
+      if(!readable(scope))return null
+      const text=(scope.innerText||'').replace(/\s+/g,' ').trim(),original=(field.innerText||'').trim()
+      if(!label.test(text)){if(label.test(original))return null;continue}
+      if(text.length>160||qualifier.test(adjacent(scope,'previousSibling'))||qualifier.test(adjacent(scope,'nextSibling')))return null
+      values.add(text)
+     }
+     return values.size===1?[...values][0]:null
+    }
+    const shippingText=feeText('[class*="shipping"] [class*="price"],[class*="delivery"] [class*="price"],[class*="shipping--info"],[class*="delivery--price"],[class*="shipping--content"],[class*="delivery--shipping"],[data-role="shipping-cost"]','[class*="shipping" i],[class*="delivery" i],[data-role="shipping-cost"]',/^(?:frete|env[ií]o|entrega|shipping|delivery|free\s+(?:shipping|delivery))\s*:?/i)
+    const taxText=feeText('[class*="tax"] [class*="price"],[class*="tax--info"],[class*="tax--price"],[class*="import-tax"]','[class*="tax" i]',/^(?:impostos?|tributos?|taxas?)\s*:?/i)
+    const totalText=feeText('[class*="total"] [class*="price"],[class*="total--price"],[class*="order-total"]','[class*="total" i]',/^total\s+/i)
     const metric=s=>Array.from(document.querySelectorAll(s)).filter(readable).flatMap(a=>[a.getAttribute('aria-label'),a.innerText]).filter(Boolean).slice(0,20)
     const quantityTexts=metric('[data-role="pack-quantity"],[data-role="product-pack-quantity"],[class*="pack--quantity"],[class*="product-pack-quantity"],[class*="sku--lot-size"],[class*="packageQuantity"],[class*="package-quantity"]')
     for(const field of document.querySelectorAll('[data-role="pack-quantity"],[data-role="product-pack-quantity"],[class*="sku--lot-size"],[class*="product-pack-quantity"]'))if(readable(field)){

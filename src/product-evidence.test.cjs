@@ -63,10 +63,12 @@ test('Spanish pack and explicit availability stay distinct from units sold',()=>
 function syntheticProduct(fields){
  const vm=require('node:vm'),{productSnapshot}=require('./crawler.cjs')
  const element=(text,options={})=>({
-  innerText:text,checkVisibility:()=>!options.transparent,getClientRects:()=>[{}],
-  closest:()=>null,getAttribute:()=>null,
+  innerText:text,tagName:'DIV',checkVisibility:()=>!options.transparent,getClientRects:()=>[{}],
+  closest:()=>null,getAttribute:key=>key==='title'?options.title||null:null,
+  matches:selector=>!!options.context&&selector.includes(options.context),
+  parentElement:options.parentText?element(options.parentText,{context:options.parentContext}):null,
   querySelector:()=>null,querySelectorAll:()=>options.hiddenChild?[element(text,{transparent:true})]:[],
-  contains:()=>false,previousSibling:null,nextSibling:null,
+  contains:()=>false,previousSibling:options.beforeText?{nodeType:3,textContent:options.beforeText}:null,nextSibling:options.afterText?{nodeType:3,textContent:options.afterText}:null,
  })
  const rules=[
   ['h1',[['Resistor 10K',{}]]],['price--current',fields.price||[]],['shipping--info',fields.shipping||[]],
@@ -168,4 +170,43 @@ test('real DOM: search cards ignore transparent links and ranking fields',{skip:
  assert.deepEqual(row.priceCandidates,['R$ 1,00'])
  assert.deepEqual(row.quality.rating,['4.8 stars'])
  assert.equal(row.image,'https://ae01.alicdn.com/kf/a.jpg')
+})
+
+test('product fee rows retain full visible context instead of title attributes or partial labels',()=>{
+ const {normalizeOffer,parseShipping}=require('./offer-data.cjs')
+ for(const [text,flags] of [
+  ['Free shipping over BRL 50',{title:'Free shipping'}],
+  ['Free shipping',{parentText:'Free shipping over BRL 50',parentContext:'shipping'}],
+  ['Frete grátis',{afterText:'para compras acima de R$ 50'}],
+  ['Envío gratis',{afterText:'en compras superiores a BRL 50'}],
+  ['Free shipping',{parentText:'Free shipping '+('x'.repeat(170)),parentContext:'shipping'}],
+ ]){
+  const info=syntheticProduct({shipping:[[text,flags]]})
+  assert.equal(parseShipping(info.shippingText),null,JSON.stringify([text,flags]))
+ }
+ const info=syntheticProduct({tax:[['Impostos R$ 0,00',{afterText:'estimated for another destination'}]],total:[['Total com frete e impostos R$ 15,00',{afterText:'per month'}]]})
+ const pending=normalizeOffer({price:'R$ 10,00',taxText:info.taxText,totalText:info.totalText})
+ assert.equal(pending.taxCents,null)
+ assert.equal(pending.totalCents,null)
+ assert.equal(parseShipping(syntheticProduct({shipping:[['Free shipping',{}],['Shipping BRL 3.00',{}]]}).shippingText),null)
+ const confirmed=syntheticProduct({shipping:[['Free shipping',{afterText:'Impostos R$ 2,00'}]],tax:[['Impostos R$ 2,00',{}]],total:[['Total com frete e impostos R$ 12,00',{}]]})
+ const valid=normalizeOffer({price:'R$ 10,00',shippingText:confirmed.shippingText,taxText:confirmed.taxText,totalText:confirmed.totalText})
+ assert.equal(valid.shippingCents,0)
+ assert.equal(valid.taxCents,200)
+ assert.equal(valid.totalCents,1200)
+})
+
+test('real DOM: product fee qualifiers outside price fields are not unconditional amounts',{skip:!chrome},async t=>{
+ const page=await pageFor(t),{productSnapshot}=require('./crawler.cjs'),{normalizeOffer}=require('./offer-data.cjs')
+ const html='<h1>Resistor 10K</h1><div class="shipping--wrapper"><span class="price">Free shipping</span><small>over BRL 50</small></div><div class="tax--info" title="Impostos R$ 0,00">Impostos R$ 0,00 if eligible</div><div class="total--price">Total com frete e impostos R$ 10,00</div><small>per month</small>'
+ await page.setContent(html)
+ const pending=await page.evaluate(productSnapshot)
+ const result=normalizeOffer({price:'R$ 10,00',shippingText:pending.shippingText,taxText:pending.taxText,totalText:pending.totalText})
+ assert.equal(result.shippingCents,null)
+ assert.equal(result.taxCents,null)
+ assert.equal(result.totalCents,null)
+ await page.setContent('<h1>Resistor 10K</h1><div class="shipping--info">Frete grátis</div><div class="tax--info">Impostos R$ 2,00</div><div class="total--price">Total com frete e impostos R$ 12,00</div>')
+ const valid=await page.evaluate(productSnapshot)
+ const offer=normalizeOffer({price:'R$ 10,00',shippingText:valid.shippingText,taxText:valid.taxText,totalText:valid.totalText})
+ assert.equal(offer.shippingCents,0);assert.equal(offer.taxCents,200);assert.equal(offer.totalCents,1200)
 })
