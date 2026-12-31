@@ -16,7 +16,7 @@ function atomic(file,data){
  fs.renameSync(file+'.tmp',file)
 }
 function sanitizeBlocked(value){
- if(!['blocked','unusual_traffic','rate_limited','external'].includes(value?.code))return null
+ if(!['blocked','unusual_traffic','rate_limited','external','connection_blocked'].includes(value?.code))return null
  const out={code:value.code,date:typeof value.date==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value.date)?value.date:null}
  const p=value.progress,n=v=>Number.isSafeInteger(v)&&v>=0&&v<=100000
  const counter=v=>v&&n(v.completed)&&n(v.total)&&v.completed<=v.total
@@ -76,6 +76,7 @@ function safeDestination(value){
 }
 function terminalMessage(code){return require('./browser.cjs').chromeMessages[code]||({
  not_found:'Page not found (404); skipping task.',
+ connection_blocked:'Network or proxy refused access. No automatic retry. Check connectivity before resuming.',
  blocked:'The store blocked access. Search stopped without retrying.',
  unusual_traffic:'AliExpress detected unusual traffic. Search stopped; partial results saved. Try later only when the store permits access.',
  rate_limited:'AliExpress rate-limited this session. Search stopped; partial results saved. Try later only when access is permitted.',
@@ -88,8 +89,13 @@ function terminalMessage(code){return require('./browser.cjs').chromeMessages[co
  verification:'Complete the verification in Chrome and resume.'
  })[code]||'Marketplace task needs attention. Check the dashboard for details.'}
 function verificationError(kind='verification'){return Object.assign(Error('VERIFICAR'),{code:kind})}
-function failureCode(e){if(require('./browser.cjs').isChromeCode(e?.code))return e.code;if(e?.code==='not_found')return 'not_found';if(e?.message==='BLOQUEADO')return ['unusual_traffic','rate_limited'].includes(e.code)?e.code:'blocked';if(e?.message==='Destino externo')return 'external';if(e?.message==='VERIFICAR')return ['captcha','login','destination'].includes(e.code)?e.code:'verification';if(e?.name==='TimeoutError'||/timeout|timed out|tempo esgotado/i.test(e?.message||''))return 'timeout';if(e?.message==='Sem dados legíveis')return 'unreadable';if(/chrome/i.test(e?.message||''))return 'chrome';return 'network'}
-const errorMessages={...require('./browser.cjs').chromeMessages,not_found:'Página não encontrada (404); tarefa ignorada.',blocked:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.',unusual_traffic:'O AliExpress detectou tráfego incomum. Pesquisa interrompida; resultados parciais salvos. Aguarde a loja liberar o acesso.',rate_limited:'O AliExpress limitou as requisições. Pesquisa interrompida; resultados parciais salvos. Aguarde a liberação da loja.',external:'Redirecionamento para domínio externo. Pesquisa encerrada.',timeout:'Tempo limite excedido ao ler a página.',unreadable:'Sem dados legíveis',network:'Falha de rede ou leitura.',chrome:'Confira se o Chrome está disponível.',destination:terminalMessage('destination'),captcha:'Resolva o CAPTCHA na janela do Chrome e pressione Retomar.',login:'Faça login manualmente no Chrome, se desejar, e pressione Retomar; ou cancele.',verification:'Resolva a verificação na janela do Chrome e pressione Retomar.'}
+// A refused tunnel can fail before any HTTP response reaches the page.
+// Preserve the checkpoint without blaming the store or repeating the request.
+function connectionBlocked(e){
+ return /\bnet::ERR_(?:TUNNEL_CONNECTION_FAILED|PROXY_CONNECTION_FAILED|BLOCKED_BY_ADMINISTRATOR|NETWORK_ACCESS_DENIED|MANDATORY_PROXY_CONFIGURATION_FAILED)\b/.test(e?.message||'')
+}
+function failureCode(e){if(connectionBlocked(e))return 'connection_blocked';if(require('./browser.cjs').isChromeCode(e?.code))return e.code;if(e?.code==='not_found')return 'not_found';if(e?.message==='BLOQUEADO')return ['unusual_traffic','rate_limited'].includes(e.code)?e.code:'blocked';if(e?.message==='Destino externo')return 'external';if(e?.message==='VERIFICAR')return ['captcha','login','destination'].includes(e.code)?e.code:'verification';if(e?.name==='TimeoutError'||/timeout|timed out|tempo esgotado/i.test(e?.message||''))return 'timeout';if(e?.message==='Sem dados legíveis')return 'unreadable';if(/chrome/i.test(e?.message||''))return 'chrome';return 'network'}
+const errorMessages={...require('./browser.cjs').chromeMessages,connection_blocked:'A rede ou o proxy recusou o acesso. Sem novas tentativas automáticas. Confira a conexão antes de retomar.',not_found:'Página não encontrada (404); tarefa ignorada.',blocked:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.',unusual_traffic:'O AliExpress detectou tráfego incomum. Pesquisa interrompida; resultados parciais salvos. Aguarde a loja liberar o acesso.',rate_limited:'O AliExpress limitou as requisições. Pesquisa interrompida; resultados parciais salvos. Aguarde a liberação da loja.',external:'Redirecionamento para domínio externo. Pesquisa encerrada.',timeout:'Tempo limite excedido ao ler a página.',unreadable:'Sem dados legíveis',network:'Falha de rede ou leitura.',chrome:'Confira se o Chrome está disponível.',destination:terminalMessage('destination'),captcha:'Resolva o CAPTCHA na janela do Chrome e pressione Retomar.',login:'Faça login manualmente no Chrome, se desejar, e pressione Retomar; ou cancele.',verification:'Resolva a verificação na janela do Chrome e pressione Retomar.'}
 async function blocked(p,response){
  return storeGuard(p,{status:response?.status?.()})
 }
@@ -730,7 +736,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
        if(!options.retry&&db.last){finished.add(taskKey(t));db.last.done=[...finished].slice(-1500)}
        delete db.failures[taskKey(t)];metric('successes');counter.completed++;save();set({done:state.done+1});break
       }catch(e){
-       if(e.message==='BLOQUEADO'||e.message==='Destino externo'){
+       if(e.message==='BLOQUEADO'||e.message==='Destino externo'||connectionBlocked(e)){
         stopAtBlock(t,e,true);break
        }
        if(e.message==='VERIFICAR'&&!cancelled){

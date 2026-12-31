@@ -52,3 +52,28 @@ async function browserCheck(engine,browserOptions){
 }
 test('real Chromium mobile viewport pairs and renders responsive dashboard',{skip:!binary||!chrome},async()=>browserCheck(chromium,{executablePath:chrome,headless:true,args:process.platform==='linux'?['--no-sandbox']:[]}))
 for(const [name,engine] of [['firefox',firefox],['webkit',webkit]])test('private browser gateway in '+name,{skip:!binary||process.env.DIYEXPRESS_TEST_CROSS_BROWSER!=='1'},async()=>browserCheck(engine,{headless:true}))
+
+test('disconnect on one paired phone clears its gateway cookie and keeps the other browser connected',{skip:!binary||!chrome},async()=>serve(async(origin,session)=>{
+ const browser=await chromium.launch({executablePath:chrome})
+ try{
+  const pair=async width=>{
+   const page=await browser.newPage({viewport:{width,height:844},hasTouch:true,isMobile:true})
+   await page.goto(origin)
+   await page.fill('#code',session.pair)
+   await page.click('#pair button')
+   await page.waitForFunction(()=>document.querySelector('#connection')?.dataset.remote==='true')
+   return page
+  }
+  const first=await pair(390),second=await pair(360)
+  const status=p=>p.evaluate(async()=> (await fetch('/api/status')).status)
+  assert.equal(await status(first),200)
+  assert.equal(await status(second),200)
+  const response=first.waitForResponse(r=>r.url().endsWith('/gateway/logout'))
+  await first.click('#exit')
+  assert.equal((await response).status(),200)
+  await first.waitForSelector('#code',{timeout:6000})
+  assert.equal(await status(first),401)
+  assert.equal(await status(second),200)
+  assert.equal((await fetch(session.desktopUrl+'api/status')).status,200)
+ }finally{await browser.close()}
+}))

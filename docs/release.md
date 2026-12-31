@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 28 (unreleased)
+
+A controlled two-phone Chromium reproduction showed that Disconnect called a nonexistent route and returned HTTP 404. The dashboard now sends its authenticated POST to the gateway logout route. The first phone must return to pairing and lose API access while the second phone and desktop stay connected.
+
+A read-only request for the public WH148 listing stopped before receiving any marketplace document. The network tunnel refused the connection (HTTP 403 during CONNECT). No price, variant or delivery was verified. No cart operation, sign-in, alternate route or challenge handling was attempted. Reproducing the transport error with a synthetic two-term reader exposed four attempts. A refused tunnel now stops the batch after the first attempt, saves progress and requires manual confirmation of restored access. Both failures were reproduced and the two targeted tests passed after correction.
+
 ## Development checkpoint 27 (unreleased)
 
 Further controlled Chromium checks on checkpoint 26 exposed two false success notices (a question and a negation), a second click after an intervening basket change, and a dashboard ranking that included a cheaper result from a different basket. All four regressions and three related control cases passed after correction. Only affirmative whole success messages can confirm a same-price replacement. All five amounts must match the last settled observation before the next trial. The dashboard keeps the history but ranks only applied attempts with the current reconciled merchandise, shipping and tax basis. Equal amounts alone cannot identify the items, so manual review remains essential.
