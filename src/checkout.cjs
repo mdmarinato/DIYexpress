@@ -5,7 +5,7 @@ const {openManaged}=require('./browser.cjs')
 const {guard,observeResponse}=require('./market-locale.cjs')
 const {inspectSku,selectedSkuEvidence}=require('./sku-target.cjs')
 const {parsePrice}=require('./offer-data.cjs')
-const {readSummary}=require('./checkout-summary.cjs')
+const {readSummary,reconciles}=require('./checkout-summary.cjs')
 const {parseCodes,testCodes}=require('./coupons.cjs')
 const {MAX_CENTS}=require('./optimizer.js')
 const {matches}=require('./cart.cjs')
@@ -13,14 +13,9 @@ const CART='https://www.aliexpress.com/p/shoppingcart/index.html'
 const reviewPath=/^\/(?:p\/trade\/(?:confirm|orderConfirm)(?:\.html)?|(?:p\/)?(?:order|trade)\/(?:confirm|review)(?:\.html)?|(?:p\/)?checkout(?:\/confirm|\/review|\.html)?)\/?$/i
 const amount=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_CENTS
 function assess(summary,cap,extra=0){
- const {subtotal,shipping,tax,discount,total}=summary
+ const {total}=summary
  const pending={...summary,budget:'pending',cost:null,remaining:null}
- if(![subtotal,shipping,tax,total,extra].every(amount)||!subtotal||
-    (discount!==null&&!amount(discount))||(cap!==null&&!amount(cap)))return pending
- // A missing discount row is acceptable only if the visible total reconciles
- // exactly without one. Do not infer an unobserved saving.
- const gross=subtotal+shipping+tax
- if(gross-(discount??0)!==total||!amount(total+extra))return pending
+ if(!reconciles(summary)||!amount(extra)||(cap!==null&&!amount(cap))||!amount(total+extra))return pending
  const cost=total+extra
  return {...summary,cost,budget:cap===null?'uncapped':cost<=cap?'within':'over',remaining:cap===null?null:cap-cost}
 }

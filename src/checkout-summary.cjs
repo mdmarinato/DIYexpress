@@ -1,4 +1,16 @@
 'use strict'
+const {MAX_CENTS}=require('./optimizer.js')
+const validCents=value=>Number.isSafeInteger(value)&&value>=0&&value<=MAX_CENTS
+
+// Shared by coupon outcomes and final budget review: unknown charges cannot
+// become zero. A missing discount is allowed only if no saving is needed to
+// reconcile the visible total.
+function reconciles(summary){
+ if(!summary||typeof summary!=='object')return false
+ const {subtotal,shipping,tax,discount,total}=summary
+ return [subtotal,shipping,tax,total].every(validCents)&&subtotal>0&&
+  (discount===null||validCents(discount))&&subtotal+shipping+tax-(discount??0)===total
+}
 
 // The caller checks the marketplace origin, route and verification state.
 // Keep all DOM text in the browser. Return only the five numeric fields.
@@ -112,4 +124,4 @@ async function readSummary(page){
   return {...empty,...Object.fromEntries(seen)}
  })
 }
-module.exports={readSummary}
+module.exports={readSummary,reconciles}

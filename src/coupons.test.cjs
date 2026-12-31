@@ -1,6 +1,6 @@
 'use strict'
 const test=require('node:test'),assert=require('node:assert/strict')
-const {parseCodes,testCodes}=require('./coupons.cjs')
+const {parseCodes,testCodes,assessCoupon}=require('./coupons.cjs')
 const chrome=process.env.CHROME_PATH
 const base={subtotal:5000,shipping:100,tax:200,discount:null,total:5300}
 const options={check:async()=>{},read:async()=>({...base}),delayMs:0,onResult:async()=>{},codes:['A','B']}
@@ -9,6 +9,37 @@ test('plain coupon lines preserve order and skip blank and repeated codes',()=>{
  assert.deepEqual(parseCodes('  A10 \n B-21\r\na10\n\n B-21 \nC_2'),['A10','B-21','C_2'])
  assert.deepEqual(parseCodes(''),[])
  for(const invalid of ['a, b','a b','https://example.test','Code: A','A\nB<script>','é','-A','A\0B',null])assert.throws(()=>parseCodes(invalid))
+})
+
+test('coupon outcomes must reconcile both summaries and preserve the basket and delivery basis',()=>{
+ const success={...base,discount:300,total:5000}
+ for(const [before,after] of [
+  [base,{...success,shipping:null}],
+  [base,{...success,tax:null}],
+  [{...base,shipping:null},success],
+  [{...base,total:5301},success],
+  [base,{...success,total:5001}],
+  [base,{...success,subtotal:5100,total:5100}],
+  [base,{...success,shipping:600,total:5500}],
+  [base,{...success,tax:0,total:4800}],
+  [base,{...success,discount:null,total:5300}],
+  [base,{...success,discount:0,total:5300}],
+  [base,{...success,discount:-1}],
+  [base,{...success,discount:0.5,total:5299.5}]
+ ])assert.equal(assessCoupon(before,after,false,true),'pending',JSON.stringify({before,after}))
+ assert.equal(assessCoupon({...base,shipping:null},{...base,shipping:null},true,false),'pending')
+ assert.equal(assessCoupon(base,base,true,false),'rejected')
+})
+
+test('valid inferred changes and a fresh same-price replacement remain supported',()=>{
+ const a={...base,discount:300,total:5000},b={...base,discount:200,total:5100}
+ assert.equal(assessCoupon(base,a,false,false),'applied')
+ assert.equal(assessCoupon(base,a,false,true),'applied')
+ assert.equal(assessCoupon(a,b,false,false),'applied','higher total can still be a valid weaker coupon')
+ assert.equal(assessCoupon(a,a,false,false),'pending','unchanged summary alone is not a new result')
+ assert.equal(assessCoupon(a,a,false,true),'applied','fresh banner proves a same-price replacement')
+ assert.equal(assessCoupon(a,a,true,true),'pending','contradictory messages are ambiguous')
+ assert.equal(assessCoupon(a,b,true,false),'pending','rejection plus a changed total requires review')
 })
 
 async function fixture(t){
@@ -89,4 +120,30 @@ test('a replaced action after input and a redirect to the cart cannot receive an
  await page.setContent('<div><input placeholder="Coupon"><button>Apply</button></div>')
  await assert.rejects(testCodes(page,options),/order review/)
  assert.equal(await page.locator('input').inputValue(),'')
+})
+
+test('fresh success with unknown or changed charges stops before the next code',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ await page.setContent('<div><input placeholder="Coupon"><button type="button">Apply</button></div>')
+ await page.evaluate(()=>{window.clicks=0;document.querySelector('button').onclick=()=>window.clicks++})
+ const initial=[]
+ await assert.rejects(testCodes(page,{...options,read:async()=>({...base,shipping:null}),onResult:r=>initial.push(r)}),/complete BRL order summary/)
+ assert.deepEqual(initial,[])
+ assert.equal(await page.evaluate(()=>window.clicks),0)
+ assert.equal(await page.locator('input').inputValue(),'')
+ for(const after of [{...base,shipping:null,discount:300,total:5000},{...base,shipping:600,discount:300,total:5500}]){
+  await page.setContent('<div><input placeholder="Coupon"><button type="button">Apply</button><p></p></div>')
+  await page.evaluate(({base,after})=>{
+   window.summary=base;window.clicks=0
+   document.querySelector('button').onclick=()=>{
+    window.clicks++;window.summary=after
+    document.querySelector('p').textContent='Coupon applied'
+   }
+  },{base,after})
+  const results=[]
+  await testCodes(page,{...options,read:()=>page.evaluate(()=>window.summary),onResult:r=>results.push(r)})
+  assert.deepEqual(results.map(r=>[r.code,r.status]),[['A','pending']])
+  assert.equal(await page.evaluate(()=>window.clicks),1)
+  assert.equal(await page.locator('input').inputValue(),'A')
+ }
 })

@@ -1,4 +1,5 @@
 'use strict'
+const {reconciles}=require('./checkout-summary.cjs')
 
 function parseCodes(text){
  if(typeof text!=='string')throw Error('Enter one coupon code per line.')
@@ -69,17 +70,17 @@ async function fresh(page,pattern,previous){
 
 function assess(before,after,denied,acceptedNow){
  if(denied&&acceptedNow)return 'pending'
- const same=key=>before?.[key]===after?.[key]
- if(denied)return ['subtotal','shipping','tax','discount','total'].every(same)?'rejected':'pending'
- const valid=value=>Number.isSafeInteger(value)&&value>=0
- if(!valid(before?.total)||!valid(after?.total)||!valid(before?.subtotal)||!same('subtotal')||
-    !valid(after?.discount)||after.discount<=0)return 'pending'
- if(valid(after.shipping)&&valid(after.tax)&&after.subtotal+after.shipping+after.tax-after.discount!==after.total)return 'pending'
+ // A banner alone cannot verify the prices for subsequent coupon attempts.
+ // Keep the same basket and delivery basis, and require both complete visible
+ // summaries to reconcile before recording/continuing a comparison.
+ if(!reconciles(before)||!reconciles(after))return 'pending'
+ const same=key=>before[key]===after[key]
+ if(!['subtotal','shipping','tax'].every(same))return 'pending'
+ if(denied)return ['discount','total'].every(same)?'rejected':'pending'
+ if(!(after.discount>0))return 'pending'
  if(acceptedNow)return 'applied'
- if(!same('shipping')||!same('tax'))return 'pending'
  const saved=before.total-after.total
- if(before.discount==null)return saved>0&&saved<=after.discount?'applied':'pending'
- return valid(before.discount)&&saved!==0&&saved===after.discount-before.discount?'applied':'pending'
+ return saved!==0&&saved===after.discount-(before.discount??0)?'applied':'pending'
 }
 
 async function testCodes(page,{codes,check,read,delayMs=1600,onResult}){
@@ -101,6 +102,9 @@ async function testCodes(page,{codes,check,read,delayMs=1600,onResult}){
    if(previousCode)await sleep(delayMs)
    await guard()
    const before=await read()
+   // No attempt is recorded when the prerequisite review is incomplete;
+   // the user can resolve it and then retry this untouched code.
+   if(!reconciles(before))throw Error('Review the complete BRL order summary before checking coupons.')
    let summary=before,status='pending',sent=false
    try{
     await guard()
@@ -149,4 +153,4 @@ async function testCodes(page,{codes,check,read,delayMs=1600,onResult}){
  }finally{busy.delete(page)}
 }
 
-module.exports={parseCodes,testCodes}
+module.exports={parseCodes,testCodes,assessCoupon:assess}
