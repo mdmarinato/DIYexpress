@@ -22,7 +22,7 @@ Use letters, digits, underscores and hyphens. Omit headings, commas, Markdown an
 
 ## Check the final amount
 
-Select **Read final total** after checking the basket and destination. The active BRL order total must reconcile with merchandise plus shipping and tax less the discount shown by the store. A missing discount row can only reconcile if no savings are needed to explain the total. Missing shipping or tax, a changing total, another currency or inconsistent amounts leave the decision pending. The comparison adds any separately configured extras once. The store's discount is never subtracted twice.
+Select **Read final total** after checking the basket and destination. The active BRL order total must reconcile with merchandise plus shipping and tax less the discount shown by the store. A missing discount row can only reconcile if no savings are needed to explain the total. Conditional or installment text in the enclosing visible row (including nested blocks) leaves that amount unresolved; do not treat a promotion such as “free shipping over BRL 50” as an unconditional zero. Missing shipping or tax, a changing total, another currency or inconsistent amounts leave the decision pending. The comparison adds any separately configured extras once. The store's discount is never subtracted twice.
 
 For example, BRL 240 + 15 shipping + 5 tax − 10 applied discount = **BRL 250**. That fits a BRL 250 cap exactly. One additional cent exceeds it. This example uses simulated prices.
 
