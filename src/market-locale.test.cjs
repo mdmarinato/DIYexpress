@@ -224,3 +224,51 @@ test('controlled Chromium delivery summary rejects hidden text and explicit conf
   assert.equal((await observeMarket(page,'BR','87654321')).postal,'applied')
  })
 })
+
+test('locale action control and selected-label evidence require actual rendered controls',async()=>{
+ const vm=require('node:vm'),{uniqueVisible,selectedLabel,exactOptions}=require('./market-locale.cjs')
+ function control(text,flags={}){
+  const element={
+   tagName:flags.select?'SELECT':'BUTTON',innerText:text,value:flags.value,
+   selectedOptions:flags.select?[{textContent:text,disabled:!!flags.disabledOption,hidden:!!flags.hiddenOption,closest:()=>null}]:[],
+   getClientRects:()=>[{}],checkVisibility:()=>!flags.transparent,closest:s=>flags.hidden&&s.includes('[aria-hidden="true"]')?{}:null,
+   querySelectorAll:s=>s==='*'&&flags.fragment?[{innerText:text,textContent:text,checkVisibility:()=>false,getClientRects:()=>[{}],closest:()=>null}]:[],
+   getAttribute:()=>null
+  }
+  return {isVisible:async()=>true,isEnabled:async()=>true,innerText:async()=>text,
+   evaluate:async fn=>vm.runInNewContext('('+fn.toString()+')(element)',{element,getComputedStyle:()=>({visibility:'visible'})},{timeout:1000})}
+ }
+ const fixture=(...controls)=>({count:async()=>controls.length,nth:i=>controls[i],evaluateAll:async(fn,hits)=>fn(controls.map(()=>({contains:()=>false})),hits),locator(){return this}})
+ const hidden=control('Brasil',{transparent:true})
+ assert.equal(await uniqueVisible(fixture(hidden)),null)
+ assert.equal(await uniqueVisible(fixture(control('Save',{fragment:true}))),null)
+ assert.equal(await selectedLabel(hidden),'')
+ assert.equal(await selectedLabel(control('BRL',{hidden:true})), '')
+ assert.equal(await selectedLabel(control('BRL',{fragment:true})), '')
+ assert.equal(await selectedLabel(control('BRL',{select:true,hiddenOption:true})), '')
+ assert.equal(await selectedLabel(control('BRL',{select:true,disabledOption:true})), '')
+ const good=control('Brasil')
+ assert.equal(await uniqueVisible(fixture(hidden,good)),good)
+ assert.equal(await selectedLabel(good),'Brasil')
+ assert.equal(await selectedLabel(control('BRL',{select:true})),'BRL')
+ const exact=control('87654-321 Example')
+ assert.equal((await exactOptions(fixture(control('87654-321 Example',{transparent:true})),null,s=>s.startsWith('87654-321'))).option,null)
+ assert.equal((await exactOptions(fixture(control('87654-321 Example',{fragment:true})),null,s=>s.startsWith('87654-321'))).option,null)
+ assert.equal((await exactOptions(fixture(exact),null,s=>s.startsWith('87654-321'))).option,exact)
+})
+
+test('controlled Chromium locale actions refuse hidden exact options and selected labels',{skip:!chromium},async()=>{
+ const {uniqueVisible,selectedLabel,exactOptions}=require('./market-locale.cjs')
+ await fixture('',async page=>{
+  await page.goto('https://pt.aliexpress.com/')
+  await page.setContent('<button id="hidden" style="opacity:0">Save</button><button id="fragment"><span style="opacity:0">Save</span></button><button id="good">Save</button><select id="select"><option hidden selected>BRL</option></select><div role="listbox"><button role="option" style="opacity:0">87654-321 Example</button><button role="option" id="hiddenfragment"><span style="opacity:0">87654-321 Example</span></button><button role="option" id="other">87654-320 Nearby</button></div>')
+  assert.equal(await (await uniqueVisible(page.locator('#hidden,#fragment,#good'))).getAttribute('id'),'good')
+  assert.equal(await selectedLabel(page.locator('#hidden')),'')
+  assert.equal(await selectedLabel(page.locator('#fragment')),'')
+  assert.equal(await selectedLabel(page.locator('#select')),'')
+  const match=t=>t.startsWith('87654-321')
+  assert.equal((await exactOptions(page,page.locator('[role="listbox"]'),match)).option,null)
+  await page.locator('#hiddenfragment span').evaluate(e=>e.style.opacity='1')
+  assert.equal(await (await exactOptions(page,page.locator('[role="listbox"]'),match)).option.getAttribute('id'),'hiddenfragment')
+ })
+})

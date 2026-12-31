@@ -122,12 +122,24 @@ async function guard(page,{previous=false,status}={}){
  return url
 }
 // Only visible marketplace shipping controls; no cookies, hidden APIs, login or account addresses.
+function renderedControl(e){
+ const shown=x=>!!x.getClientRects().length&&x.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&!x.closest('[hidden],[aria-hidden="true"],[inert]')
+ if(!shown(e))return false
+ // A dialog can legitimately contain inactive dropdown rows; a button's
+ // hidden textual label, by contrast, must not authorize an action.
+ return !(e.tagName==='BUTTON'||e.getAttribute('role')==='button')||!Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!shown(child))
+}
+function renderedOptionText(e){
+ const shown=x=>!!x.getClientRects().length&&x.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&!x.closest('[hidden],[aria-hidden="true"],[inert]')
+ if(!shown(e)||Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!shown(child)))return ''
+ return e.innerText?.trim()||''
+}
 async function uniqueVisible(loc){
  try{
   const n=await loc.count()
   if(n>25)return null
   const list=[]
-  for(let i=0;i<n;i++){const x=loc.nth(i);if(await x.isVisible())list.push(x)}
+  for(let i=0;i<n;i++){const x=loc.nth(i);if(await x.isVisible()&&await x.evaluate(renderedControl))list.push(x)}
   return list.length===1?list[0]:null
  }catch{return null}
 }
@@ -151,7 +163,7 @@ async function applyCountry(page,code){
   if(!control)return false
   const tag=await control.evaluate(e=>e.tagName.toLowerCase())
   if(tag==='select'){
-   const options=await control.locator('option').evaluateAll(es=>es.map(e=>({label:e.textContent,value:e.value})))
+   const options=await control.locator('option').evaluateAll(es=>es.filter(e=>!e.disabled&&!e.hidden&&!e.closest('optgroup[disabled],[hidden],[aria-hidden="true"]')).map(e=>({label:e.textContent,value:e.value})))
    const hits=options.filter(o=>o.value.toUpperCase()===code||countryNames(code).includes(normal(o.label)))
    if(hits.length!==1)return false
    await control.selectOption(hits[0].value,{timeout:2000})
@@ -159,7 +171,7 @@ async function applyCountry(page,code){
    await control.click({timeout:2000})
    const names=countryNames(code),options=page.getByRole('option')
    const hits=[]
-   for(let i=0,n=await options.count();i<n&&n<=300;i++){const x=options.nth(i);if(await x.isVisible()&&names.includes(normal(await x.innerText())))hits.push(x)}
+   for(let i=0,n=await options.count();i<n&&n<=300;i++){const x=options.nth(i);if(await x.isVisible()&&await x.isEnabled()&&names.includes(normal(await x.evaluate(renderedOptionText))))hits.push(x)}
    if(hits.length!==1)return false
    await hits[0].click({timeout:2000})
   }
@@ -218,7 +230,7 @@ async function panelOf(page){
   if(await node.count()!==1||await node.evaluate(e=>['BODY','HTML','MAIN'].includes(e.tagName)).catch(()=>true))return null
   const specific=await node.evaluate(e=>{
    if(['BODY','HTML','MAIN'].includes(e.tagName)||e.querySelectorAll('*').length>300)return false
-   const visible=x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden'
+   const visible=x=>!!x.getClientRects().length&&x.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&!x.closest('[hidden],[aria-hidden="true"],[inert]')
    const content=Array.from(e.querySelectorAll('label,span,div,[aria-label],legend')).filter(visible).flatMap(x=>[x.getAttribute('aria-label'),Array.from(x.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join(' ')]).filter(Boolean).map(x=>x.trim())
    const controls=Array.from(e.querySelectorAll('button,select,input,[role="combobox"],[class*="select--trigger"],[class*="select--selected"],[class*="select--selector"],[class*="select--select"],[data-role="locale-control"]')).filter(visible)
    return controls.length>=3&&controls.length<=25&&content.some(x=>/^(?:CEP|Postal code|Código postal|Zip code)$/i.test(x))&&content.some(x=>/^(?:Ship to|Country|País|Enviar para)$/i.test(x))&&content.some(x=>/^(?:Currency|Moeda|Moneda)$/i.test(x))
@@ -236,7 +248,7 @@ const OPTION='[role=option],[data-role=cep-suggestion],[class*=cep--suggestion],
 const EDITABLE='input[type=search]:not([readonly]):not([disabled]),input[type=text]:not([readonly]):not([disabled]),input[type=tel]:not([readonly]):not([disabled]),input[type=number]:not([readonly]):not([disabled]),input:not([type]):not([readonly]):not([disabled])'
 async function outerVisible(loc){
  try{
-  const outer=await loc.evaluateAll(es=>{const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';const shown=es.filter(visible);return es.map((e,i)=>visible(e)&&!shown.some(x=>x!==e&&x.contains(e))?i:-1).filter(i=>i!==-1)})
+  const outer=await loc.evaluateAll(es=>{const visible=e=>!!e.getClientRects().length&&e.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&!e.closest('[hidden],[aria-hidden="true"],[inert]');const shown=es.filter(visible);return es.map((e,i)=>visible(e)&&!shown.some(x=>x!==e&&x.contains(e))?i:-1).filter(i=>i!==-1)})
   return outer.length===1?loc.nth(outer[0]):null
  }catch{return null}
 }
@@ -250,13 +262,13 @@ async function optionScope(page,panel,control,allowPortal){
 async function exactOptions(panel,menu,matches,limit=300){
  const options=(menu||panel).locator(OPTION),indices=[]
  const n=await options.count();if(n>limit)return {option:null,ambiguous:true}
- for(let i=0;i<n;i++){const x=options.nth(i);if(await x.isVisible()&&await x.isEnabled()&&matches(await x.innerText()))indices.push(i)}
+ for(let i=0;i<n;i++){const x=options.nth(i);if(await x.isVisible()&&await x.isEnabled()&&matches(await x.evaluate(renderedOptionText)))indices.push(i)}
  // A roleless row may contain a nested styled option span; it is still one
  // visual option. Separate sibling rows with the same code remain ambiguous.
  const outer=await options.evaluateAll((es,hits)=>hits.filter(i=>!hits.some(j=>i!==j&&es[j]?.contains(es[i]))),indices).catch(()=>[])
  if(outer.length!==1)return {option:null,ambiguous:outer.length>1}
  const option=options.nth(outer[0])
- if(!await option.isVisible()||!matches(await option.innerText()))return {option:null,ambiguous:false}
+ if(!await option.isVisible()||!await option.isEnabled()||!matches(await option.evaluate(renderedOptionText)))return {option:null,ambiguous:false}
  return {option,ambiguous:false}
 }
 async function waitValue(page,find,matches){
@@ -274,19 +286,26 @@ async function labeledControl(scope,label){
   if(await group.count()!==1||await group.evaluate(e=>['BODY','HTML','MAIN'].includes(e.tagName)).catch(()=>true))return null
   const candidates=group.locator(CONTROL),one=await uniqueVisible(candidates)
   if(one)return one
-  const outer=await candidates.evaluateAll(es=>{const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';const shown=es.filter(visible);return es.map((e,i)=>visible(e)&&!shown.some(x=>x!==e&&x.contains(e))?i:-1).filter(i=>i!==-1)}).catch(()=>[])
-  if(outer.length===1)return candidates.nth(outer[0])
+  const outer=await candidates.evaluateAll(es=>{const visible=e=>!!e.getClientRects().length&&e.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&!e.closest('[hidden],[aria-hidden="true"],[inert]');const shown=es.filter(visible);return es.map((e,i)=>visible(e)&&!shown.some(x=>x!==e&&x.contains(e))?i:-1).filter(i=>i!==-1)}).catch(()=>[])
+  if(outer.length===1){const candidate=candidates.nth(outer[0]);return await candidate.evaluate(renderedControl)?candidate:null}
   if(outer.length>1)return null
  }
  return null
 }
 async function selectedLabel(control){if(!control)return '';return control.evaluate(e=>{
- if(e.tagName.toLowerCase()==='select')return e.selectedOptions[0]?.textContent||''
- const shown=x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden'
+ const shown=x=>!!x.getClientRects().length&&x.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&!x.closest('[hidden],[aria-hidden="true"],[inert]')
+ if(!shown(e))return ''
+ if(e.tagName.toLowerCase()==='select'){
+  const option=e.selectedOptions.length===1?e.selectedOptions[0]:null
+  return option&&!option.disabled&&!option.hidden&&!option.closest('optgroup[disabled],[hidden],[aria-hidden="true"]')?option.textContent||'':''
+ }
+ if(Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!shown(child)))return ''
  const text=e.innerText?.trim()
  if(text)return text
  if(e.tagName.toLowerCase()==='input'&&e.value)return e.value
- const value=Array.from(e.querySelectorAll('input')).find(shown)?.value
+ const fields=Array.from(e.querySelectorAll('input')).filter(shown)
+ if(fields.length>1)return ''
+ const value=fields[0]?.value
  if(value)return value
  const alt=Array.from(e.querySelectorAll('img[alt]')).filter(shown).map(x=>x.alt).join(' ').trim()
  return alt||e.getAttribute('aria-label')||''
@@ -295,7 +314,7 @@ async function chooseControl(page,panel,find,matches){
  const control=await find();if(!control)return false
  if(matches(await selectedLabel(control)))return true
  if(await control.evaluate(e=>e.tagName.toLowerCase())==='select'){
-  const opts=await control.locator('option').evaluateAll(es=>es.map(e=>({label:e.textContent,value:e.value,disabled:e.disabled}))),hits=opts.filter(x=>!x.disabled&&(matches(x.label)||matches(x.value)))
+  const opts=await control.locator('option').evaluateAll(es=>es.map(e=>({label:e.textContent,value:e.value,disabled:e.disabled||e.hidden||!!e.closest('optgroup[disabled],[hidden],[aria-hidden="true"]')}))),hits=opts.filter(x=>!x.disabled&&(matches(x.label)||matches(x.value)))
   if(hits.length!==1)return false
   await control.selectOption(hits[0].value,{timeout:2000});return waitValue(page,find,matches)
  }
@@ -424,4 +443,4 @@ async function applyDestination(page,{country='BR',postalCode=null}={}){
 }
 // Compatibility for existing Brazilian callers; new caller verifies country first.
 const applyCep=(page,value)=>applyPostal(page,'BR',normalizeCep(value))
-module.exports={guard,observeResponse,destinationSummary,trafficBlocked,trafficError,verifyDestination,observePostal,applyCep,applyPostal,applyCountry,applyDestination,observeMarket}
+module.exports={guard,observeResponse,destinationSummary,trafficBlocked,trafficError,verifyDestination,observePostal,applyCep,applyPostal,applyCountry,applyDestination,observeMarket,uniqueVisible,selectedLabel,exactOptions}

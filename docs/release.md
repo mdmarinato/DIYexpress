@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 11 (unreleased)
+
+Destination controls and saved-panel readback now require rendered evidence, not merely a Playwright layout-visible control. Transparent or accessibility-hidden controls and buttons with hidden textual labels are ignored. Exact postal/country dropdown choices need rendered, enabled text and a unique match; native selected options cannot be hidden or disabled, and a selected-label wrapper cannot pick an arbitrary value from multiple inputs. Roleless panel and nested-dropdown detection also use rendered visibility. Existing conservative traffic/challenge checks and explicit destination scope are unchanged.
+
+**Local verification:** the checkpoint 10 selector returned an opacity-zero locale control in the synthetic baseline reproduction. The corrected selector/readback rejects hidden controls, hidden button/option text, hidden and disabled native selections, and preserves visible unique exact options. Targeted locale/crawler suite: 35 passed, 24 browser skips. Full available Node suite: 268/380 passed, 112 optional/browser skipped, zero failures, plus 15 analytical software/model checks. Repository checks and deterministic offline build passed. A controlled Chromium fixture is prepared for opacity-zero button/option and hidden native selection, but local Chromium remains unavailable. No actual postal input, delivery operation, account, marketplace, order, payment, Windows runtime or physical build was exercised. Published releases remain unchanged.
+
 ## Development checkpoint 10 (unreleased)
 
 Delivery confirmation now distinguishes a rendered summary from a layout-visible but transparent or accessibility-hidden control. A summary containing hidden textual evidence cannot verify country, currency or postal code. Explicit conflicting country names, recognized non-BRL currency codes, and conflicting Brazilian CEPs remain unresolved; earlier session confirmation or a saved-panel readback cannot override such current conflicts. Postal readback uses one observation rather than matching a separate, potentially changed header; the legacy confirmation also rejects conflicting Brazilian CEPs. The final product delivery recheck invalidates an explicitly conflicting country. The existing exact-country, exact-postal and BRL requirements remain intact.
