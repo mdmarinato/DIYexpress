@@ -3,6 +3,28 @@
 // the full page, account, shipping controls, challenge, or arbitrary URLs.
 const {parsePrice}=require('./offer-data.cjs')
 const selector='[class*="price--current"],[class*="price-default--current"],[class*="product-price-value"],[class*="product-price--current"],[data-role="product-current-price"]'
+// An element screenshot includes any overlapping page pixels. Reject
+// unrelated content before capture, including pointer-events:none overlays.
+function isolatedPrice(e){
+ const sensitive='s,del,strike,input,textarea,select,form,[contenteditable],iframe,[role="dialog"],dialog,[aria-modal="true"],header,nav,footer,[class*="recommend" i],[class*="related" i],[class*="account" i],[class*="address" i],[class*="shipping" i],[class*="delivery" i],[class*="coupon" i],[class*="discount" i],[class*="cart" i],[class*="login" i],[class*="captcha" i]'
+ const shown=node=>node.getClientRects().length&&getComputedStyle(node).visibility!=='hidden'
+ if(!e.isConnected||!shown(e)||e.closest(sensitive)||e.querySelector(sensitive))return false
+ if(Array.from(document.querySelectorAll('dialog,[role="dialog"],[aria-modal="true"],input[type=password],iframe[src*="captcha" i],iframe[src*="login" i],#nocaptcha,[class*="captcha" i]')).some(shown))return false
+ if(!/^(?:R\$|BRL)?[\s.,\d]*$/i.test(e.innerText.trim())||/\d{7}/.test(e.innerText))return false
+ const adjacent=node=>node?.nodeType===3?node.textContent.trim():node&&shown(node)?node.innerText?.trim()||'':''
+ if(/(?:from|a partir de|desde|shipping|frete|env[ií]o|desconto|discount)\s*:?$/i.test(adjacent(e.previousSibling)))return false
+ if(/^(?:\/|per\b|por\b|each\b|cada\b|[-–—]\s*(?:R\$|BRL|\d))/i.test(adjacent(e.nextSibling)))return false
+ const b=e.getBoundingClientRect()
+ if(!b.width||!b.height||b.width>700||b.height>220||b.left<0||b.top<0||b.right>innerWidth||b.bottom>innerHeight)return false
+ const nodes=document.body.querySelectorAll('*')
+ if(nodes.length>15000)return false
+ for(const other of nodes){
+  if(other.contains(e)||e.contains(other))continue
+  const r=other.getBoundingClientRect()
+  if(r.width&&r.height&&r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top&&shown(other))return false
+ }
+ return true
+}
 async function readVisiblePriceCrop(page,{ocr=require('./visual-evidence.cjs'),guard}={}){
  if(typeof guard!=='function')throw new Error('A marketplace visibility guard is required.')
  await guard()
@@ -12,8 +34,8 @@ async function readVisiblePriceCrop(page,{ocr=require('./visual-evidence.cjs'),g
   const count=await all.count();if(count>20)return {state:'ambiguous'}
   boxes=[]
   for(let i=0;i<count;i++){
-   const candidate=all.nth(i)
-   if(await candidate.isVisible()&&!await candidate.evaluate(e=>!!e.closest('[class*="recommend"],[class*="related"],header,nav,footer,[role="dialog"],[aria-modal="true"]'))){
+   const candidate=await all.nth(i).elementHandle({timeout:400})
+   if(await candidate.isVisible()&&await candidate.evaluate(isolatedPrice)){
     const bounds=await candidate.boundingBox()
     if(bounds&&bounds.width>0&&bounds.height>0&&bounds.width<=700&&bounds.height<=220)boxes.push({candidate,bounds})
    }
@@ -23,7 +45,12 @@ async function readVisiblePriceCrop(page,{ocr=require('./visual-evidence.cjs'),g
  if(boxes.length!==1)return {state:'ambiguous'}
  await guard()
  let bytes
- try{bytes=await boxes[0].candidate.screenshot({type:'png',timeout:1500,scale:'css'});if(bytes.length>500*1024)return {state:'failed'}}catch{return {state:'failed'}}
+ try{
+  const {candidate}=boxes[0]
+  if(!await candidate.evaluate(isolatedPrice))return {state:'not_found'}
+  bytes=await candidate.screenshot({type:'png',timeout:1500,scale:'css'})
+  if(bytes.length>500*1024||!await candidate.evaluate(isolatedPrice))return {state:'failed'}
+ }catch{return {state:'failed'}}
  await guard()
  let recognized
  try{recognized=await ocr.analyse({bytes,engines:{ocr:true,barcode:false}})}catch{return {state:'failed'}}

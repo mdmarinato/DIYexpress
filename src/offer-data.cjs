@@ -5,14 +5,14 @@ const validInt=(n,min=0)=>Number.isSafeInteger(n)&&n>=min&&n<=MAX_CENTS
 const iso=(v)=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v))?v:new Date().toISOString()
 function parsePrice(value){
  if(typeof value!=='string')return null
- const input=clean(value,100).replace(/(\d)\s*([.,])\s*(?=\d)/g,'$1$2'),m=/^(?:R\$|BRL)\s*([\d.,]+)(?:\s*\/\s*(?:lote|lot|pack|pacote|peças?|pieces?|pcs?|pçs?|unidades?|units?|un\.?))?$/i.exec(input);if(!m)return null
+ const input=clean(value,100).replace(/(\d)\s*([.,])\s*(?=\d)/g,'$1$2'),m=/^(?:R\$|BRL)\s*([\d.,]+)(?:\s*\/\s*(?:lote|lot|pack|pacote|peças?|pieces?|piezas?|pcs?|pçs?|unidades?|units?|un\.?))?$/i.exec(input);if(!m)return null
  const v=m[1];let whole,decimal
  if(/^\d{1,3}(?:\.\d{3})+(?:,\d{2})?$|^\d+(?:,\d{2})?$/.test(v)){[whole,decimal]=v.split(',');whole=whole.replaceAll('.','')}
  else if(/^\d{1,3}(?:,\d{3})+(?:\.\d{2})?$|^\d+(?:\.\d{2})?$/.test(v)){[whole,decimal]=v.split('.');whole=whole.replaceAll(',','')}
  else return null
  const cents=Number(whole)*100+Number(decimal||0);return validInt(cents,1)?cents:null
 }
-function priceBasis(value){const text=clean(value,100);return /\/\s*(?:lote|lot|pack|pacote)\s*$/i.test(text)?'lot':/\/\s*(?:peças?|pieces?|pcs?|pçs?|unidades?|units?|un\.?)\s*$/i.test(text)?'unit':'display'}
+function priceBasis(value){const text=clean(value,100);return /\/\s*(?:lote|lot|pack|pacote)\s*$/i.test(text)?'lot':/\/\s*(?:peças?|pieces?|piezas?|pcs?|pçs?|unidades?|units?|un\.?)\s*$/i.test(text)?'unit':'display'}
 function explicitPrice(candidates){
  const values=(Array.isArray(candidates)?candidates:[candidates]).map(v=>clean(v,100)).filter(Boolean)
  if(values.some(v=>/(?:R\$|BRL).*([-–—]|\b(?:a|to|até)\b).*(?:R\$|BRL|\d)/i.test(v)))return ''
@@ -29,7 +29,7 @@ function quoteEvidence(row={}){
  return {status:!priceObserved?'price_unreadable':!variantObserved?'variant_unconfirmed':!quantityObserved?'quantity_unknown':offer?.priceEvidence==='display'?'variant_price_unconfirmed':offer?.priceBasis==='unit'?'pack_price_unknown':'observed_variant',priceObserved,priceBasis:offer?.priceBasis||priceBasis(row.price),priceEvidence:offer?.priceEvidence||'display',packPriceObserved:offer?.packPriceCents!=null,variantObserved,quantityObserved,quantityFromTitle:parseQuantity(row.title||row.name),deliveryVerified:offer?.totalCents!=null&&offer?.countryVerified===true}
 }
 function parseQuantity(value){
- const v=clean(value,200),unit='(?:pcs?\\b|pieces?\\b|peças?\\b|pçs?\\b|unidades?\\b|units?\\b|un\\.?\\b|unid\\.?\\b)'
+ const v=clean(value,200),unit='(?:pcs?\\b|pieces?\\b|piezas?\\b|peças?\\b|pçs?\\b|unidades?\\b|units?\\b|un\\.?\\b|unid\\.?\\b)'
  // Avoid reading the last group of a locale-formatted number, sales counts,
  // minimum order quantity, ranges or multiplied pack expressions as content.
  if(!v||/\d+\s*(?:ou|or|a|até|to|[-–—/~])\s*\d+/i.test(v))return null
@@ -45,7 +45,7 @@ function packQuantityEvidence(raw,variant,manual){
  const label=variant?parseQuantity(variant):null
  const texts=[...(Array.isArray(raw.quantityTexts)?raw.quantityTexts.slice(0,20):[]),...(Array.isArray(raw.packQuantityTexts)?raw.packQuantityTexts.slice(0,20):[]),raw.packQuantityText].map(x=>clean(x,120)).filter(Boolean)
  const parsed=texts.map(text=>{
-  const unit='(?:pcs?|pieces?|peças?|pçs?|units?|unidades?)'
+  const unit='(?:pcs?|pieces?|piezas?|peças?|pçs?|units?|unidades?)'
   const count='(\\d{1,5})'
   const prefix='(?:pack(?:age)? (?:quantity|size|contains|includes)|quantity per (?:pack|lot)|(?:contents|pieces) per pack|conteúdo (?:do pacote|da embalagem)|quantidade (?:por pacote|por lote|da embalagem|do pacote)|embalagem contém|lote contém|pacote contém|cantidad por paquete)'
   const m=new RegExp('^'+prefix+'\\s*:?\\s*'+count+'\\s*'+unit+'$','i').exec(text)||new RegExp('^'+count+'\\s*'+unit+'\\s*(?:/|per|por)\\s*(?:pack|lot|pacote|lote|embalagem)$','i').exec(text)
@@ -91,6 +91,9 @@ function normalizeStock(raw,variant,date){
  if(saved&&saved.source===source&&saved.scope==='variant'&&clean(saved.variant,120)===variant&&validInt(saved.availablePacks)&&saved.availablePacks<=100000&&Number.isFinite(Date.parse(saved.observedAt)))return {source,scope:'variant',variant,availablePacks:saved.availablePacks,observedAt:new Date(saved.observedAt).toISOString()}
  const labels=Array.isArray(raw.stockTexts)?raw.stockTexts.slice(0,20):[]
  const counts=labels.map(x=>{const text=clean(x,120)
+  if(/^(?:out of stock|sold out|sem estoque|esgotad[ao]s?|agotad[ao]s?|sin existencias)$/i.test(text))return 0
+  const spanish=/^(?:solo\s+)?(\d{1,5})\s+(?:paquetes?|lotes?)\s+(?:disponibles?|restantes?|en stock)$/i.exec(text)
+  if(spanish)return Number(spanish[1])
   const m=/^(?:(?:only\s+)?(\d{1,5})\s+(?:packs?|lots?)\s+(?:available|left|in stock)|(?:apenas\s+)?(\d{1,5})\s+(?:pacotes?|lotes?)\s+(?:dispon[ií]ve(?:l|is)|restantes?|em estoque)|(?:stock|estoque)\s*:\s*(\d{1,5})\s+(?:packs?|pacotes?|lotes?))$/i.exec(text)
   return m?Number(m[1]||m[2]||m[3]):null
  }).filter(x=>x!=null)
