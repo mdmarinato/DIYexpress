@@ -426,7 +426,7 @@
     for(const [i,item] of items.entries()){
       const seller=sellerName(item),key=seller??'sem-vendedor:'+i
       const g=groups.get(key)??{key,seller,items:[],subtotalCents:0,costCents:0,deliveryPending:false}
-      g.items.push(item);g.subtotalCents+=item.subtotalCents;g.costCents+=item.costCents
+      g.items.push(item);g.subtotalCents=int(g.subtotalCents+int(item.subtotalCents,'Subtotal dos itens'),'Subtotal do vendedor');g.costCents=int(g.costCents+int(item.costCents,'Custo dos itens'),'Custo do vendedor')
       g.deliveryPending ||= item.pending||item.packs>1&&item.repeatDeliveryVerified!==true&&item.unitDeliveryCents>0
       groups.set(key,g)
     }
@@ -436,6 +436,22 @@
     if(!Array.isArray(items))throw Error('Lista de itens da cotação inválida.')
     return JSON.stringify(items.map(x=>[String(x.id??''),String(x.variant??x.name??''),int(x.packs??1,'Pacotes',1000)]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))))
   }
+  // A seller/basket quote may combine delivery charges, so its reliable
+  // floor is the known merchandise subtotal after existing lot discounts.
+  // Only an explicitly acknowledged additional discount can reduce it.
+  function checkedReviewAmount(subtotal,q){
+    const known=int(subtotal,'Subtotal dos itens'),applied=q.discountApplied===true
+    const discount=applied?int(q.discountCents,'Desconto adicional'):0
+    if(discount>known)throw Error('Desconto adicional maior que o subtotal dos itens.')
+    const totalCents=int(q.totalCents,'Total entregue'),merchandiseFloorCents=known-discount
+    if(totalCents<merchandiseFloorCents)throw Error('Total entregue menor que o valor conhecido dos itens após descontos confirmados.')
+    return {totalCents,discountApplied:applied,discountCents:applied?discount:null,merchandiseFloorCents}
+  }
+  function verifyReviewedTotal(plan,quote){
+    if(!plan||!Array.isArray(plan.items)||!quote||typeof quote!=='object')throw Error('Carrinho ou cotações inválidos.')
+    const subtotal=plan.items.reduce((sum,item)=>int(sum+int(item.subtotalCents,'Subtotal dos itens'),'Subtotal dos itens'),0)
+    return checkedReviewAmount(subtotal,quote)
+  }
   function verifyBasket(plan,quotes=[]){
     if(!plan||!Array.isArray(plan.items)||!Array.isArray(quotes))throw Error('Carrinho ou cotações inválidos.')
     const sellers=groupSellers(plan.items),matched=new Set(),verified=[]
@@ -444,12 +460,12 @@
       if(!q||q.confirmed!==true)continue
       const g=sellers.find(x=>x.seller&&x.seller===q.seller&&!matched.has(x.key))
       if(!g||itemSignature(g.items)!==itemSignature(q.items))throw Error('Vendedor ou itens da cotação não correspondem ao carrinho.')
-      const cents=int(q.totalCents,'Total entregue')
+      const amount=checkedReviewAmount(g.subtotalCents,q),cents=amount.totalCents
       total=int(total+cents,'Total entregue das lojas')
-      matched.add(g.key);verified.push({...g,verifiedTotalCents:cents,verifiedAt:q.date??null})
+      matched.add(g.key);verified.push({...g,verifiedTotalCents:cents,verifiedAdditionalDiscountCents:amount.discountCents,verifiedAdditionalDiscountApplied:amount.discountApplied,verifiedMerchandiseFloorCents:amount.merchandiseFloorCents,verifiedAt:q.date??null})
     }
     const finalTotalVerified=matched.size===sellers.length
     return {finalTotalVerified,verifiedTotalCents:finalTotalVerified?total:null,partialVerifiedCents:total,verified,unverifiedSellers:sellers.filter(x=>!matched.has(x.key))}
   }
-  return Object.freeze({MAX_CENTS,MAX_SELECTED,labels,keys,projects,presets,assemblyModes,partSpecs,projectSpecs,equipmentProfiles,compatibilityFor,normaliseParts,projectBook,needFor,solve,proposeCuts,parseBRL,formatBRL,groupSellers,verifyBasket})
+  return Object.freeze({MAX_CENTS,MAX_SELECTED,labels,keys,projects,presets,assemblyModes,partSpecs,projectSpecs,equipmentProfiles,compatibilityFor,normaliseParts,projectBook,needFor,solve,proposeCuts,parseBRL,formatBRL,groupSellers,verifyBasket,verifyReviewedTotal})
 })

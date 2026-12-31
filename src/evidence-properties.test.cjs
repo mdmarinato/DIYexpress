@@ -81,3 +81,22 @@ test('generated coupon codes deduplicate case-insensitively in the original orde
   assert.deepEqual(parseCodes(input.join('\n')),expected)
  }),20261235,1000)
 })
+
+test('generated seller review cannot verify a delivered total below known merchandise without explicit extra discount',()=>{
+ const O=require('./optimizer.js')
+ check(fc.property(positive,amount,(subtotal,delivery)=>{
+  const items=[{id:'12345678',variant:'Synthetic',seller:'Fixture seller',packs:1,subtotalCents:subtotal,costCents:subtotal+delivery}]
+  const quote={seller:'Fixture seller',items,confirmed:true,totalCents:subtotal-1}
+  assert.throws(()=>O.verifyBasket({items},[quote]),/Total entregue/)
+  assert.throws(()=>O.verifyReviewedTotal({items},quote),/Total entregue/)
+  assert.throws(()=>O.verifyBasket({items},[{...quote,discountCents:1,discountApplied:false}]),/Total entregue/)
+  assert.throws(()=>O.verifyBasket({items},[{...quote,discountApplied:true}]),/Desconto adicional/)
+  assert.throws(()=>O.verifyReviewedTotal({items},{...quote,discountCents:subtotal+1,discountApplied:true}),/Desconto adicional/)
+  const exact={...quote,discountCents:1,discountApplied:true}
+  const accepted=O.verifyBasket({items},[exact])
+  assert.equal(accepted.verifiedTotalCents,subtotal-1)
+  assert.equal(accepted.verified[0].verifiedAdditionalDiscountCents,1)
+  assert.equal(O.verifyReviewedTotal({items},exact).totalCents,subtotal-1)
+  assert.equal(O.verifyReviewedTotal({items},{...quote,totalCents:subtotal,discountCents:0,discountApplied:true}).totalCents,subtotal)
+ }),20261236,1000)
+})
