@@ -33,14 +33,29 @@ async function main(){
  const child=spawn(windows?(process.env.ComSpec||'cmd.exe'):process.execPath,args,{cwd:root,env,stdio:['ignore','pipe','pipe'],windowsHide:true,windowsVerbatimArguments:windows})
  let output='',finished=false,code=null,spawnError=null
  child.stdout.on('data',data=>{output=(output+data.toString('utf8')).slice(-65536)})
- child.stderr.on('data',()=>{}) // never log pairing codes or private settings on failure
+ // Never print raw launcher output, paths, session values or pairing codes.
+ let diagnostic='startup'
+ child.stderr.on('data',chunk=>{
+  const message=chunk.toString()
+  const codes=['EACCES','EPERM','EADDRINUSE','EBUSY','ENOENT','EXDEV','MODULE_NOT_FOUND','SyntaxError','TypeError','RangeError']
+  if(message.includes('is already in use'))diagnostic='desktop busy'
+  else if(message.includes('mobile gateway is unavailable'))diagnostic='gateway unavailable'
+  else if(message.includes('Build the dashboard'))diagnostic='dashboard template'
+  else if(message.includes('Choose a mobile port'))diagnostic='mobile port'
+  else if(message.includes('Usage: start DIYexpress'))diagnostic='arguments'
+  else diagnostic=codes.find(code=>message.includes(code))||diagnostic
+ })
  child.once('error',e=>{spawnError=e;finished=true})
  child.once('exit',value=>{finished=true;code=value})
  let desktopToken=null
  const stopHost=()=>request(desktop+'/api/command',{method:'POST',headers:{Origin:desktop,'Content-Type':'application/json','X-DIYexpress-Session':desktopToken},body:JSON.stringify({action:'exit'})})
  try{
   await until(()=>finished||/Pairing code\s*:\s*[a-f0-9]{32}/.test(output),'Packaged launcher did not announce gateway readiness.')
-  assert.ok(!finished&&!spawnError,'Packaged launcher exited before the gateway was ready.')
+  if(finished||spawnError){
+   const stage=output.includes('Desktop URL')?'desktop':output.includes('Phone test |')?'trial':output.includes('Offline dashboard')?'offline':'bootstrap'
+   const gateway=output.match(/unavailable \((gateway_missing|host_session|gateway_start_failed|gateway_start_timeout|gateway_stopped)\)/)?.[1]
+   throw Error('Packaged launcher exited before pairing ('+stage+', '+(gateway||diagnostic)+', exit '+code+').')
+  }
   const pair=output.match(/Pairing code\s*:\s*([a-f0-9]{32})/)[1]
   assert.ok(output.includes('Desktop URL  : '+desktop+'/'),'Desktop URL not announced by unified host.')
   assert.ok(output.includes('Mobile URL   : '+mobile),'Mobile URL not announced by unified host.')

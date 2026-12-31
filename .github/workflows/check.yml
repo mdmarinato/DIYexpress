@@ -79,31 +79,11 @@ jobs:
             cp target/release/diyexpress-mobile bin/
             echo "DIYEXPRESS_MOBILE_TEST_BIN=$(pwd)/bin/diyexpress-mobile" >> "$GITHUB_ENV"
           fi
-      - name: Chrome path and product tests
+      - name: Build the dashboard from the locked checkout
         shell: bash
-        working-directory: src
         run: |
-          if [ "${{ runner.os }}" = "Linux" ]; then
-            npx playwright-core install --with-deps chromium firefox webkit
-            export DIYEXPRESS_TEST_CROSS_BROWSER=1
-          else
-            npx playwright-core install chromium
-          fi
-          CHROME_PATH="$(node -p 'require("playwright-core").chromium.executablePath()')"
-          export CHROME_PATH
-          export DIYEXPRESS_TEST_VISUAL=1
-          npm run build
-          npm test
-      - name: Installed Google Chrome startup on Windows
-        if: runner.os == 'Windows'
-        shell: pwsh
-        working-directory: src
-        run: |
-          $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if ($null -eq $chrome) { throw "Installed Google Chrome was not found on the Windows test runner" }
-          $env:DIYEXPRESS_SYSTEM_CHROME = $chrome
-          node --test --test-name-pattern='Windows installed Google Chrome' browser-recovery.test.cjs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm --prefix src run build
+          git diff --exit-code --stat -- Dashboard.html
       - name: Package, extract and test
         shell: bash
         run: |
@@ -155,6 +135,30 @@ jobs:
           if ($report.engines.Count -ne 3 -or @($report.engines | Where-Object { $_.status -ne 'missing' }).Count -ne 0) {
             throw "Clean ZIP diagnostic should show all optional tools missing"
           }
+      - name: Chrome path and product tests
+        shell: bash
+        working-directory: src
+        run: |
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            npx playwright-core install --with-deps chromium firefox webkit
+            export DIYEXPRESS_TEST_CROSS_BROWSER=1
+          else
+            npx playwright-core install chromium
+          fi
+          CHROME_PATH="$(node -p 'require("playwright-core").chromium.executablePath()')"
+          export CHROME_PATH
+          export DIYEXPRESS_TEST_VISUAL=1
+          npm test
+      - name: Installed Google Chrome startup on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: src
+        run: |
+          $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if ($null -eq $chrome) { throw "Installed Google Chrome was not found on the Windows test runner" }
+          $env:DIYEXPRESS_SYSTEM_CHROME = $chrome
+          node --test --test-name-pattern='Windows installed Google Chrome' browser-recovery.test.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload tested Windows package
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
