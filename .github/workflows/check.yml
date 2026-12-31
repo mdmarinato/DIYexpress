@@ -56,9 +56,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm --prefix mcp-sdk test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Audit optional production dependencies
+      - name: Audit production dependencies
         shell: bash
         run: |
+          npm audit --prefix src --omit=dev --audit-level=high
           npm audit --prefix visual-tools --omit=dev --audit-level=high
           npm audit --prefix vision-tools --omit=dev --audit-level=high
           npm audit --prefix mcp-sdk --omit=dev --audit-level=high
@@ -108,6 +109,7 @@ jobs:
         run: |
           python scripts/package.py dist
           version="$(node -p 'require("./src/package.json").version')"
+          (cd dist && sha256sum -c SHA256SUMS.txt)
           python -m zipfile -e "dist/DIYexpress-$version.zip" "Bancada com espaços e acentuação"
           cd "Bancada com espaços e acentuação/src"
           node crawler.cjs --offline
@@ -136,6 +138,13 @@ jobs:
           if ($out -notmatch 'Invalid choice' -or ([regex]::Matches($out, 'Choose 1, 2, 3, 4, D or Q: ')).Count -ne 3) {
             throw "Installer menu did not return after an invalid choice"
           }
+          $report = Get-Content 'DIYexpress-optional-diagnostics.json' -Raw | ConvertFrom-Json
+          if ($report.engines.Count -ne 3 -or @($report.engines | Where-Object { $_.status -ne 'ready' }).Count -ne 0) {
+            throw "The extracted ZIP did not reuse the per-user engines"
+          }
+          $env:DIYEXPRESS_PORTABLE = '1'
+          @("D", "Q") | & '.\Install optional tools.cmd'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $report = Get-Content 'DIYexpress-optional-diagnostics.json' -Raw | ConvertFrom-Json
           if ($report.engines.Count -ne 3 -or @($report.engines | Where-Object { $_.status -ne 'missing' }).Count -ne 0) {
             throw "Clean ZIP diagnostic should show all optional tools missing"
