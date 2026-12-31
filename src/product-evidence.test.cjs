@@ -122,3 +122,50 @@ test('real DOM: product snapshot refuses transparent monetary and pack fields',{
  assert.deepEqual(visible.quantityTexts,['Package quantity: 10 pcs'])
  assert.deepEqual(visible.stockTexts,['2 packs available'])
 })
+
+test('search discovery excludes hidden links, prices, images and quality readings',()=>{
+ const vm=require('node:vm'),{searchCardSnapshot}=require('./crawler.cjs')
+ function snapshot(flags={}){
+  function element(text,transparent=false,hiddenChild=false){
+   return {innerText:text,checkVisibility:()=>!transparent,getClientRects:()=>[{}],closest:()=>null,
+    getAttribute:()=>null,querySelectorAll:()=>hiddenChild?[element(text,true)]:[]}
+  }
+  const price=element('R$ 1,00',flags.price,flags.fragment),rating=element('4.8 stars',flags.rating,flags.fragment)
+  const img={...element('',flags.image),alt:'Resistor 10K',src:'https://ae01.alicdn.com/kf/a.jpg'}
+  const link={...element('Resistor 10K',flags.link),href:'https://pt.aliexpress.com/item/12345678.html',title:'Resistor 10K',
+   querySelector:()=>img,querySelectorAll:s=>s==='img'?[img]:s.includes('price--current')?[price]:s.includes('rating')?[rating]:[]}
+  const result=vm.runInNewContext('('+searchCardSnapshot.toString()+')()',{URL,document:{links:[link]},getComputedStyle:()=>({visibility:'visible'})},{timeout:1000})
+  return JSON.parse(JSON.stringify(result))
+ }
+ assert.deepEqual(snapshot({link:true}),[])
+ const hidden=snapshot({price:true,rating:true,image:true})[0]
+ assert.deepEqual(hidden.priceCandidates,[])
+ assert.deepEqual(hidden.quality.rating,[])
+ assert.equal(hidden.image,null)
+ const fragments=snapshot({fragment:true})[0]
+ assert.deepEqual(fragments.priceCandidates,[])
+ assert.deepEqual(fragments.quality.rating,[])
+ const visible=snapshot()[0]
+ assert.deepEqual(visible.priceCandidates,['R$ 1,00'])
+ assert.deepEqual(visible.quality.rating,['4.8 stars'])
+ assert.equal(visible.image,'https://ae01.alicdn.com/kf/a.jpg')
+})
+test('real DOM: search cards ignore transparent links and ranking fields',{skip:!chrome},async t=>{
+ const page=await pageFor(t),{searchCardSnapshot}=require('./crawler.cjs')
+ await page.route('**/*',r=>r.abort())
+ const card='<article data-role="product-card"><a href="https://pt.aliexpress.com/item/12345678.html" title="Resistor 10K axial">Resistor 10K axial<img width="40" height="40" src="https://ae01.alicdn.com/kf/a.jpg"></a><span class="price--current"><b>R$ 1,00</b></span><span data-role="product-rating"><b>4.8 stars</b></span></article>'
+ await page.setContent(card+'<style>a{opacity:0}</style>')
+ assert.deepEqual(await page.evaluate(searchCardSnapshot),[])
+ for(const css of ['.price--current,[data-role="product-rating"],img{opacity:0}','.price--current b,[data-role="product-rating"] b{opacity:0}']){
+  await page.setContent(card+'<style>'+css+'</style>')
+  const [row]=await page.evaluate(searchCardSnapshot)
+  assert.deepEqual(row.priceCandidates,[])
+  assert.deepEqual(row.quality.rating,[])
+  if(css.includes('img'))assert.equal(row.image,null)
+ }
+ await page.setContent(card)
+ const [row]=await page.evaluate(searchCardSnapshot)
+ assert.deepEqual(row.priceCandidates,['R$ 1,00'])
+ assert.deepEqual(row.quality.rating,['4.8 stars'])
+ assert.equal(row.image,'https://ae01.alicdn.com/kf/a.jpg')
+})

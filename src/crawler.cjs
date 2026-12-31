@@ -127,27 +127,28 @@ function nextControl({selector,pagination,expected}){
  const {e,index}=candidates[0]
  return {index,label:label(e),href:e.matches('a[href]')?e.href:null,button:e.matches('button')}
 }
-async function collectSearchCards(p){
- return p.evaluate(()=>Array.from(document.links,a=>{
-    const u=new URL(a.href)
-    if(u.protocol!=='https:'||!/(^|\.)aliexpress\.com$/.test(u.hostname))return null
-    if(!a.getClientRects().length||getComputedStyle(a).visibility==='hidden'||a.closest('[class*="recommend" i],[class*="related" i]'))return null
+function searchCardSnapshot(){
+ return Array.from(document.links,a=>{
+    const visible=x=>!!x.getClientRects().length&&x.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&!x.closest('[class*="recommend" i],[class*="related" i],[hidden],[aria-hidden="true"],[inert]')
+    const readable=x=>visible(x)&&!Array.from(x.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!visible(child))
+    let u;try{u=new URL(a.href)}catch{return null}
+    if(u.protocol!=='https:'||u.username||u.password||u.port||!/(^|\.)aliexpress\.com$/.test(u.hostname)||!visible(a))return null
     const id=u.pathname.match(/^\/item\/(\d+)\.html$/)?.[1]
     if(!id)return null
-    const visible=x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden'&&!x.closest('[class*="recommend" i],[class*="related" i]')
     const card=a.closest('[data-role="product-card"],[class*="search-card-item"],[class*="product-card"],[class*="multi--container"]')
     let scope=a
     if(card){
      const ids=[...new Set(Array.from(card.querySelectorAll('a[href]'),x=>{try{const link=new URL(x.href);return link.protocol==='https:'&&/(^|\.)aliexpress\.com$/.test(link.hostname)?link.pathname.match(/^\/item\/(\d+)\.html$/)?.[1]:null}catch{return null}}).filter(Boolean))]
      if(ids.length===1&&ids[0]===id)scope=card
     }
-    const metric=s=>Array.from(scope.querySelectorAll(s)).filter(x=>visible(x)&&!x.closest('[class*="store"],[class*="seller"]')).flatMap(x=>[x.getAttribute('aria-label'),x.innerText]).filter(Boolean).slice(0,20)
+    const metric=s=>Array.from(scope.querySelectorAll(s)).filter(x=>readable(x)&&!x.closest('[class*="store"],[class*="seller"]')).flatMap(x=>[x.getAttribute('aria-label'),x.innerText]).filter(Boolean).slice(0,20)
     const quality={rating:metric('[class*="rating"],[class*="multi--star"],[class*="reviewer--star"],[data-role="product-rating"]'),reviews:metric('[class*="review-count"],[class*="reviewCount"],[class*="reviews"],[data-role="product-review-count"]'),sold:metric('[class*="sold"],[class*="trade"],[data-role="product-sold"]'),orders:metric('[class*="order-count"],[data-role="product-order-count"]')}
-    const img=scope.querySelector('img'),priceCandidates=Array.from(scope.querySelectorAll('[class*="price--current"],[class*="price-default--current"],[class*="price-sale"],[class*="salePrice"],[class*="price--sale"],[data-role="product-current-price"]')).filter(visible).map(x=>x.innerText).filter(Boolean)
-    const title=(img?.alt||a.title||a.innerText||'').replace(/\s+/g,' ').slice(0,460)
-    return {id,title,image:img?.currentSrc||img?.src||img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src'),priceCandidates,quality}
-   }).filter(x=>x&&x.id&&x.title.length>8))
+    const img=Array.from(scope.querySelectorAll('img')).find(visible),priceCandidates=Array.from(scope.querySelectorAll('[class*="price--current"],[class*="price-default--current"],[class*="price-sale"],[class*="salePrice"],[class*="price--sale"],[data-role="product-current-price"]')).filter(readable).map(x=>x.innerText).filter(Boolean)
+    const title=(img?.alt||a.title||(readable(a)?a.innerText:'')||'').replace(/\s+/g,' ').slice(0,460)
+    return {id,title,image:img?.currentSrc||img?.src||img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src')||null,priceCandidates,quality}
+   }).filter(x=>x&&x.id&&x.title.length>8)
 }
+async function collectSearchCards(p){return p.evaluate(searchCardSnapshot)}
 async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNavigate,continueSearch=async()=>true,originalUrl,resumeVerification=false,checkpoint}){
  // Resuming verification on a later result page restarts only this logical query;
  // do not relabel that later page as page one.
@@ -714,4 +715,4 @@ async function run(){
  finally{clearInterval(timer);rl.close()}
 }
 if(require.main===module)run().catch(e=>{console.error(terminalMessage(failureCode(e)));process.exitCode=1})
-module.exports={terminalMessage,mergeMarketEvidence,managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog,productSnapshot}
+module.exports={terminalMessage,mergeMarketEvidence,managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog,productSnapshot,searchCardSnapshot}

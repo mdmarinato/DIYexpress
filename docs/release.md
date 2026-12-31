@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 08 (unreleased)
+
+Search discovery now ranks only rendered listing and card evidence. Transparent or accessibility-hidden product links are excluded; price and quality fields containing hidden text fragments no longer provide discovery hints. Hidden listing photos are omitted, and malformed or credential-bearing/port-modified listing links cannot create a discovery row. A visible card remains a candidate, not a verified quotation; product-level observation is still required.
+
+**Local verification:** the original checkpoint 07 browser callback returned a discovery record for a transparent product link in the synthetic test. The corrected callback refuses hidden links, prices, reviews and photos, retains the visible counterparts, and emits no fabricated amount. Full available Node suite: 264/373 passed, 109 optional/browser skipped, zero failures, plus 15 analytical software/model checks. Repository checks and deterministic offline build passed. A controlled real Chromium fixture is prepared to check inherited opacity and hidden ranking text with no live navigation; local Chromium remains unavailable. No real marketplace search or external resource was loaded in this run; no account, order, payment, Windows runtime or physical circuit was exercised. Published releases remain unchanged.
+
 ## Development checkpoint 07 (unreleased)
 
 The optional price OCR gate now requires rendered target evidence before taking even a bounded element screenshot. A transparent layout box can expose other pixels; an accessibility-hidden target or container with a hidden textual price fragment also remains unresolved. The conservative overlay, private-control, challenge, size and ambiguity checks remain in place. Only the existing allowed local price-crop path is affected; OCR remains a display hint, never a verified pack or delivered price.
