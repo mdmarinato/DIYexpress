@@ -270,7 +270,10 @@ async function optionScope(page,panel,control,allowPortal){
  return allowPortal?await outerVisible(page.locator(DROPDOWN)):null
 }
 async function exactOptions(panel,menu,matches,limit=300){
- const options=(menu||panel).locator(OPTION),indices=[]
+ // Playwright scopes each selector inside the menu. When the menu
+ // itself is a listbox its direct <li> children need an explicit scope.
+ const listbox=menu&&await menu.evaluate(e=>e.matches('[role=listbox]')).catch(()=>false)
+ const options=(menu||panel).locator(listbox?OPTION+',:scope > li':OPTION),indices=[]
  const n=await options.count();if(n>limit)return {option:null,ambiguous:true}
  for(let i=0;i<n;i++){const x=options.nth(i);if(await x.isVisible()&&await x.isEnabled()&&matches(await x.evaluate(renderedOptionText)))indices.push(i)}
  // A roleless row may contain a nested styled option span; it is still one
@@ -340,15 +343,20 @@ async function chooseControl(page,panel,find,matches,conflicts=()=>false){
  }
  return false
 }
-function postalMatches(text,postal){const target=postal.replace(/[^A-Za-z0-9]/g,'').toUpperCase();return new RegExp('(?:^|[^A-Z0-9])'+target.split('').join('[ -]?')+'(?:[^A-Z0-9]|$)','i').test(text||'')}
-function postalOptionMatches(text,postal){const target=postal.replace(/[^A-Za-z0-9]/g,'').toUpperCase();return !!target&&new RegExp('^\\s*(?:(?:CEP|Postal code|Código postal|Zip(?: code)?|Postcode)\\s*:?\\s*)?'+target.split('').join('[ -]?')+'(?:[^A-Z0-9]|$)','i').test(text||'')}
+function postalMatches(text,postal){
+ const target=postal.replace(/[^A-Za-z0-9]/g,'').toUpperCase()
+ // A CEP range or a second conflicting code cannot confirm one destination.
+ if(/^\d{8}$/.test(target)&&[...String(text).matchAll(/\b\d{5}[ -]?\d{3}\b/g)].some(([v])=>v.replace(/\D/g,'')!==target))return false
+ return new RegExp('(?:^|[^A-Z0-9])'+target.split('').join('[ -]?')+'(?:[^A-Z0-9]|$)','i').test(text||'')
+}
+function postalOptionMatches(text,postal){const target=postal.replace(/[^A-Za-z0-9]/g,'').toUpperCase();return !!target&&postalMatches(text,postal)&&new RegExp('^\\s*(?:(?:CEP|Postal code|Código postal|Zip(?: code)?|Postcode)\\s*:?\\s*)?'+target.split('').join('[ -]?')+'(?:[^A-Z0-9]|$)','i').test(text||'')}
 // Some flag popovers show a magnifier rather than a named CEP dropdown.
 // Stay inside the verified shipping panel. Never type in a global search.
 async function postalControl(panel,postal){
  const named=await labeledControl(panel,postalLabel)
  if(named)return named
  if(postal){
-  const selected=await uniqueVisible(panel.locator('button[aria-controls],[role=combobox],[data-role=postal-select],[class*="select--selector"]').filter({hasText:new RegExp(postal.replace(/[^A-Za-z0-9]/g,'').split('').join('[ -]?'),'i')}))
+  const selected=await uniqueVisible(panel.locator('button,[role=button],[role=combobox],[data-role=postal-select],[class*="select--selector"]').filter({hasText:new RegExp(postal.replace(/[^A-Za-z0-9]/g,'').split('').join('[ -]?'),'i')}))
   if(selected&&postalMatches(await selectedLabel(selected),postal))return selected
  }
  const picker=await outerVisible(panel.locator('[data-role="postal-select"],[class*="postal--trigger"],[class*="zip-code--selector"],[class*="cep--selector"],button:has([data-icon="search"]),[role=combobox]:has([class*="search" i]),[class*="select--selector"]:has([class*="search" i]),[role=button]:has([data-icon="search"]),[aria-controls]:has-text("CEP")'))
@@ -375,11 +383,18 @@ async function fillPanelPostal(page,panel,postal,trace={}){
  if(!input&&combo){
   if(await combo.evaluate(e=>e.matches('input:not([readonly]):not([disabled])')).catch(()=>false))input=combo
   else{
+   // Some panels reveal a sibling field below the magnifier without
+   // linking it via aria-controls. Never use a pre-existing search box.
+   const initiallyEmpty=!await hasVisible(panel.locator(EDITABLE))
    await guard(page);await combo.click({timeout:2000})
    for(let i=0;i<24&&!input;i++){
     await guard(page)
     const current=await findCombo()||combo,menu=await optionScope(page,panel,current,allowPortal)
     input=await findNamed(panel)||await uniqueVisible(current.locator(EDITABLE))||(menu&&(await findNamed(menu)||await uniqueVisible(menu.locator(EDITABLE))))
+    if(!input&&initiallyEmpty){
+     const revealed=await uniqueVisible(panel.locator(EDITABLE))
+     if(revealed&&await revealed.evaluate(e=>e.type==='search'&&!e.closest('form')&&!e.autocomplete.match(/password|username|email/)))input=revealed
+    }
     if(!input&&i<23)await sleep(150)
    }
   }

@@ -193,3 +193,26 @@ test('localized visible freight and taxes are itemized only for the requested sa
  assert.equal(result.offers[0].taxCents,205)
  assert.equal(result.offers[0].totalCents,null)
 })
+
+test('an unlabeled magnifier reveals its only search field below, without aria-controls',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ const body=flagSearch().replace(' aria-controls="zipPopup"','').replace('Buscar por CEP','')
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body}))
+ await page.goto('https://pt.aliexpress.com/')
+ const result=await require('./market-locale.cjs').applyDestination(page,{country:'BR',postalCode})
+ assert.equal(result.diagnostic.postalInputFound,true)
+ assert.equal(result.postal,'applied')
+ assert.equal(await page.getAttribute('body','data-saved'),'1')
+ assert.equal(await page.inputValue('#productSearch'),'')
+})
+
+test('a single suggested range containing two different CEPs is not an exact match',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ const body=flagSearch().replace('87654-321 Exemplo','87654-321 – 87654-329')
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body}))
+ await page.goto('https://pt.aliexpress.com/')
+ const result=await require('./market-locale.cjs').applyDestination(page,{country:'BR',postalCode})
+ assert.equal(await page.getAttribute('body','data-selected'),null)
+ assert.equal(await page.getAttribute('body','data-saved'),null)
+ assert.equal(result.postal,'not_applied')
+})
