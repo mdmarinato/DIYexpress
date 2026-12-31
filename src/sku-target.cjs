@@ -103,11 +103,11 @@ const GROUP='[data-role="sku-group"],[role="radiogroup"][class*="sku"],[class*="
 const OPTION='[data-role="sku-option"],[role="radio"],[role="option"],[class*="sku-item--item"],[class*="sku-item--text"],[class*="sku-item--image"],'+GROUP.split(',').map(x=>x+' button').join(',')
 // Gather only visible SKU-specific controls. Native AliExpress hashed classes often omit a
 // named group; use their common immediate sibling container, never a surrounding product panel.
-function skuSnapshot({group,option}){
- const visible=e=>!e.closest('[hidden],[aria-hidden="true"],[inert]')&&!!e?.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none'
- const safe=e=>!e.closest('a,form,[class*="cart" i],[class*="checkout" i],[class*="recommend" i],[class*="related" i],[class*="review" i]')
+function skuSnapshot({group,option,bind=null}){
+ const visible=e=>!e.closest('[hidden],[aria-hidden="true"],[inert]')&&!!e.getClientRects().length&&e.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true
+ const safe=e=>!e.closest('a,form,[class*="cart" i],[class*="checkout" i],[class*="recommend" i],[class*="related" i],[class*="review" i]')&&!(e.tagName==='BUTTON'&&(e.form||e.hasAttribute('form')||e.hasAttribute('formaction')||e.type==='reset'))
  const all=Array.from(document.querySelectorAll(option))
- if(all.length>300)return {groups:[],overflow:true}
+ if(all.length>300)return bind?null:{groups:[],overflow:true}
  const nodes=all.filter(e=>visible(e)&&safe(e)&&(e.closest(group)||e.className?.toString().includes('sku-item--'))&&!all.some(other=>other!==e&&other.contains(e)&&visible(other)&&safe(other)))
  const owner=e=>e.closest(group)||e.parentElement
  let incomplete=false
@@ -116,6 +116,9 @@ function skuSnapshot({group,option}){
   const g=owner(e);if(!g||g===document.body||g===document.documentElement)continue
   const native=e.className?.toString().includes('sku-item--')
   if(!e.closest(group)&&!native)continue
+  // CSS opacity and hidden descendant text can satisfy DOM 'visible' checks
+  // without presenting the selected option to the operator. Fail closed.
+  if(Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!visible(child))){incomplete=true;continue}
   const label=(e.getAttribute('title')||e.getAttribute('aria-label')||Array.from(e.querySelectorAll('[title]')).find(visible)?.getAttribute('title')||e.innerText||Array.from(e.querySelectorAll('img')).find(visible)?.alt||e.alt||'').trim()
   if(!label||label.length>120){incomplete=true;continue}
   const photos=(e.matches('img')?[e]:Array.from(e.querySelectorAll('img'))).filter(visible)
@@ -123,9 +126,26 @@ function skuSnapshot({group,option}){
   const info={index:all.indexOf(e),label,disabled:e.matches('[disabled],[aria-disabled="true"]')||/disabled|sold-out|unavailable/i.test(e.className),selected:e.matches('[aria-selected="true"],[aria-checked="true"],[aria-pressed="true"],[data-selected="true"]')||/(?:--selected(?:--|\b)|--active(?:--|\b)|\bselected\b)/.test(e.className),image:image?.currentSrc||image?.src||image?.getAttribute('data-src')||null}
   if(!groups.has(g))groups.set(g,[]);groups.get(g).push(info)
  }
- return {groups:[...groups.values()].filter(x=>x.length),overflow:incomplete||groups.size>20}
+ const snapshot={groups:[...groups.values()].filter(x=>x.length),overflow:incomplete||groups.size>20}
+ if(!bind)return snapshot
+ // Return the actual revalidated node, never a selector index that can
+ // resolve to a different control between observation and the click.
+ const shape=snapshot.groups.map(g=>g.map(({index,label,selected,disabled})=>({index,label,selected,disabled})))
+ if(snapshot.overflow||JSON.stringify(shape)!==JSON.stringify(bind.shape))return null
+ const hits=snapshot.groups[bind.axis]?.filter(x=>x.index===bind.index&&x.label===bind.label&&!x.disabled&&!x.selected)||[]
+ return hits.length===1?all[bind.index]:null
 }
 async function inspectSku(page){const result=await page.evaluate(skuSnapshot,{group:GROUP,option:OPTION});return Array.isArray(result?.groups)?result:{groups:[],overflow:true}}
+async function clickSku(page,current,axis,choice){
+ const shape=current.groups.map(g=>g.map(({index,label,selected,disabled})=>({index,label,selected,disabled})))
+ const handle=await page.evaluateHandle(skuSnapshot,{group:GROUP,option:OPTION,bind:{axis,index:choice.index,label:choice.label,shape}})
+ try{
+  const target=handle.asElement()
+  if(!target)return false
+  await target.click({timeout:2500})
+  return true
+ }finally{await handle.dispose()}
+}
 function exactTitle(t,title){
  const s=normalize(title)
  if(!relevantTitle(t,s)||!FAMILY[t.family]?.test(s)||!matchesTarget(t,s))return false
@@ -138,8 +158,8 @@ function onlyPack(label){return /^(?:(?:pack of|package of|pacote de|lote de)\s+
 function selectedSkuEvidence(snapshot){
  const groups=snapshot?.groups||[]
  if(snapshot?.overflow||!groups.length)return null
- const selected=groups.map(group=>group.filter(option=>option.selected&&!option.disabled))
- if(selected.some(group=>group.length!==1))return null
+ const selected=groups.map(group=>group.filter(option=>option.selected))
+ if(selected.some(group=>group.length!==1||group[0].disabled))return null
  const values=selected.flat(),labels=values.map(x=>x.label)
  if(new Set(labels).size!==labels.length||labels.join(' / ').length>120)return null
  const images=[...new Set(values.map(x=>safeImage(x.image)).filter(Boolean))]
@@ -206,9 +226,8 @@ async function applyAxisPlan(page,guard,snap,evidence,choices,order,selectionBas
   if(matches.length!==1)return {...evidence,status:'unresolved'}
   const option=matches[0]
   if(option.selected)continue
-  const control=page.locator(OPTION).nth(option.index)
-  if(!await control.isVisible())return {...evidence,status:'unresolved'}
-  await control.click({timeout:2500});changed=true
+  if(!await clickSku(page,current,axis,option))return {...evidence,status:'unresolved'}
+  changed=true
   let verified=false
   for(let i=0;i<10;i++){
    await new Promise(r=>setTimeout(r,250));await guard(page)
@@ -237,6 +256,9 @@ async function chooseSku(page,target,guard,{title=''}={}){
  }
  if(visible.length===2)return chooseIndependentPackSku(page,target,guard,snap,evidence)
  if(visible.length!==1)return {...evidence,status:visible.length?'multi_axis':'not_found'}
+ const conflict=g=>g.filter(x=>x.selected).length>1||g.some(x=>x.selected&&x.disabled)
+ if(conflict(visible[0]))return {...evidence,status:'unresolved'}
+ const unchanged=now=>!now.overflow&&now.groups.length===1&&now.groups[0].length===visible[0].length&&now.groups[0].every((o,i)=>o.label===visible[0][i].label&&o.index===visible[0][i].index)
  let matches=visible[0].filter(x=>!x.disabled&&matchesTarget(target,x.label)),selectionBasis='exact-option'
  if(!matches.length&&target.potCode==='b100k'){
   matches=visible[0].filter(x=>!x.disabled&&linearPot(x.label,title));selectionBasis='linear-pot-title'
@@ -247,17 +269,21 @@ async function chooseSku(page,target,guard,{title=''}={}){
  }
  if(matches.length!==1)return {...evidence,status:'no_unique_match'}
  const info=matches[0],ok={...evidence,selectedVariant:info.label,selectionBasis,selectedVariantImage:safeImage(info.image)}
- if(info.selected)return {...ok,status:'already_selected'}
+ if(info.selected)return selectedSkuEvidence(snap)?.label===info.label?{...ok,status:'already_selected'}:{...evidence,status:'unresolved'}
  await guard(page)
  const current=await inspectSku(page),before=current.groups.length===1&&current.groups[0].find(x=>x.index===info.index&&x.label===info.label&&!x.disabled)
- if(!before||current.overflow||current.groups[0].length!==visible[0].length)return {...evidence,status:'unresolved'}
- const opt=page.locator(OPTION).nth(info.index)
- if(!await opt.isVisible())return {...evidence,status:'unresolved'}
- await opt.click({timeout:2500})
+ if(!before||!unchanged(current)||conflict(current.groups[0]))return {...evidence,status:'unresolved'}
+ if(before.selected)return selectedSkuEvidence(current)?.label===info.label?{...ok,status:'already_selected'}:{...evidence,status:'unresolved'}
+ if(!await clickSku(page,current,0,before))return {...evidence,status:'unresolved'}
  for(let i=0;i<10;i++){
   await new Promise(r=>setTimeout(r,250));await guard(page)
-  const now=await inspectSku(page),selected=now.groups.length===1&&now.groups[0].filter(x=>x.selected)
-  if(selected&&selected.length===1&&selected[0].label===info.label){await new Promise(r=>setTimeout(r,650));await guard(page);return {...ok,status:'matched',selectedVariantImage:safeImage(selected[0].image)||ok.selectedVariantImage}}
+  const now=await inspectSku(page),selected=unchanged(now)&&selectedSkuEvidence(now)
+  if(selected?.label===info.label){
+   await new Promise(r=>setTimeout(r,650));await guard(page)
+   const settled=await inspectSku(page),actual=unchanged(settled)&&selectedSkuEvidence(settled)
+   if(!actual||actual.label!==info.label)return {...evidence,status:'unresolved'}
+   return {...ok,status:'matched',selectedVariantImage:actual.image||ok.selectedVariantImage}
+  }
  }
  return {...evidence,status:'unresolved'}
 }

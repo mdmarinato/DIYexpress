@@ -435,3 +435,64 @@ test('solder wire accepts a typed single spool and rejects mixtures',()=>{
  assert.ok(S.selectedMinimum('SOLDER','10g / 1pc-0.8mm',title))
  for(const variant of ['5g / 1pc-0.8mm','10g / 2pcs-0.8mm','10g / 1pc-0.8mm 20g'])assert.equal(S.selectedMinimum('SOLDER',variant,title),false)
 })
+
+test('contradictory delivered total never creates a verified bargain',()=>{
+ const lot={id:'12345678',name:'Resistor',variant:'10k',parts:{R10:1},packSize:1,maxPacks:1,priceCents:1000,shippingCents:300,taxCents:200,deliveredCents:1100,country:'BR',countryVerified:true}
+ const r=K.composition(lot,{R10:1})
+ assert.equal(r.deliveryConflict,true)
+ assert.equal(r.deliveryKnown,false)
+ assert.equal(r.merchandiseCents,1000)
+ assert.equal(r.costCents,1500)
+ const common={need:{R10:1},country:'BR',lots:[lot],deliveryEvidence:{manualLots:[lot]}}
+ const q=K.quoteEquipment({...common,budgetCents:1200})
+ assert.equal(q.pricedTypes,0)
+ assert.equal(q.totalCents,null)
+ assert.equal(q.verifiedDeliveredTotalCents,null)
+ assert.equal(q.portfolio.minimumCompleteCents,1500)
+ const pending=K.quoteEquipment({...common,budgetCents:1500})
+ assert.equal(pending.lines[0].choice.deliveryConflict,true)
+ assert.equal(pending.lines[0].choice.deliveredCents,null)
+ assert.equal(pending.deliveryPending,true)
+ assert.equal(pending.verifiedDeliveredTotalCents,null)
+ assert.equal(pending.totalCents,1500)
+ const fixed={...lot,deliveredCents:1500}
+ assert.equal(K.quoteEquipment({...common,lots:[fixed],deliveryEvidence:{manualLots:[fixed]},budgetCents:1500}).verifiedDeliveredTotalCents,1500)
+})
+
+test('manual landed-floor checks preserve explicit zero fees, pending unknowns and confirmed discounts',()=>{
+ const base={parts:{R10:1},priceCents:1000,shippingCents:300,taxCents:200,discountCents:100,discountApplied:true,shippingDiscountCents:50,shippingDiscountApplied:true}
+ const valid={...base,deliveredCents:1350}
+ assert.equal(K.composition(valid).costCents,1350)
+ assert.equal(K.composition(valid).deliveryKnown,true)
+ assert.equal(K.composition({...valid,deliveredCents:1400}).costCents,1400,'additional explicit charges remain possible')
+ assert.equal(K.composition({...valid,deliveredCents:1349}).deliveryConflict,true)
+ assert.equal(K.composition({...valid,discountApplied:false}).deliveryConflict,true)
+ assert.equal(K.composition({...valid,taxCents:null,deliveredCents:null}).deliveryKnown,false)
+ assert.equal(K.composition({...valid,taxCents:null,deliveredCents:1149}).deliveryConflict,true)
+ assert.equal(K.composition({...valid,shippingCents:null}).shippingConflict,true)
+ assert.equal(K.composition({...valid,discountCents:1001}).costCents,null)
+ assert.equal(K.composition({parts:{R10:1},priceCents:1000,shippingCents:0,taxCents:0,deliveredCents:1000}).deliveryKnown,true)
+ const lot={...valid,id:'12345678',name:'Resistor',variant:'10k',packSize:1,maxPacks:1,country:'BR',countryVerified:true}
+ const q=K.quoteEquipment({need:{R10:1},lots:[lot],country:'BR'})
+ assert.equal(q.totalCents,900,'a stale shipping discount does not block the merchandise estimate')
+ assert.equal(q.deliveryPending,true)
+ assert.equal(q.verifiedDeliveredTotalCents,null)
+})
+
+test('applied discounts require explicit cents and oversized or malformed charges never verify delivery',()=>{
+ const base={parts:{R10:1},priceCents:1000,shippingCents:0,taxCents:0,deliveredCents:1000}
+ for(const discountCents of [undefined,null,-1,0.5,1001]){
+  const r=K.composition({...base,discountApplied:true,discountCents})
+  assert.equal(r.priceConflict,true)
+  assert.equal(r.costCents,null)
+  assert.equal(r.deliveryKnown,false)
+ }
+ for(const extra of [{shippingDiscountApplied:true},{shippingCents:-1},{taxCents:-1},{deliveredCents:-1},{priceCents:1e12,shippingCents:1,taxCents:0,deliveredCents:null}]){
+  const r=K.composition({...base,...extra})
+  assert.equal(r.costCents,null)
+  assert.equal(r.deliveryKnown,false)
+ }
+ const r=K.composition({...base,discountApplied:true,discountCents:0,shippingDiscountApplied:true,shippingDiscountCents:0})
+ assert.equal(r.costCents,1000)
+ assert.equal(r.deliveryKnown,true)
+})

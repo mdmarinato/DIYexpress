@@ -5,8 +5,8 @@ const {searchUrl}=require('./search-url.js')
 const categories=fs.readFileSync(path.join(__dirname,'search-queries.txt'),'utf8').trim().split(/\r?\n/).map(s=>{
  const [group,pt,en]=s.split('|');return {group,pt,en}
 })
-const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=4
-const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis,packQuantityEvidence}=require('./offer-data.cjs')
+const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=9
+const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis,packQuantityEvidence,reconcileDelivered}=require('./offer-data.cjs')
 const {applyDestination,observeMarket,destinationSummary,guard:storeGuard,observeResponse}=require('./market-locale.cjs')
 const {parseTarget,relevantTitle,discoveryScore,chooseSku,inspectSku,selectedSkuEvidence,exactTitle}=require('./sku-target.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
@@ -35,7 +35,7 @@ function tidyProduct(x,group){
  const images=imagesFrom(x),date=clean(x.date,32)||new Date().toISOString(),price=explicitPrice(x.priceCandidates||x.price)
  const quality=normalizeQuality(x.quality,{source:x.quality?.source||'AliExpress visible listing',observedAt:x.quality?.observedAt||date});return {quality,searchPage:Number.isInteger(x.searchPage)&&x.searchPage>=1&&x.searchPage<=3?x.searchPage:1,id:String(x.id),title:clean(x.title||x.name,460),group:clean(group||x.group,100),image:images[0]||null,images,price,priceBasis:priceBasis(price),priceCents:parsePrice(price),date,country:knownCountry(x.country),countryVerified:x.countryVerified===true&&!!knownCountry(x.country)}
 }
-function summarizeExtraction(x){if(!x||typeof x!=='object')return null;return Object.fromEntries(['skuGroups','skuOptions','visibleQualityFields','visibleSpecifications','visibleDescription','visiblePriceFields'].filter(k=>Number.isInteger(x[k])&&x[k]>=0).map(k=>[k,Math.min(1000,x[k])]))}
+function summarizeExtraction(x){if(!x||typeof x!=='object')return null;return Object.fromEntries(['skuGroups','skuOptions','visibleQualityFields','visibleSpecifications','visibleDescription','visiblePriceFields','ambiguousPriceFields'].filter(k=>Number.isInteger(x[k])&&x[k]>=0).map(k=>[k,Math.min(1000,x[k])]))}
 function sanitizeOcrPriceEvidence(value){
  if(!value||!['observed','unavailable','ambiguous','not_found','failed'].includes(value.state))return null
  const out={state:value.state}
@@ -45,10 +45,10 @@ function sanitizeOcrPriceEvidence(value){
 }
 function tidyDetails(x){
  const date=clean(x.date,32)||new Date().toISOString()
- const price=explicitPrice(x.priceCandidates||x.price),images=imagesFrom(x)
+ const price=x.priceAmbiguous===true?'':explicitPrice(x.priceCandidates||x.price),images=imagesFrom(x)
  const current=normalizeOffer({targetEvidence:x.targetEvidence,variant:clean(x.selectedVariant,120)||null,variantEvidence:x.variantEvidence,priceEvidence:x.priceEvidence,quantityTexts:x.quantityTexts,stockTexts:x.stockTexts,selectedVariantImage:safeImage(x.selectedVariantImage),seller:clean(x.shop,100)||null,price,shippingText:x.shippingText,taxText:x.taxText,totalText:x.totalText,country:x.country,countryVerified:x.countryVerified},{date})
  const offers=Array.isArray(x.offers)?x.offers.slice(0,20).map(v=>normalizeOffer({...v,...(v.priceCents==null&&x.offers.length===1&&price&&!Object.hasOwn(v,'priceEvidence')?{price,priceEvidence:'display'}:{}),country:v.country||x.country,countryVerified:v.countryVerified===true||x.countryVerified===true},{date:v.date||date})): [current]
- const quality=normalizeQuality(x.quality,{source:x.quality?.source||'AliExpress visible product',observedAt:x.quality?.observedAt||date}),specifications=normalizeSpecifications(x.specifications);return {quality,collectorRevision:Number.isInteger(x.collectorRevision)?x.collectorRevision:null,ocrPriceEvidence:sanitizeOcrPriceEvidence(x.ocrPriceEvidence),description:clean(x.description,4000)||null,descriptionObservedAt:x.description?(clean(x.descriptionObservedAt,32)||date):null,selectedVariantImage:safeImage(x.selectedVariantImage),extractionEvidence:summarizeExtraction(x.extractionEvidence),targetEvidence:x.targetEvidence||null,targetResults:Array.isArray(x.targetResults)?x.targetResults.slice(-50):[],specifications,specificationsObservedAt:specifications.length?(clean(x.specificationsObservedAt,32)||date):null,name:clean(x.name,460),price,priceBasis:priceBasis(price),priceCents:parsePrice(price),shop:clean(x.shop,100),options:Array.isArray(x.options)?x.options.slice(0,35).map(v=>clean(v,120)).filter(Boolean):[],image:images[0]||null,images,date,offers,country:knownCountry(x.country),countryVerified:x.countryVerified===true&&!!knownCountry(x.country)}
+ const quality=normalizeQuality(x.quality,{source:x.quality?.source||'AliExpress visible product',observedAt:x.quality?.observedAt||date}),specifications=normalizeSpecifications(x.specifications);return {quality,collectorRevision:Number.isInteger(x.collectorRevision)?x.collectorRevision:null,priceAmbiguous:x.priceAmbiguous===true,ocrPriceEvidence:sanitizeOcrPriceEvidence(x.ocrPriceEvidence),description:clean(x.description,4000)||null,descriptionObservedAt:x.description?(clean(x.descriptionObservedAt,32)||date):null,selectedVariantImage:safeImage(x.selectedVariantImage),extractionEvidence:summarizeExtraction(x.extractionEvidence),targetEvidence:x.targetEvidence||null,targetResults:Array.isArray(x.targetResults)?x.targetResults.slice(-50):[],specifications,specificationsObservedAt:specifications.length?(clean(x.specificationsObservedAt,32)||date):null,name:clean(x.name,460),price,priceBasis:priceBasis(price),priceCents:parsePrice(price),shop:clean(x.shop,100),options:Array.isArray(x.options)?x.options.slice(0,35).map(v=>clean(v,120)).filter(Boolean):[],image:images[0]||null,images,date,offers,country:knownCountry(x.country),countryVerified:x.countryVerified===true&&!!knownCountry(x.country)}
 }
 function catalogFrom(db){
  const rows={}
@@ -62,11 +62,11 @@ function catalogFrom(db){
  for(const [id,v] of Object.entries(db.variants))if(idRE.test(id)&&!rows[id]&&Array.isArray(v)&&v.length)rows[id]={title:clean(v.at(-1)?.name,460),group:'Conferência manual',status:'historical'}
  return Object.entries(rows).map(([id,x])=>{
   const d=db.details[id]?tidyDetails(db.details[id]):null
-  const variants=Array.isArray(db.variants[id])?db.variants[id]:[]
+  const variants=Array.isArray(db.variants[id])?db.variants[id].map(v=>({...v,...reconcileDelivered({...v,priceCents:v.cents,priceBasis:'lot',priceEvidence:'manual'})})):[]
   const images=imagesFrom({images:[...(d?.images||[]),...(x.images||[])],image:d?.image||x.image})
   const current=(d?.offers||[]).slice();if(!current.some(o=>o.priceCents!=null)&&x.priceCents!=null)current.push(normalizeOffer({price:x.price,country:x.country,countryVerified:x.countryVerified},{date:x.date}))
   const offers=[...current,...variants.map(v=>normalizeOffer(v,{manual:true,date:v.date}))].filter(o=>o.priceCents!==null||o.shippingCents!==null||o.totalCents!==null)
-  const history=Array.isArray(db.history[id])?db.history[id]:[]
+  const history=Array.isArray(db.history[id])?db.history[id].map(v=>v&&typeof v==='object'?{...v,...reconcileDelivered(v)}:v):[]
   const offer=current.find(x=>x.priceCents!==null)||null
   return {...x,...d,price:d?.price||x.price||'',priceCents:d?.priceCents??x.priceCents??null,quoteEvidence:quoteEvidence({...x,...d,price:d?.price||x.price,offers}),quality:d?.quality||x.quality||null,image:images[0]||null,images,id,status:d?'read':x.status,variantStatus:variants.length?'verified':'unverified',priceSource:(d?.price||x.price)?'vitrine AliExpress':null,variants,offers,history,shippingCents:offer?.shippingCents??null,taxCents:offer?.taxCents??null,subtotalCents:offer?.subtotalCents??null,totalCents:offer?.totalCents??null}
  })
@@ -94,7 +94,7 @@ async function blocked(p,response){
  return storeGuard(p,{status:response?.status?.()})
 }
 function mergeMarketEvidence(observed={},prior={},country){
- const conflict=observed.countryObserved&&observed.countryObserved!==country
+ const conflict=observed.countryConflict===true||observed.countryObserved&&observed.countryObserved!==country
  return {...observed,countryVerified:!conflict&&(observed.countryVerified===true||prior.countryVerified===true&&(!prior.countryObserved||prior.countryObserved===country)),currencyObserved:!observed.currencyConflict&&(observed.currencyObserved===true||prior.currencyObserved===true)}
 }
 
@@ -110,44 +110,53 @@ function nextHref(current,href,expected){
   return stable(a)===stable(b)?b.href:null
  }catch{return null}
 }
-function nextControl({selector,pagination,expected}){
- const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'
+function nextControl({selector,pagination,expected,asElement=false,expectedControl=null}){
+ const visible=e=>!!e.getClientRects().length&&e.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&
+  !e.closest('[hidden],[aria-hidden="true"],[inert]')
+ const safeButton=e=>e.tagName==='BUTTON'&&!e.disabled&&!e.form&&!e.hasAttribute('form')&&!e.hasAttribute('formaction')&&e.type!=='reset'&&!e.closest('form,a,fieldset[disabled]')
  const label=e=>(e.getAttribute('aria-label')||e.getAttribute('title')||e.innerText||e.closest('[class*="pagination-next" i],[class*="pagination--next" i],[data-role="pagination-next"]')?.getAttribute('title')||'').trim()
+ const nextLabel=text=>/^(?:next(?: page)?|pr[oó]xim[ao](?: p[aá]gina)?|siguiente(?: p[aá]gina)?|p[aá]gina (?:siguiente|seguinte)|[›»>])$/i.test(text)||text===String(expected)
  const all=Array.from(document.querySelectorAll(selector))
  let candidates=all.map((e,index)=>({e,index})).filter(({e})=>{
-  if(!visible(e)||e.matches('[disabled],[aria-disabled="true"]')||/disabled/i.test(e.className)||e.closest('[class*="recommend" i],[class*="related" i],[class*="pagination-disabled" i],[aria-disabled="true"]'))return false
+  if(!e.isConnected||!visible(e)||Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!visible(child))||
+     e.matches('[disabled],[aria-disabled="true"]')||/disabled/i.test(e.className)||e.closest('[class*="recommend" i],[class*="related" i],[class*="pagination-disabled" i],[aria-disabled="true"],dialog,[role="dialog"],[class*="checkout" i],[class*="cart" i],[class*="account" i]'))return false
+  if(!e.matches('a[href]')&&!safeButton(e))return false
   if(e.matches('a[rel="next"]'))return true
   if(!e.closest(pagination))return false
-  const text=label(e)
-  return (!text&&!!e.closest('[class*="pagination-next" i],[class*="pagination--next" i],[data-role="pagination-next"]'))||/^(?:next(?: page)?|pr[oó]xim[ao](?: p[aá]gina)?|siguiente(?: p[aá]gina)?|p[aá]gina (?:siguiente|seguinte)|[›»>])$/i.test(text)||text===String(expected)
+  const text=label(e),shownText=e.innerText?.trim()||''
+  if(!e.matches('a[href]')&&shownText&&!nextLabel(shownText))return false
+  return (!text&&!!e.closest('[class*="pagination-next" i],[class*="pagination--next" i],[data-role="pagination-next"]'))||nextLabel(text)
  })
  const preferred=candidates.filter(({e})=>e.matches('a[rel="next"]')||label(e)!==String(expected))
  if(preferred.length)candidates=preferred
  if(candidates.length!==1)return null
  const {e,index}=candidates[0]
- return {index,label:label(e),href:e.matches('a[href]')?e.href:null,button:e.matches('button')}
+ const result={index,label:label(e),href:e.matches('a[href]')?e.href:null,button:safeButton(e)}
+ if(expectedControl&&Object.keys(result).some(k=>result[k]!==expectedControl[k]))return null
+ return asElement?e:result
 }
-async function collectSearchCards(p){
- return p.evaluate(()=>Array.from(document.links,a=>{
-    const u=new URL(a.href)
-    if(u.protocol!=='https:'||!/(^|\.)aliexpress\.com$/.test(u.hostname))return null
-    if(!a.getClientRects().length||getComputedStyle(a).visibility==='hidden'||a.closest('[class*="recommend" i],[class*="related" i]'))return null
+function searchCardSnapshot(){
+ return Array.from(document.links,a=>{
+    const visible=x=>!!x.getClientRects().length&&x.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&!x.closest('[class*="recommend" i],[class*="related" i],[hidden],[aria-hidden="true"],[inert]')
+    const readable=x=>visible(x)&&!Array.from(x.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!visible(child))
+    let u;try{u=new URL(a.href)}catch{return null}
+    if(u.protocol!=='https:'||u.username||u.password||u.port||!/(^|\.)aliexpress\.com$/.test(u.hostname)||!visible(a))return null
     const id=u.pathname.match(/^\/item\/(\d+)\.html$/)?.[1]
     if(!id)return null
-    const visible=x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden'&&!x.closest('[class*="recommend" i],[class*="related" i]')
     const card=a.closest('[data-role="product-card"],[class*="search-card-item"],[class*="product-card"],[class*="multi--container"]')
     let scope=a
     if(card){
      const ids=[...new Set(Array.from(card.querySelectorAll('a[href]'),x=>{try{const link=new URL(x.href);return link.protocol==='https:'&&/(^|\.)aliexpress\.com$/.test(link.hostname)?link.pathname.match(/^\/item\/(\d+)\.html$/)?.[1]:null}catch{return null}}).filter(Boolean))]
      if(ids.length===1&&ids[0]===id)scope=card
     }
-    const metric=s=>Array.from(scope.querySelectorAll(s)).filter(x=>visible(x)&&!x.closest('[class*="store"],[class*="seller"]')).flatMap(x=>[x.getAttribute('aria-label'),x.innerText]).filter(Boolean).slice(0,20)
+    const metric=s=>Array.from(scope.querySelectorAll(s)).filter(x=>readable(x)&&!x.closest('[class*="store"],[class*="seller"]')).flatMap(x=>[x.getAttribute('aria-label'),x.innerText]).filter(Boolean).slice(0,20)
     const quality={rating:metric('[class*="rating"],[class*="multi--star"],[class*="reviewer--star"],[data-role="product-rating"]'),reviews:metric('[class*="review-count"],[class*="reviewCount"],[class*="reviews"],[data-role="product-review-count"]'),sold:metric('[class*="sold"],[class*="trade"],[data-role="product-sold"]'),orders:metric('[class*="order-count"],[data-role="product-order-count"]')}
-    const img=scope.querySelector('img'),priceCandidates=Array.from(scope.querySelectorAll('[class*="price--current"],[class*="price-default--current"],[class*="price-sale"],[class*="salePrice"],[class*="price--sale"],[data-role="product-current-price"]')).filter(visible).map(x=>x.innerText).filter(Boolean)
-    const title=(img?.alt||a.title||a.innerText||'').replace(/\s+/g,' ').slice(0,460)
-    return {id,title,image:img?.currentSrc||img?.src||img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src'),priceCandidates,quality}
-   }).filter(x=>x&&x.id&&x.title.length>8))
+    const img=Array.from(scope.querySelectorAll('img')).find(visible),priceCandidates=Array.from(scope.querySelectorAll('[class*="price--current"],[class*="price-default--current"],[class*="price-sale"],[class*="salePrice"],[class*="price--sale"],[data-role="product-current-price"]')).filter(readable).map(x=>x.innerText).filter(Boolean)
+    const title=(img?.alt||a.title||(readable(a)?a.innerText:'')||'').replace(/\s+/g,' ').slice(0,460)
+    return {id,title,image:img?.currentSrc||img?.src||img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src')||null,priceCandidates,quality}
+   }).filter(x=>x&&x.id&&x.title.length>8)
 }
+async function collectSearchCards(p){return p.evaluate(searchCardSnapshot)}
 async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNavigate,continueSearch=async()=>true,originalUrl,resumeVerification=false,checkpoint}){
  // Resuming verification on a later result page restarts only this logical query;
  // do not relabel that later page as page one.
@@ -199,14 +208,120 @@ async function readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNaviga
   const href=next.href?nextHref(p.url(),next.href,pageNo+1):null
   if(next.href&&!href||!next.href&&!next.button)return rows
   await blocked(p,navigationFailure)
-  onSearchNavigate?.(pageNo+1,href===searchUrl(t.q)+'?page='+(pageNo+1))
   try{
-   if(href){const response=await p.goto(href,{waitUntil:'domcontentloaded',timeout:25000});await blocked(p,response);if(!sameSearchRoute(route,p.url())||pageNumber(p.url())!==pageNo+1)return rows}
-   else{const check=await p.evaluate(nextControl,{selector:NEXT,pagination:PAGINATION,expected:pageNo+1});if(!check||check.index!==next.index||check.label!==next.label||!check.button)return rows;await p.locator(NEXT).nth(next.index).click({timeout:2500});await blocked(p,navigationFailure)}
+   if(href){
+    const check=await p.evaluate(nextControl,{selector:NEXT,pagination:PAGINATION,expected:pageNo+1,expectedControl:next})
+    if(!check||nextHref(p.url(),check.href,pageNo+1)!==href)return rows
+    onSearchNavigate?.(pageNo+1,href===searchUrl(t.q)+'?page='+(pageNo+1))
+    const response=await p.goto(href,{waitUntil:'domcontentloaded',timeout:25000})
+    await blocked(p,response);if(!sameSearchRoute(route,p.url())||pageNumber(p.url())!==pageNo+1)return rows
+   }else{
+    // Bind the uniquely revalidated native button itself, not a locator
+    // index which may resolve to a different control after a DOM update.
+    const handle=await p.evaluateHandle(nextControl,{selector:NEXT,pagination:PAGINATION,expected:pageNo+1,expectedControl:next,asElement:true})
+    try{
+     const button=handle.asElement()
+     if(!button)return rows
+     onSearchNavigate?.(pageNo+1,false)
+     await button.click({timeout:2500})
+     await blocked(p,navigationFailure)
+    }finally{await handle.dispose()}
+   }
   }catch(e){if(['BLOQUEADO','VERIFICAR','Destino externo'].includes(e.message))throw e;return rows}
  }
  return rows
  }finally{p.off('response',navigationResponse)}
+}
+// Browser-only extractor: serializable and shared with the offline evidence tests.
+function productSnapshot(){
+    const visible=a=>!!a.getClientRects().length&&a.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&!a.closest('[class*="recommend" i],[class*="related" i],[class*="review-list" i],[aria-hidden="true"],[hidden],[inert],dialog,[role="dialog"],[class*="address" i],[class*="account" i],[class*="login" i]')
+    // A transparent child can still be included in innerText. Do not
+    // treat a hidden fragment as a confirmed price, specification or fee.
+    const readable=a=>visible(a)&&!Array.from(a.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&!visible(child))
+    const pick=(s,max=120)=>Array.from(document.querySelectorAll(s)).filter(readable).map(a=>a.getAttribute('title')||a.alt||a.innerText||Array.from(a.querySelectorAll('img')).find(visible)?.alt).filter(Boolean).slice(0,35).map(s=>s.trim().slice(0,max))
+    const picture=a=>a.currentSrc||a.src||a.getAttribute('data-src')||a.getAttribute('data-lazy-src')
+    const gallery=Array.from(document.querySelectorAll('[class*="gallery"] img,[class*="slider"] img,[class*="sku-item"] img')).filter(visible).map(picture).filter(Boolean)
+    const image=document.querySelector('meta[property="og:image"]')?.content||gallery[0]
+    const selectedMarkers=[...new Set(pick('[data-role="sku-option"][aria-selected="true"],[data-role="sku-option"][aria-checked="true"],[class*="sku-item"][aria-selected="true"],[class*="sku-item"][aria-checked="true"],[class*="sku-item--selected"],[class*="sku-item--active"],[class*="sku-property"] [aria-selected="true"],[class*="sku-property"] [aria-checked="true"]'))],selectedVariant=selectedMarkers.join(' / ')
+    // Pricing fields are evidence only in their rendered context. Do not
+    // prefer a title attribute or truncate away a visible qualification.
+    const currentPriceSelector='[class*="price--current"],[class*="price-default--current"],[class*="product-price-value"],[class*="product-price--current"],[data-role="product-current-price"],[data-testid="product-price"],[class*="price-current"],[class*="product-price"] [class*="current"],[itemprop="price"]'
+    const feeText=(selector,context,label)=>{
+     const values=new Set(),qualifier=/^(?:over\b|above\b|from\b|a partir de\b|desde\b|acima\b|mais de\b|minimum\b|m[ií]nimo\b|para (?:compras|pedidos)\b|(?:en|por) (?:compras|pedidos)\b|(?:for|on) (?:orders?|purchases?)\b|superior(?:es)?\b|per\b|por\b|\/|each\b|cada\b|estimated\b|estimad[oa]s?\b|calculad[oa]s?\b|calculated\b|depending\b|dependendo\b|if\b|when\b|se\b|si\b|only\b|somente\b|apenas\b|solo\b|eligible\b|condicionad[oa]\b|(?:R\$|BRL)\s*\d)/i
+     const adjacent=(el,dir)=>{
+      for(let n=el[dir];n;n=n[dir]){
+       const text=n.nodeType===3?n.textContent:n.nodeType===1&&readable(n)?n.innerText:''
+       if(!text?.trim())continue
+       // An independent current product price preceding a labelled fee is
+       // not a second fee amount. Unlabelled adjacent amounts remain unsafe.
+       if(dir==='previousSibling'&&n.nodeType===1&&n.matches(currentPriceSelector)&&/^(?:R\$|BRL)\s*\d+(?:[.,]\d{2})?$/i.test(text.trim()))return ''
+       return text.trim()
+      }
+      return ''
+     }
+     for(const field of document.querySelectorAll(selector)){
+      if(!readable(field))continue
+      let scope=field
+      // A broader, type-specific wrapper can contain the minimum-spend,
+      // destination, installment or other qualifier outside the amount.
+      for(let parent=field.parentElement,depth=0;parent&&depth<5&&!['BODY','HTML','MAIN'].includes(parent.tagName);parent=parent.parentElement,depth++)if(parent.matches(context))scope=parent
+      if(!readable(scope))return null
+      const text=(scope.innerText||'').replace(/\s+/g,' ').trim(),original=(field.innerText||'').trim()
+      if(!label.test(text)){if(label.test(original))return null;continue}
+      if(text.length>160||qualifier.test(adjacent(scope,'previousSibling'))||qualifier.test(adjacent(scope,'nextSibling')))return null
+      values.add(text)
+     }
+     return values.size===1?[...values][0]:null
+    }
+    const shippingText=feeText('[class*="shipping"] [class*="price"],[class*="delivery"] [class*="price"],[class*="shipping--info"],[class*="delivery--price"],[class*="shipping--content"],[class*="delivery--shipping"],[data-role="shipping-cost"]','[class*="shipping" i],[class*="delivery" i],[data-role="shipping-cost"]',/^(?:frete|env[ií]o|entrega|shipping|delivery|free\s+(?:shipping|delivery))\s*:?/i)
+    const taxText=feeText('[class*="tax"] [class*="price"],[class*="tax--info"],[class*="tax--price"],[class*="import-tax"]','[class*="tax" i]',/^(?:impostos?|tributos?|taxas?)\s*:?/i)
+    const totalText=feeText('[class*="total"] [class*="price"],[class*="total--price"],[class*="order-total"]','[class*="total" i]',/^total\s+/i)
+    const metric=s=>Array.from(document.querySelectorAll(s)).filter(readable).flatMap(a=>[a.getAttribute('aria-label'),a.innerText]).filter(Boolean).slice(0,20)
+    const quantityTexts=metric('[data-role="pack-quantity"],[data-role="product-pack-quantity"],[class*="pack--quantity"],[class*="product-pack-quantity"],[class*="sku--lot-size"],[class*="packageQuantity"],[class*="package-quantity"]')
+    for(const field of document.querySelectorAll('[data-role="pack-quantity"],[data-role="product-pack-quantity"],[class*="sku--lot-size"],[class*="product-pack-quantity"]'))if(readable(field)){
+     const text=field.innerText.trim()
+     if(/^\d{1,5}\s*(?:pcs?|pieces?|peças?|pçs?|unidades?|units?)$/i.test(text))quantityTexts.push('Package quantity: '+text)
+    }
+    const stockTexts=metric('[class*="quantity--stock"],[class*="inventory--available"],[data-role="variant-stock"],[class*="quantity--availability"]')
+    const quality={rating:metric('[class*="product-reviewer--rating"],[class*="reviewer--rating"],[class*="reviewer--star"],[class*="product-rating"],[data-role="product-rating"]'),reviews:metric('[class*="product-reviewer--reviews"],[class*="reviewer--reviews"],[class*="reviewer--reviewCount"],[class*="product-reviewer--review"],[data-role="product-review-count"]'),sold:metric('[class*="product-reviewer--sold"],[class*="reviewer--sold"],[class*="reviewer--trade"],[class*="product-sold"],[data-role="product-sold"]'),orders:metric('[class*="product-reviewer--order"],[class*="reviewer--order"],[class*="product-order-count"],[data-role="product-order-count"]'),sellerRating:metric('[class*="store--rating"],[class*="store-info--rating"],[class*="store-rating"],[data-role="seller-rating"]'),sellerPositivePercent:metric('[class*="store--positive"],[class*="store-info--positive"],[class*="store-positive"],[data-role="seller-positive-feedback"]')}
+    const specifications=Array.from(document.querySelectorAll('[class*="specification"] tr,[id*="specification"] tr,[data-role="product-specifications"] tr,[class*="specification"] [class*="row"],[class*="specification--prop"],[class*="product-specs"] tr,[class*="specification--list"] > li')).filter(readable).slice(0,50).map(row=>{const cells=Array.from(row.children).filter(readable);return cells.length===2?{name:cells[0].innerText,value:cells[1].innerText}:null}).filter(Boolean)
+    for(const spec of specifications)if(/^(?:pack(?:age)? (?:quantity|size|contents)|quantity per (?:pack|lot)|conteúdo (?:do pacote|da embalagem)|quantidade (?:por pacote|por lote|da embalagem|do pacote)|cantidad por paquete)$/i.test(spec.name.trim()))quantityTexts.push(spec.name+': '+spec.value)
+    const descriptionNodes=Array.from(document.querySelectorAll('[data-role="product-description"],[class*="product-description--content"],[class*="description--content"],#product-description')).filter(readable)
+    const description=descriptionNodes.filter(a=>!descriptionNodes.some(other=>other!==a&&a.contains(other))).map(a=>a.innerText).filter(Boolean).join(' ').slice(0,4000)
+    // Sites often render "from" and "/piece" outside the element
+    // containing the number. Read those adjacent qualifiers before pricing.
+    const neighbor=(e,dir)=>{
+     for(let node=e[dir];node;node=node[dir]){
+      const text=node.nodeType===3?node.textContent:node.nodeType===1&&visible(node)?node.innerText:null
+      // A separate SKU list containing only metric dimensions (3x5cm,
+      // 7x9cm) must not be misread as an installment count (3x BRL ...).
+      if(node.nodeType===1&&node.matches('[class*="sku-item--list"],[data-role="sku-group"]')&&readable(node)&&
+         /^(?:\s*\d{1,4}\s*[x×]\s*\d{1,4}\s*(?:cm|mm)\s*)+$/i.test(text))return ''
+      if(text?.trim())return text.trim()
+     }
+     return ''
+    }
+    const scopedPrice=a=>{
+     if(!readable(a)||a.closest('s,del,strike,[class*="coupon" i],[class*="shipping" i],[class*="delivery" i],[class*="discount" i],[class*="tax--" i],[class*="total--" i],[class*="installment" i],[class*="original-price" i],[class*="cart--" i]')||getComputedStyle(a).textDecorationLine.includes('line-through'))return ''
+     let suffix=''
+     let scope=null
+     for(let parent=a.parentElement,depth=0;parent&&depth<4&&!['BODY','HTML','MAIN'].includes(parent.tagName);parent=parent.parentElement,depth++)if(parent.matches?.('[class*="price" i],[data-role*="price" i],[data-testid*="price" i]'))scope=parent
+     // Unit/range/installment qualifiers often live beside an inner amount
+     // wrapper, rather than immediately beside the numeric span.
+     for(let node=a,depth=0;node&&depth<5&&!['BODY','HTML','MAIN'].includes(node.tagName);node=node.parentElement,depth++){
+      const before=neighbor(node,'previousSibling'),after=neighbor(node,'nextSibling')
+      if(/(?:^|\s)(?:save|discount|desconto|descuento|economize|frete|shipping|env[ií]o|coupon|cup[oó]n|cupom|tax|impostos?|total)\s*:?\s*$/i.test(before))return ''
+      if(/(?:^|\s)(?:from|starting (?:at|from)|a partir de|desde)\s*:?\s*$/i.test(before))return false
+      if(/^(?:[-–—]|to\b|a\b|até\b)\s*(?:R\$|BRL|\d)/i.test(after)||/^(?:\d+\s*[x×]|(?:in|em|en)\s+\d+\s*(?:[x×]|installments?|parcelas?|cuotas?)|monthly\b|mensal\b|mensual\b|installments?\b|parcelas?\b|cuotas?\b)/i.test(after))return false
+      const unit=/^(?:\/|per\b|por\b)/i.test(after)?after.replace(/^(?:per|por)\b/i,'/'):/^(?:each|cada)\b/i.test(after)?'/piece':''
+      if(unit){if(suffix&&suffix!==unit)return false;suffix=unit}
+      if(node===scope)break
+     }
+     return a.innerText+(suffix?' '+suffix:'')
+    }
+    const priceFields=Array.from(document.querySelectorAll(currentPriceSelector)).map(scopedPrice)
+    const ambiguousPriceFields=priceFields.filter(value=>value===false).length,priceAmbiguous=ambiguousPriceFields>0,prices=priceAmbiguous?[]:priceFields.filter(Boolean)
+    return {name:pick('h1',460)[0],description,stockTexts,quantityTexts,selectedMarkers,extractionEvidence:{visibleQualityFields:Object.values(quality).filter(a=>a.length).length,visibleSpecifications:specifications.length,visibleDescription:Number(!!description),visiblePriceFields:prices.length,ambiguousPriceFields},priceAmbiguous,priceCandidates:prices,options:pick('[class*="sku-item"] [title],[class*="sku-item"] img,[class*="sku-item--text"]'),shop:pick('[class*="store--name"],[class*="store-info--name"],[data-role="seller-name"]')[0],image,images:gallery,selectedVariant,shippingText,taxText,totalText,quality,specifications}
 }
 async function read(p,t,options={}){
  let navigationFailure=null
@@ -259,50 +374,7 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
   const u=await guard(p)
   if(t.id){
    if(u.pathname!='/item/'+t.id+'.html')continue
-   const info=await p.evaluate(()=>{
-    const visible=a=>!!a.getClientRects().length&&getComputedStyle(a).visibility!=='hidden'&&getComputedStyle(a).display!=='none'&&!a.closest('[class*="recommend" i],[class*="related" i],[class*="review-list" i],[aria-hidden="true"],[hidden],[inert],dialog,[role="dialog"],[class*="address" i],[class*="account" i],[class*="login" i]')
-    const pick=(s,max=120)=>Array.from(document.querySelectorAll(s)).filter(visible).map(a=>a.getAttribute('title')||a.alt||a.innerText||a.querySelector('img')?.alt).filter(Boolean).slice(0,35).map(s=>s.trim().slice(0,max))
-    const picture=a=>a.currentSrc||a.src||a.getAttribute('data-src')||a.getAttribute('data-lazy-src')
-    const gallery=Array.from(document.querySelectorAll('[class*="gallery"] img,[class*="slider"] img,[class*="sku-item"] img')).filter(visible).map(picture).filter(Boolean)
-    const image=document.querySelector('meta[property="og:image"]')?.content||gallery[0]
-    const selectedMarkers=[...new Set(pick('[data-role="sku-option"][aria-selected="true"],[data-role="sku-option"][aria-checked="true"],[class*="sku-item"][aria-selected="true"],[class*="sku-item"][aria-checked="true"],[class*="sku-item--selected"],[class*="sku-item--active"],[class*="sku-property"] [aria-selected="true"],[class*="sku-property"] [aria-checked="true"]'))],selectedVariant=selectedMarkers.join(' / ')
-    const one=(list,re)=>{const values=[...new Set(list.filter(x=>re.test(x)))];return values.length===1?values[0]:null}
-    const shippingText=one(pick('[class*="shipping"] [class*="price"],[class*="delivery"] [class*="price"],[class*="shipping--info"],[class*="delivery--price"],[class*="shipping--content"],[class*="delivery--shipping"],[data-role="shipping-cost"]'),/^(?:frete|env[ií]o|entrega|shipping|delivery|free\s+(?:shipping|delivery))\s*:?/i)
-    const taxText=one(pick('[class*="tax"] [class*="price"],[class*="tax--info"],[class*="tax--price"],[class*="import-tax"]'),/^(?:impostos?|tributos?|taxas?)\s*:?/i)
-    const totalText=one(pick('[class*="total"] [class*="price"],[class*="total--price"],[class*="order-total"]'),/^total\s+/i)
-    const metric=s=>Array.from(document.querySelectorAll(s)).filter(visible).flatMap(a=>[a.getAttribute('aria-label'),a.innerText]).filter(Boolean).slice(0,20)
-    const quantityTexts=metric('[data-role="pack-quantity"],[data-role="product-pack-quantity"],[class*="pack--quantity"],[class*="product-pack-quantity"],[class*="sku--lot-size"],[class*="packageQuantity"],[class*="package-quantity"]')
-    for(const field of document.querySelectorAll('[data-role="pack-quantity"],[data-role="product-pack-quantity"],[class*="sku--lot-size"],[class*="product-pack-quantity"]'))if(visible(field)){
-     const text=field.innerText.trim()
-     if(/^\d{1,5}\s*(?:pcs?|pieces?|peças?|pçs?|unidades?|units?)$/i.test(text))quantityTexts.push('Package quantity: '+text)
-    }
-    const stockTexts=metric('[class*="quantity--stock"],[class*="inventory--available"],[data-role="variant-stock"],[class*="quantity--availability"]')
-    const quality={rating:metric('[class*="product-reviewer--rating"],[class*="reviewer--rating"],[class*="reviewer--star"],[class*="product-rating"],[data-role="product-rating"]'),reviews:metric('[class*="product-reviewer--reviews"],[class*="reviewer--reviews"],[class*="reviewer--reviewCount"],[class*="product-reviewer--review"],[data-role="product-review-count"]'),sold:metric('[class*="product-reviewer--sold"],[class*="reviewer--sold"],[class*="reviewer--trade"],[class*="product-sold"],[data-role="product-sold"]'),orders:metric('[class*="product-reviewer--order"],[class*="reviewer--order"],[class*="product-order-count"],[data-role="product-order-count"]'),sellerRating:metric('[class*="store--rating"],[class*="store-info--rating"],[class*="store-rating"],[data-role="seller-rating"]'),sellerPositivePercent:metric('[class*="store--positive"],[class*="store-info--positive"],[class*="store-positive"],[data-role="seller-positive-feedback"]')}
-    const specifications=Array.from(document.querySelectorAll('[class*="specification"] tr,[id*="specification"] tr,[data-role="product-specifications"] tr,[class*="specification"] [class*="row"],[class*="specification--prop"],[class*="product-specs"] tr,[class*="specification--list"] > li')).filter(visible).slice(0,50).map(row=>{const cells=Array.from(row.children).filter(visible);return cells.length===2?{name:cells[0].innerText,value:cells[1].innerText}:null}).filter(Boolean)
-    for(const spec of specifications)if(/^(?:pack(?:age)? (?:quantity|size|contents)|quantity per (?:pack|lot)|conteúdo (?:do pacote|da embalagem)|quantidade (?:por pacote|por lote|da embalagem|do pacote)|cantidad por paquete)$/i.test(spec.name.trim()))quantityTexts.push(spec.name+': '+spec.value)
-    const descriptionNodes=Array.from(document.querySelectorAll('[data-role="product-description"],[class*="product-description--content"],[class*="description--content"],#product-description')).filter(visible)
-    const description=descriptionNodes.filter(a=>!descriptionNodes.some(other=>other!==a&&a.contains(other))).map(a=>a.innerText).filter(Boolean).join(' ').slice(0,4000)
-    // Sites often render "from" and "/piece" outside the element
-    // containing the number. Read those adjacent qualifiers before pricing.
-    const neighbor=(e,dir)=>{
-     for(let node=e[dir];node;node=node[dir]){
-      const text=node.nodeType===3?node.textContent:node.nodeType===1&&visible(node)?node.innerText:null
-      if(text?.trim())return text.trim()
-     }
-     return ''
-    }
-    const scopedPrice=a=>{
-     if(!visible(a)||a.closest('s,del,strike,[class*="coupon" i],[class*="shipping" i],[class*="delivery" i],[class*="discount" i],[class*="tax--" i],[class*="total--" i],[class*="installment" i],[class*="original-price" i],[class*="cart--" i]')||getComputedStyle(a).textDecorationLine.includes('line-through'))return ''
-     const before=neighbor(a,'previousSibling'),after=neighbor(a,'nextSibling')
-     if(/(?:^|\s)(?:from|a partir de|desde|save|discount|desconto|descuento|economize|frete|shipping|env[ií]o|coupon|cup[oó]n|cupom|tax|impostos?|total)\s*:?\s*$/i.test(before))return ''
-     if(/^(?:[-–—]|to\b|a\b|até\b)\s*(?:R\$|BRL|\d)/i.test(after))return ''
-     if(/^(?:\/|per\b|por\b)/i.test(after))return a.innerText+' '+after.replace(/^(?:per|por)\b/i,'/')
-     if(/^(?:each|cada)\b/i.test(after))return a.innerText+' /piece'
-     return a.innerText
-    }
-    const prices=Array.from(document.querySelectorAll('[class*="price--current"],[class*="price-default--current"],[class*="product-price-value"],[class*="product-price--current"],[data-role="product-current-price"],[data-testid="product-price"],[class*="price-current"],[class*="product-price"] [class*="current"],[itemprop="price"]')).map(scopedPrice).filter(Boolean)
-    return {name:pick('h1',460)[0],description,stockTexts,quantityTexts,selectedMarkers,extractionEvidence:{visibleQualityFields:Object.values(quality).filter(a=>a.length).length,visibleSpecifications:specifications.length,visibleDescription:Number(!!description),visiblePriceFields:prices.length},priceCandidates:prices,options:pick('[class*="sku-item"] [title],[class*="sku-item"] img,[class*="sku-item--text"]'),shop:pick('[class*="store--name"],[class*="store-info--name"],[data-role="seller-name"]')[0],image,images:gallery,selectedVariant,shippingText,taxText,totalText,quality,specifications}
-   })
+   const info=await p.evaluate(productSnapshot)
    if(info.name&&(info.price||explicitPrice(info.priceCandidates)||i>=8)){
     const sku=await inspectSku(p),allOptions=sku.groups.flat(),selection=selectedSkuEvidence(sku)
     info.extractionEvidence=info.extractionEvidence||{};info.extractionEvidence.skuGroups=sku.groups.length;info.extractionEvidence.skuOptions=allOptions.length
@@ -331,17 +403,22 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
      if(fixed){info.selectedVariant=clean(info.name,120);info.variantEvidence='fixed'}else targetEvidence={...targetEvidence,status:'unresolved',selectedVariant:null}
     }
     if(!selectedComplete)info.stockTexts=[]
-    const visiblePrice=explicitPrice(info.priceCandidates||info.price)
+    const visiblePrice=info.priceAmbiguous===true?'':explicitPrice(info.priceCandidates||info.price)
+    const numericFields=(Array.isArray(info.priceCandidates)?info.priceCandidates:[info.price]).filter(value=>typeof value==='string'&&/\d/.test(value)).length
+    if(!visiblePrice&&numericFields){
+     info.priceAmbiguous=true
+     info.extractionEvidence.ambiguousPriceFields=Math.max(info.extractionEvidence.ambiguousPriceFields||0,numericFields)
+    }
     const correctTarget=!t.target?.signature||['matched','already_selected','fixed_listing'].includes(targetEvidence?.status)
     info.priceEvidence=visiblePrice&&(selectedComplete||fixed)&&correctTarget?'variant':'display'
     // Observe a stable full selection/price snapshot across polls and allow
     // deferred store warnings to render before accepting it. No extra
     // navigation, link click or network fetch is made during these checks.
-    const snapshot=JSON.stringify([info.selectedVariant,info.priceEvidence,visiblePrice,info.quantityTexts,info.stockTexts,info.selectedVariantImage])
+    const snapshot=JSON.stringify([info.selectedVariant,info.priceEvidence,visiblePrice,info.priceAmbiguous===true,info.extractionEvidence.ambiguousPriceFields||0,info.quantityTexts,info.stockTexts,info.selectedVariantImage])
     stableSnapshots=snapshot===lastSnapshot?stableSnapshots+1:1;lastSnapshot=snapshot
     if(i<2||stableSnapshots<2)continue
     await guard(p)
-    if(!visiblePrice){
+    if(!visiblePrice&&!info.priceAmbiguous){
      const {readVisiblePriceCrop}=require('./offer-crop.cjs')
      info.ocrPriceEvidence=await readVisiblePriceCrop(p,{guard:()=>guard(p)})
      await guard(p)
@@ -350,7 +427,7 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
     // page can replace its header while the SKU and price are settling.
     if(requested&&verified){
      const current=await observeMarket(p,destination,postal)
-     if(current.currencyConflict||current.postalConflict||(current.countryObserved&&current.countryObserved!==destination)){
+     if(current.countryConflict||current.currencyConflict||current.postalConflict||(current.countryObserved&&current.countryObserved!==destination)){
       verified=false
       onMarket?.({...current,destinationVerified:false})
      }
@@ -417,6 +494,8 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
   if(render&&!checkpointOnly){
    const template=fs.readFileSync(path.join(__dirname,'dashboard-template.html'),'utf8')
    let html=template.replace('/*DADOS*/',()=>JSON.stringify(catalog()).replaceAll('<','\\u003c'))
+   if(html.includes('/*COUPONRULES*/')){const source=fs.readFileSync(path.join(__dirname,'coupon-rules.js'),'utf8');html=html.replace('/*COUPONRULES*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
+   if(html.includes('/*POSTALFORMAT*/')){const source=fs.readFileSync(path.join(__dirname,'postal-format.js'),'utf8');html=html.replace('/*POSTALFORMAT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    if(html.includes('/*SEARCHURL*/')){const source=fs.readFileSync(path.join(__dirname,'search-url.js'),'utf8');html=html.replace('/*SEARCHURL*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    if(html.includes('/*OPTIMIZER*/')){const source=fs.readFileSync(path.join(__dirname,'optimizer.js'),'utf8');html=html.replace('/*OPTIMIZER*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
    if(html.includes('/*BOM*/')){const source=fs.readFileSync(path.join(__dirname,'bom.js'),'utf8');html=html.replace('/*BOM*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
@@ -688,7 +767,10 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
  function recordVariant(id,record){
   if(!idRE.test(String(id))||!record||!clean(record.name,120)||!Number.isSafeInteger(record.cents)||record.cents<=0||record.cents>MAX_CENTS||!Number.isSafeInteger(record.quantity)||record.quantity<1||record.quantity>100000)throw Error('Confira anúncio, variante, quantidade e preço.')
   for(const key of ['shippingCents','taxCents','totalCents'])if(record[key]!==null&&record[key]!==undefined&&(!Number.isSafeInteger(record[key])||record[key]<(key==='totalCents'?1:0)||record[key]>MAX_CENTS))throw Error('Confira o frete e o total entregue.')
-  const variant={name:clean(record.name,120),cents:record.cents,quantity:record.quantity,seller:clean(record.seller,100)||null,shippingCents:record.shippingCents??null,taxCents:record.taxCents??null,totalCents:record.totalCents??null,date:new Date().toISOString(),source:'conferência manual',country:knownCountry(record.country),countryVerified:record.countryVerified===true&&!!knownCountry(record.country)}
+  if(record.discountCents!=null&&(!Number.isSafeInteger(record.discountCents)||record.discountCents<0||record.discountCents>record.cents)||record.discountApplied!=null&&typeof record.discountApplied!=='boolean'||record.discountApplied===true&&record.discountCents==null)throw Error('Confira o desconto aplicado.')
+  const delivery=reconcileDelivered({...record,priceCents:record.cents,priceBasis:'lot',priceEvidence:'manual'})
+  if(delivery.deliveryConflict)throw Error('Total entregue menor que o subtotal e os encargos conhecidos; confira os valores.')
+  const variant={name:clean(record.name,120),cents:record.cents,quantity:record.quantity,seller:clean(record.seller,100)||null,shippingCents:record.shippingCents??null,taxCents:record.taxCents??null,discountCents:record.discountCents??null,discountApplied:record.discountApplied===true,totalCents:delivery.totalCents,date:new Date().toISOString(),source:'conferência manual',country:knownCountry(record.country),countryVerified:record.countryVerified===true&&!!knownCountry(record.country)}
   const list=db.variants[id]||[]
   db.variants[id]=[...list.filter(x=>x.name!==variant.name||x.quantity!==variant.quantity||(x.country??null)!==variant.country),variant].slice(-50)
   appendHistory(db.history,id,normalizeOffer(variant,{manual:true,date:variant.date}));save();return variant
@@ -709,4 +791,4 @@ async function run(){
  finally{clearInterval(timer);rl.close()}
 }
 if(require.main===module)run().catch(e=>{console.error(terminalMessage(failureCode(e)));process.exitCode=1})
-module.exports={terminalMessage,mergeMarketEvidence,managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog}
+module.exports={terminalMessage,mergeMarketEvidence,managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog,productSnapshot,searchCardSnapshot,nextControl}

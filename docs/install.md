@@ -20,11 +20,27 @@ Keep `src/app-state.json` and `src/progress.json` private. These files hold loca
 ### Offline and manual review
 
 - Open Dashboard.html directly to work without the server. Offline inventory stays in browser local storage when available; export CSV to keep a copy. Select Export → PDF / Print in the quick results and choose Save as PDF in the browser print dialog; the report retains the component images, listing/search URLs, counts and indicative totals.
-- The desktop [cart and coupon review](checkout.md) requires a manual login. It can add a single verified pack after explicit approval, test pasted codes and compare the active total against your cap. Confirm quantities and seller in the store. The legacy CLI remains in `src/cart.cjs`; it does not repeat clicks for multiple packs.
+- The desktop [cart and coupon review](checkout.md) requires a manual login. It can add a single verified pack after explicit approval, test pasted codes and compare the active total against your cap. Confirm quantities and seller in the store. The legacy CLI remains in `src/cart.cjs`; it uses the same guarded exact-variant, one-pack, BRL-price review before a single explicitly authorized add. Older plans without a structured variant field are manual-review-only; re-export a checked offer for the exact field. It does not repeat clicks for multiple packs or continue through a marketplace block.
+
+## Linux x64
+
+For a local build from a clean Git checkout, install Node.js 20 or later, Python 3.11 or later, Rust via rustup and a C linker. Run these commands from the repository root. The build uses the Rust toolchain pinned in the gateway directory.
+
+```sh
+npm --prefix src ci --ignore-scripts
+npm --prefix src run build
+(cd mobile-gateway && cargo build --release --locked)
+mkdir -p mobile-gateway/bin
+cp mobile-gateway/target/release/diyexpress-mobile mobile-gateway/bin/
+node src/launcher.cjs --verify
+node src/launcher.cjs
+```
+
+Open the desktop address printed by the launcher. The paired browser view uses the separate mobile address. Both are loopback-only by default. Exit from the desktop before starting another copy. Install Chrome or Chromium and set `CHROME_PATH` to its absolute path for browser-assisted searches. If using a locally built Linux ZIP, extract the entire archive, restore execute permission with `chmod +x mobile-gateway/bin/diyexpress-mobile` if necessary and run the last two commands inside the extracted folder. The published Windows ZIP uses a different native binary.
 
 ## Verify and package
 
-With Node.js 20+ and Python 3:
+With Node.js 20+, Python 3.11+ and the native gateway built for your platform, run the following from the repository root.
 
 ```sh
 cd src
@@ -35,7 +51,7 @@ cd ..
 python scripts/package.py dist
 ```
 
-Packaging also requires the native gateway. In `mobile-gateway`, run `cargo build --release --locked` with the pinned toolchain and copy the resulting `target/release/diyexpress-mobile` (with `.exe` on Windows) into `mobile-gateway/bin/` before running the packaging command. Build Windows distributions on Windows.
+Packaging also requires the native gateway. In `mobile-gateway`, run `cargo build --release --locked` with the pinned toolchain and copy the resulting `target/release/diyexpress-mobile` (with `.exe` on Windows) into `mobile-gateway/bin/` before running the packaging command. Build Windows distributions on Windows. Verify the Linux x64 ZIP against the same clean checkout with `python3 scripts/verify-package.py dist/DIYexpress-4.0.1.zip --platform linux`.
 
 When assembling a Windows archive on a different host, put the verified Windows x64 gateway in `mobile-gateway/bin/diyexpress-mobile.exe` and run `python scripts/package.py dist --platform windows`. Check the result with `python scripts/verify-package.py dist/DIYexpress-4.0.1.zip`.
 

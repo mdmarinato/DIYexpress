@@ -161,3 +161,140 @@ test('unrelated external iframe text is not accepted as a store traffic notice',
   assert.equal(await trafficBlocked(p),false)
  })
 })
+
+// Synthetic browser boundary: execute the actual serializable summary reader
+// without accessing a real marketplace, address, or account.
+function syntheticSummary(rows){
+ const vm=require('node:vm')
+ function element(text,flags={}){
+  return {innerText:text,getClientRects:()=>[{}],checkVisibility:()=>!flags.transparent,
+   closest:s=>flags.hidden&&s.includes('[aria-hidden="true"]')?{}:null,querySelector:()=>null,
+   getAttribute:()=>null,querySelectorAll:s=>s==='*'&&flags.fragment?[element(text,{transparent:true})]:[]}
+ }
+ const none={count:async()=>0}
+ return {getByRole:()=>none,getByText:()=>none,locator:selector=>selector.includes('#switcher-info:visible')?
+  {evaluateAll:async fn=>vm.runInNewContext('('+fn.toString()+')(elements)',{elements:rows.map(([text,flags])=>element(text,flags)),getComputedStyle:()=>({visibility:'visible'})},{timeout:1000})}:none}
+}
+test('visible delivery summary cannot be established by transparent or hidden textual evidence',async()=>{
+ const {observeMarket}=require('./market-locale.cjs')
+ for(const flags of [{transparent:true},{hidden:true},{fragment:true}]){
+  const result=await observeMarket(syntheticSummary([['Brazil BRL 87654-321',flags]]),'BR','87654321')
+  assert.equal(result.countryVerified,false,JSON.stringify(flags))
+  assert.equal(result.currencyObserved,false)
+  assert.equal(result.postal,'not_applied')
+ }
+ const visible=await observeMarket(syntheticSummary([['Brazil BRL 87654-321',{}]]),'BR','87654321')
+ assert.equal(visible.countryVerified,true)
+ assert.equal(visible.currencyObserved,true)
+ assert.equal(visible.postal,'applied')
+})
+test('conflicting displayed country, postal or currency cannot inherit prior confirmation',async()=>{
+ const {observeMarket,observePostal}=require('./market-locale.cjs'),{mergeMarketEvidence}=require('./crawler.cjs')
+ const twoCountries=syntheticSummary([['Brazil BRL 87654-321',{}],['United States BRL 87654-321',{}]])
+ const observed=await observeMarket(twoCountries,'BR','87654321')
+ assert.equal(observed.countryConflict,true)
+ assert.equal(mergeMarketEvidence(observed,{countryObserved:'BR',countryVerified:true,currencyObserved:true},'BR').countryVerified,false)
+ const twoCodes=syntheticSummary([['Brazil BRL 87654-321',{}],['87654-320',{}]])
+ assert.equal(await observePostal(twoCodes,'BR','87654321',{headerOnly:true}),'not_applied')
+ const twoCurrencies=await observeMarket(syntheticSummary([['Brazil BRL USD 87654-321',{}]]),'BR','87654321')
+ assert.equal(twoCurrencies.currencyConflict,true)
+ assert.equal(mergeMarketEvidence(twoCurrencies,{currencyObserved:true},'BR').currencyObserved,false)
+})
+
+test('controlled Chromium delivery summary rejects hidden text and explicit conflicting locales',{skip:!chromium},async()=>{
+ const {observeMarket,observePostal,verifyDestination}=require('./market-locale.cjs')
+ await fixture('',async page=>{
+  await page.goto('https://pt.aliexpress.com/')
+  for(const html of [
+   '<div style="opacity:0"><div id="switcher-info">Brazil BRL 87654-321</div></div>',
+   '<div id="switcher-info"><span style="opacity:0">Brazil BRL 87654-321</span></div>',
+   '<div id="switcher-info" aria-hidden="true">Brazil BRL 87654-321</div>'
+  ]){
+   await page.setContent(html)
+   const r=await observeMarket(page,'BR','87654321')
+   assert.equal(r.countryVerified,false);assert.equal(r.currencyObserved,false);assert.equal(r.postal,'not_applied')
+  }
+  await page.setContent('<div data-role="switcher-info">Brazil BRL 87654-321</div><div data-role="switcher-info">United States BRL 87654-321</div><button onclick="window.opened=true">EN/BRL</button>')
+  const conflict=await verifyDestination(page,'BR','87654321')
+  assert.equal(conflict.countryConflict,true);assert.equal(conflict.countryVerified,false)
+  assert.equal(await page.evaluate(()=>window.opened===true),false)
+  await page.setContent('<div id="switcher-info">Brazil BRL 87654-321</div><div data-role="switcher-info">87654-320</div>')
+  assert.equal(await observePostal(page,'BR','87654321',{headerOnly:true}),'not_applied')
+  await page.setContent('<div id="switcher-info">Brazil BRL 87654-321</div>')
+  assert.equal((await observeMarket(page,'BR','87654321')).postal,'applied')
+ })
+})
+
+test('locale action control and selected-label evidence require actual rendered controls',async()=>{
+ const vm=require('node:vm'),{uniqueVisible,selectedLabel,exactOptions}=require('./market-locale.cjs')
+ function control(text,flags={}){
+  const element={
+   tagName:flags.select?'SELECT':'BUTTON',innerText:text,value:flags.value,
+   selectedOptions:flags.select?[{textContent:text,disabled:!!flags.disabledOption,hidden:!!flags.hiddenOption,closest:()=>null}]:[],
+   getClientRects:()=>[{}],checkVisibility:()=>!flags.transparent,closest:s=>flags.hidden&&s.includes('[aria-hidden="true"]')?{}:null,
+   querySelectorAll:s=>s==='*'&&flags.fragment?[{innerText:text,textContent:text,checkVisibility:()=>false,getClientRects:()=>[{}],closest:()=>null}]:[],
+   getAttribute:()=>null
+  }
+  return {isVisible:async()=>true,isEnabled:async()=>true,innerText:async()=>text,
+   evaluate:async fn=>vm.runInNewContext('('+fn.toString()+')(element)',{element,getComputedStyle:()=>({visibility:'visible'})},{timeout:1000})}
+ }
+ const fixture=(...controls)=>({count:async()=>controls.length,nth:i=>controls[i],evaluateAll:async(fn,hits)=>fn(controls.map(()=>({contains:()=>false})),hits),locator(){return this}})
+ const hidden=control('Brasil',{transparent:true})
+ assert.equal(await uniqueVisible(fixture(hidden)),null)
+ assert.equal(await uniqueVisible(fixture(control('Save',{fragment:true}))),null)
+ assert.equal(await selectedLabel(hidden),'')
+ assert.equal(await selectedLabel(control('BRL',{hidden:true})), '')
+ assert.equal(await selectedLabel(control('BRL',{fragment:true})), '')
+ assert.equal(await selectedLabel(control('BRL',{select:true,hiddenOption:true})), '')
+ assert.equal(await selectedLabel(control('BRL',{select:true,disabledOption:true})), '')
+ const good=control('Brasil')
+ assert.equal(await uniqueVisible(fixture(hidden,good)),good)
+ assert.equal(await selectedLabel(good),'Brasil')
+ assert.equal(await selectedLabel(control('BRL',{select:true})),'BRL')
+ const exact=control('87654-321 Example')
+ assert.equal((await exactOptions(fixture(control('87654-321 Example',{transparent:true})),null,s=>s.startsWith('87654-321'))).option,null)
+ assert.equal((await exactOptions(fixture(control('87654-321 Example',{fragment:true})),null,s=>s.startsWith('87654-321'))).option,null)
+ assert.equal((await exactOptions(fixture(exact),null,s=>s.startsWith('87654-321'))).option,exact)
+})
+
+test('controlled Chromium locale actions refuse hidden exact options and selected labels',{skip:!chromium},async()=>{
+ const {uniqueVisible,selectedLabel,exactOptions}=require('./market-locale.cjs')
+ await fixture('',async page=>{
+  await page.goto('https://pt.aliexpress.com/')
+  await page.setContent('<button id="hidden" style="opacity:0">Save</button><button id="fragment"><span style="opacity:0">Save</span></button><button id="good">Save</button><select id="select"><option hidden selected>BRL</option></select><div role="listbox"><button role="option" style="opacity:0">87654-321 Example</button><button role="option" id="hiddenfragment"><span style="opacity:0">87654-321 Example</span></button><button role="option" id="other">87654-320 Nearby</button></div>')
+  assert.equal(await (await uniqueVisible(page.locator('#hidden,#fragment,#good'))).getAttribute('id'),'good')
+  assert.equal(await selectedLabel(page.locator('#hidden')),'')
+  assert.equal(await selectedLabel(page.locator('#fragment')),'')
+  assert.equal(await selectedLabel(page.locator('#select')),'')
+  const match=t=>t.startsWith('87654-321')
+  assert.equal((await exactOptions(page,page.locator('[role="listbox"]'),match)).option,null)
+  await page.locator('#hiddenfragment span').evaluate(e=>e.style.opacity='1')
+  assert.equal(await (await exactOptions(page,page.locator('[role="listbox"]'),match)).option.getAttribute('id'),'hiddenfragment')
+ })
+})
+
+test('explicit ISO currency changes beyond the old short list invalidate prior BRL evidence',async()=>{
+ const {observeMarket,currencyMatches}=require('./market-locale.cjs'),{mergeMarketEvidence}=require('./crawler.cjs')
+ for(const currency of ['CHF','SEK','AED','NZD','KRW','ZAR','EN/chf','€','£','US$']){
+  const result=await observeMarket(syntheticSummary([['Brazil '+currency+' 87654-321',{}]]),'BR','87654321')
+  assert.equal(result.currencyConflict,true,currency)
+  assert.equal(mergeMarketEvidence(result,{currencyObserved:true},'BR').currencyObserved,false,currency)
+ }
+ for(const label of ['BRL CHF','BRL (Swiss Franc CHF)','BRL chf','BRL €','R$ BRL USD'])assert.equal(currencyMatches(label),false,label)
+ for(const label of ['BRL','R$','R$ BRL','BRL (Brazilian Real)','Real brasileiro (BRL)'])assert.equal(currencyMatches(label),true,label)
+ const valid=await observeMarket(syntheticSummary([['Brazil BRL all deliveries 87654-321',{}]]),'BR','87654321')
+ assert.equal(valid.currencyObserved,true)
+ assert.notEqual(valid.currencyConflict,true,'ordinary lowercase words must not masquerade as an ISO code')
+})
+test('controlled Chromium contradictory currency selection cannot save destination',{skip:!chromium},async()=>{
+ const {applyDestination,observeMarket}=require('./market-locale.cjs')
+ const html='<div id="switcher-info">Brazil CHF</div><dialog open><label for="country">Country</label><select id="country"><option value="BR">Brazil</option></select><label for="currency">Currency</label><select id="currency"><option value="CHF">CHF</option><option value="BRL">BRL (CHF)</option></select><button onclick="window.saved=true">Save</button></dialog>'
+ await fixture(html,async page=>{
+  await page.goto('https://pt.aliexpress.com/')
+  assert.equal((await observeMarket(page,'BR')).currencyConflict,true)
+  const outcome=await applyDestination(page,{country:'BR'})
+  assert.equal(outcome.currencyObserved,false)
+  assert.equal(await page.locator('#currency').inputValue(),'CHF')
+  assert.equal(await page.evaluate(()=>window.saved===true),false)
+ })
+})

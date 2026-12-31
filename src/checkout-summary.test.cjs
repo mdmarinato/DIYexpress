@@ -56,3 +56,20 @@ test('ambiguous totals, payment plans, conditional discounts and non-BRL amounts
   '<div class="order-summary"><div>Total R$ 99999999999999999</div></div>'
  ])assert.deepEqual(await read(html),empty)
 })
+
+test('real DOM: nested conditional amounts are not unconditional totals or free shipping',{skip:!chrome},async t=>{
+ const read=await fixture(t)
+ for(const [offer,condition] of [
+  ['Free shipping','over BRL 50'],
+  ['Frete grátis','para pedidos acima de R$ 50'],
+  ['Envío gratis','en compras superiores a BRL 50'],
+ ]){
+  assert.deepEqual(await read(`<aside class="order-summary"><h2>Order summary</h2>
+    <div><div>${offer}</div><small>${condition}</small></div>
+    <div>Subtotal BRL 20.00</div><div>Tax BRL 0.00</div><div>Total BRL 20.00</div></aside>`),
+    {...empty,subtotal:2000,tax:0,total:2000})
+ }
+ assert.deepEqual(await read('<div class="summary"><div><div>Total BRL 10</div><small>per month</small></div></div>'),empty)
+ assert.deepEqual(await read('<div class="summary"><dl><dt>Shipping</dt><dd><div>Free shipping</div><small>over BRL 50</small></dd><dt>Total</dt><dd>BRL 20.00</dd></dl></div>'),{...empty,total:2000})
+ assert.deepEqual(await read('<div class="summary"><div><span>Shipping</span><div>Free shipping</div></div><p>Total BRL 20.00</p></div>'),{...empty,shipping:0,total:2000})
+})

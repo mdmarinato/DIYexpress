@@ -300,3 +300,43 @@ test('a persisted store block survives process restart; no new search or retry u
   assert.equal(createCrawler({file:path.join(dir,'progress.json'),render:false,delay:0,reader}).status().state,'idle')
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 })
+
+test('manual quote persistence rejects a contradiction without changing prior saved state',()=>{
+ const [c,dir]=make({}),id='12345678'
+ try{
+  const base={name:'10 pcs',quantity:10,cents:1000,shippingCents:300,taxCents:200,country:'BR',countryVerified:true}
+  c.recordVariant(id,{...base,totalCents:1500})
+  const original=fs.readFileSync(path.join(dir,'progress.json'),'utf8')
+  assert.throws(()=>c.recordVariant(id,{...base,totalCents:1499}),/Total entregue/)
+  assert.equal(fs.readFileSync(path.join(dir,'progress.json'),'utf8'),original)
+  assert.equal(c.catalog().find(x=>x.id===id).offers.find(o=>o.priceEvidence==='manual').totalCents,1500)
+  c.db.variants[id][0].totalCents=1100
+  c.db.history[id][0].totalCents=1100
+  const legacy=c.catalog().find(x=>x.id===id)
+  assert.equal(legacy.variants[0].totalCents,null)
+  assert.equal(legacy.offers.find(o=>o.priceEvidence==='manual').totalCents,null)
+  assert.equal(legacy.history[0].totalCents,null)
+  assert.equal(legacy.history[0].observedTotalCents,1100)
+  assert.equal(c.db.variants[id][0].totalCents,1100,'do not mutate historical stored evidence')
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+})
+
+test('product reader keeps conflicting numeric price pending and never invokes OCR fallback',async()=>{
+ const crop=require('./offer-crop.cjs'),original=crop.readVisiblePriceCrop,{read}=require('./crawler.cjs')
+ const page=fixture(),baseEval=page.evaluate
+ let attempted=0
+ crop.readVisiblePriceCrop=async()=>{attempted++;return {state:'observed',priceCents:500,confidence:99}}
+ page.evaluate=async(fn,args)=>{
+  if(fn.name==='productSnapshot')return {name:'Resistor 10K',price:'R$ 5,00',priceCandidates:['R$ 5,00','USD 2.00'],extractionEvidence:{visiblePriceFields:2}}
+  if(fn.name==='skuSnapshot')return {groups:[[{label:'10K 10pcs',selected:true,disabled:false}]],overflow:false}
+  return baseEval(fn,args)
+ }
+ try{
+  const result=await read(page,{id:'12345678'})
+  assert.equal(result.priceCents,null)
+  assert.equal(result.priceAmbiguous,true)
+  assert.equal(result.extractionEvidence.ambiguousPriceFields,2)
+  assert.equal(result.ocrPriceEvidence,null)
+  assert.equal(attempted,0)
+ }finally{crop.readVisiblePriceCrop=original}
+})

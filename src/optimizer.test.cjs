@@ -148,3 +148,44 @@ test('descontos de frete apenas confirmados e reserva independente opcional',()=
  const b=solve(['Filtro'],{budgetCents:100000,lots:[lot('frete',parts,10000,{shippingCents:2000,taxCents:0,shippingDiscountCents:1000})]}).best
  assert.equal(b.costCents,12000)
 })
+
+test('an explicit delivered total cannot undercut already-known charges',()=>{
+ const n='Filtro',parts=O.needFor([n],'serial')
+ const base={shippingCents:300,taxCents:200}
+ const check=(extra)=>solve([n],{budgetCents:1500,lots:[lot('kit',parts,1000,{...base,...extra})]})
+ for(const extra of [
+   {deliveredCents:1100},
+   {deliveredCents:1499},
+   {taxCents:null,deliveredCents:1299},
+   {deliveredCents:1400,discountCents:100,discountApplied:false},
+ ])assert.throws(()=>check(extra),/encargos conhecidos/)
+ assert.equal(check({deliveredCents:1500}).best.costCents,1500)
+ assert.equal(check({deliveredCents:1400,discountCents:100,discountApplied:true}).best.costCents,1400)
+ assert.equal(check({deliveredCents:1350,discountCents:100,discountApplied:true,shippingDiscountApplied:true,shippingDiscountCents:50}).best.costCents,1350)
+})
+
+test('optimizer does not infer an applied discount from missing cents',()=>{
+ const n='Filtro',parts=O.needFor([n],'serial')
+ for(const extra of [{discountApplied:true},{discountApplied:true,discountCents:null},{shippingDiscountApplied:true,shippingCents:0}]){
+  assert.throws(()=>solve([n],{lots:[lot('kit',parts,1000,extra)]}),/inválido/)
+ }
+ const valid=solve([n],{lots:[lot('kit',parts,1000,{discountApplied:true,discountCents:0,shippingCents:0,shippingDiscountApplied:true,shippingDiscountCents:0,taxCents:0})]})
+ assert.equal(valid.best.costCents,1000)
+})
+
+test('seller and aggregate review floor accepts only explicit additional confirmed merchandise discounts',()=>{
+ const p={items:[{id:'12345678',variant:'10 pcs',seller:'A',packs:1,subtotalCents:1000,costCents:1500},{id:'12345679',variant:'5 pcs',seller:'A',packs:1,subtotalCents:800,costCents:1000}]}
+ const quote={seller:'A',items:p.items,confirmed:true,totalCents:1799}
+ assert.throws(()=>O.verifyBasket(p,[quote]),/Total entregue/)
+ assert.throws(()=>O.verifyReviewedTotal(p,quote),/Total entregue/)
+ const valid={...quote,totalCents:1700,discountApplied:true,discountCents:100}
+ const seller=O.verifyBasket(p,[valid])
+ assert.equal(seller.finalTotalVerified,true)
+ assert.equal(seller.verifiedTotalCents,1700)
+ assert.equal(seller.verified[0].verifiedAdditionalDiscountCents,100)
+ assert.equal(O.verifyReviewedTotal(p,valid).merchandiseFloorCents,1700)
+ // Combined shipping may legitimately be less than the original per-lot estimate.
+ assert.equal(O.verifyReviewedTotal(p,{totalCents:1800}).totalCents,1800)
+ assert.throws(()=>O.verifyReviewedTotal(p,{totalCents:1700,discountCents:100}),/Total entregue/)
+ assert.throws(()=>O.verifyBasket(p,[{...valid,discountCents:null}]),/Desconto adicional/)
+})

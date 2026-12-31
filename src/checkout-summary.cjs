@@ -1,4 +1,16 @@
 'use strict'
+const {MAX_CENTS}=require('./optimizer.js')
+const validCents=value=>Number.isSafeInteger(value)&&value>=0&&value<=MAX_CENTS
+
+// Shared by coupon outcomes and final budget review: unknown charges cannot
+// become zero. A missing discount is allowed only if no saving is needed to
+// reconcile the visible total.
+function reconciles(summary){
+ if(!summary||typeof summary!=='object')return false
+ const {subtotal,shipping,tax,discount,total}=summary
+ return [subtotal,shipping,tax,total].every(validCents)&&subtotal>0&&
+  (discount===null||validCents(discount))&&subtotal+shipping+tax-(discount??0)===total
+}
 
 // The caller checks the marketplace origin, route and verification state.
 // Keep all DOM text in the browser. Return only the five numeric fields.
@@ -45,37 +57,71 @@ async function readSummary(page){
    if(seen.has(key)&&seen.get(key)!==value)value=null
    seen.set(key,value)
   }
-  // Read the smallest row that contains both a label and its value.
-  // Never search the page body for prices, read inputs or follow links.
-  function scan(el){
+  // Defer committing child rows until their enclosing visible context is
+  // checked. A nested block such as <div>Free shipping</div><small>over ...
+  // </small> is not an unconditional zero. Never discard unclaimed text
+  // before assessing the candidates it may qualify.
+  const headingText=/^(?:order summary|price details|resumo do pedido|resumo da compra|detalhes do preco|resumen del pedido|detalles del precio)$/
+  function labelOnly(text){
+   for(const [key,pattern] of Object.entries(labels)){
+    const m=pattern.exec(text)
+    if(m&&/^\s*:?$/.test(text.slice(m[0].length)))return key
+   }
+   return null
+  }
+  function visibleText(el){
    const parts=[]
    for(const node of el.childNodes){
     if(node.nodeType===3){if(node.data.trim())parts.push(normalize(node.data))}
-    else if(node.nodeType===1&&visible(node)){
-     const result=scan(node)
-     if(result)parts.push(result)
+    else if(node.nodeType===1&&visible(node))parts.push(visibleText(node))
+   }
+   return parts.filter(Boolean).join(' ')
+  }
+  function scan(el){
+   const parts=[],rows=[],paired=new Set()
+   for(const node of el.childNodes){
+    if(node.nodeType===3){if(node.data.trim())parts.push(normalize(node.data))}
+    else if(node.nodeType===1&&visible(node)&&!paired.has(node)){
+     // A definition-list pair is one row: read the entire visible value,
+     // including nested modifiers, once and never re-scan the DD separately.
+     if(node.tagName==='DT'&&node.nextElementSibling?.tagName==='DD'&&visible(node.nextElementSibling)){
+      const key=labelOnly(visibleText(node))
+      if(key){
+       rows.push({key,value:amount(key,visibleText(node.nextElementSibling))})
+       paired.add(node.nextElementSibling)
+       continue
+      }
+     }
+     const child=scan(node)
+     rows.push(...child.rows)
+     if(child.text)parts.push(child.text)
     }
    }
    const text=parts.join(' ')
-   if(text.length>160)return ''
-   if(text==='free shipping'&&el.matches('li,p,div,tr,section,aside')){record('shipping',0);return ''}
+   if(rows.length){
+    // A repeated label and a recognized summary heading are structural.
+    // Any other unresolved text can qualify the values in this group.
+    // Keep ambiguity local to the containing group; surrounding separate
+    // rows still retain their own evidence.
+    const repeated=labelOnly(text)
+    const clean=!text||headingText.test(text)||repeated&&rows.every(row=>row.key===repeated)
+    return {text:'',rows:clean?rows:rows.map(row=>({key:row.key,value:null}))}
+   }
+   // A long unparsed fragment is ambiguity, not an empty string.
+   if(text.length>160)return {text:'[unparsed visible text]',rows:[]}
+   if(headingText.test(text)&&el.matches('h1,h2,h3,h4,[role="heading"]'))return {text:'',rows:[]}
+   if(text==='free shipping'&&el.matches('li,p,div,tr,section,aside'))return {text:'',rows:[{key:'shipping',value:0}]}
    for(const [key,pattern] of Object.entries(labels)){
     const label=pattern.exec(text)
     if(!label)continue
-    if(el.tagName==='DT'&&/^\s*:?$/.test(text.slice(label[0].length))&&el.nextElementSibling?.tagName==='DD'&&visible(el.nextElementSibling)){
-     record(key,amount(key,scan(el.nextElementSibling)))
-     return ''
-    }
     const value=text.slice(label[0].length).trim()
-    if(!value||value===':')return text
-    if(el.matches('span,b,strong,em,i,small')&&el!==roots[0])return text
-    record(key,amount(key,value))
-    return ''
+    if(!value||value===':'||el.matches('span,b,strong,em,i,small')&&el!==roots[0])return {text,rows:[]}
+    return {text:'',rows:[{key,value:amount(key,value)}]}
    }
-   return text
+   return {text,rows:[]}
   }
-  scan(roots[0])
+  for(const {key,value} of scan(roots[0]).rows)record(key,value)
   return {...empty,...Object.fromEntries(seen)}
  })
 }
-module.exports={readSummary}
+module.exports={readSummary,reconciles}

@@ -5,6 +5,8 @@
 - Select the adjustable RC filter, soldered PCB, Brazil and BRL 150. Verify missing prices do not appear as zero or leave a spendable balance.
 - On a selected board without a pack count, check the review warning, blank quantity field and absence of cart actions. Confirm the quantity only after checking the listing. Verify that the warning clears for that item.
 - Print the seven-part filter to A4 at default scale. Check for a single page with seven part rows, legible links and unresolved status. Check a longer custom list for split or missing rows.
+- In the manual offer form, use synthetic merchandise BRL 10, shipping BRL 3, tax BRL 2 and delivered total BRL 11. The form must warn and refuse save; BRL 15 reconciles. If tax is unknown, the supplied total must still cover every known charge. Confirm that no unknown fee becomes an explicit zero.
+- In controlled checkout summary fixtures, verify that nested “Free shipping” plus “over BRL 50” stays unresolved, that a total labeled per month is not treated as the delivered order total, and that separate unconditional subtotal/fee rows remain readable. No live checkout is required.
 - Compare CSV, diagnostic JSON and print preview. Check that the provisional subtotal, outstanding reviews and unverified delivery are consistent. Never include a postal code in exports.
 
 ## 1. Optional tools

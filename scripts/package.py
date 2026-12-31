@@ -20,7 +20,7 @@ guides = (
  'projects.txt','release.md','supplier-research.md','test-checklist.md',
  'visual-evidence.md','visual-triage.md','screens/quick-home.png',
  'screens/quick-progress.png','screens/quick-attention.png','screens/mobile-remote.png',
- 'licenses/AliSearcher.txt','licenses/Circuit2DSP.txt','licenses/parts-finder-mcp.txt',
+ 'licenses/AliSearcher.txt','licenses/Circuit2DSP.txt','licenses/parts-finder-mcp.txt','licenses/validator.js.txt','quality-research.md',
  'references/README.txt','references/SOURCES.md','references/assembly-3.4.md',
  'references/catalog-3.3.md'
 )
@@ -30,7 +30,7 @@ for part in ('MAX9744','MCP4725'):
 for guide in ('vision-research.md','browser-stability.md','checkout.md'):
  p=root/'docs'/guide
  if p.is_file(): files.append(p)
-files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('launcher.cjs','checkout.cjs','checkout-ui.js','checkout-summary.cjs','coupons.cjs','optional-store.cjs','browser.cjs','crawler.cjs','cart.cjs','search-cli.cjs','report.cjs','server.cjs','agent.cjs','mcp.cjs','visual-service.cjs','visual-evidence.cjs','visual-triage.cjs','install-optional.cjs','optional-diagnostics.cjs','mobile-host.cjs','offer-crop.cjs','dashboard-template.html','optimizer.js','bom.js','sourcing.js','providers.js','circuit.js','kit.js','offer-data.cjs','market-locale.cjs','sku-target.cjs','search-url.js','search-queries.txt','links.json','listing-history.txt','package.json','package-lock.json')]
+files += [p for p in (root/'src').iterdir() if p.is_file() and p.name in ('launcher.cjs','checkout.cjs','checkout-ui.js','checkout-summary.cjs','coupons.cjs','coupon-rules.js','optional-store.cjs','browser.cjs','crawler.cjs','cart.cjs','search-cli.cjs','report.cjs','server.cjs','agent.cjs','mcp.cjs','visual-service.cjs','visual-evidence.cjs','visual-triage.cjs','install-optional.cjs','optional-diagnostics.cjs','mobile-host.cjs','offer-crop.cjs','dashboard-template.html','optimizer.js','bom.js','sourcing.js','providers.js','circuit.js','kit.js','offer-data.cjs','postal-format.js','market-locale.cjs','sku-target.cjs','search-url.js','search-queries.txt','links.json','listing-history.txt','package.json','package-lock.json')]
 for folder,names in {
  'visual-tools':('package.json','package-lock.json','assets-manifest.json','prepare-assets.cjs'),
  'vision-tools':('package.json','package-lock.json','model-manifest.json','setup-model.cjs'),

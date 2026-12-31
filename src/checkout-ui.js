@@ -32,7 +32,7 @@ function renderCartReview(q){
   navigate:tr('Open order review manually in the same tab. Do not pay.','Abra a revisão do pedido manualmente na mesma aba. Não pague.','Abre el resumen del pedido en la misma pestaña. No pagues.'),
   verify:tr('Complete verification manually in Chrome.','Faça a verificação manual no Chrome.','Completa la verificación manual en Chrome.'),
   blocked:tr('Store blocked access. Stop and wait.','Loja bloqueada. Pare e aguarde.','Acceso bloqueado. Detente y espera.'),
-  codes:tr('Enter one code per line, no explanations.','Digite um código por linha, sem explicações.','Un código por línea, sin explicaciones.'),
+  codes:tr('Enter one code per line, up to 20 distinct per session and 64 characters per code.','Digite um código por linha, até 20 distintos por sessão e 64 caracteres por código.','Un código por línea, hasta 20 distintos por sesión y 64 caracteres por código.'),
   already:tr('Close the previous cart session first.','Feche a sessão anterior do carrinho.','Cierra la sesión anterior del carrito.'),
   closed:tr('Cart session closed.','Sessão do carrinho encerrada.','Sesión de carrito cerrada.'),
   busy:tr('Checking…','Verificando…','Verificando…'),
@@ -45,6 +45,7 @@ function renderCartReview(q){
  const list=el('select')
  list.setAttribute('aria-label',tr('Planned packs','Pacotes planejados','Paquetes previstos'))
  async function run(action){
+  if(action==='test'){try{if(!DIYCouponRules.parseCodes(codes.value).length)throw Error()}catch{output.textContent=msg.codes;return}}
   const index=list.selectedIndex
   const confirmText=action==='add'?tr('Add this exact pack once?','Adicionar este pacote uma vez?','¿Añadir este paquete una vez?')+' '+list.selectedOptions[0]?.textContent:
     tr('Have you checked the exact items, quantities and destination in Chrome? No purchase will be submitted.','Conferiu os itens, as quantidades e o destino no Chrome? Nenhum pedido será enviado.','¿Verificaste artículos, cantidades y destino en Chrome? No se enviará el pedido.')
@@ -61,7 +62,9 @@ function renderCartReview(q){
     lines.push(msg[s.budget]+' · '+cash(s.cost)+(budget==null?'':' / '+cash(budget)))
    }else lines.push(msg[state]||msg.pending)
    for(const a of attempts)lines.push(a.code+' · '+(msg[a.status]||pending)+' · '+cash(a.summary?.total))
-   const best=attempts.filter(a=>a.status==='applied'&&Number.isSafeInteger(a.summary?.total)).sort((a,b)=>a.summary.total-b.summary.total)[0]
+   // Keep the history, but rank only comparable, reconciled orders.
+   const comparable=a=>s&&s.budget!=='pending'&&['subtotal','shipping','tax'].every(k=>Number.isSafeInteger(s[k])&&s[k]===a.summary?.[k])
+   const best=attempts.filter(a=>a.status==='applied'&&comparable(a)&&Number.isSafeInteger(a.summary?.total)).sort((a,b)=>a.summary.total-b.summary.total)[0]
    if(best)lines.push(tr('Lowest observed with a coupon. Check which code is active','Menor valor observado com cupom. Confira o código ativo','Menor total observado con cupón. Verifica el código activo')+' · '+best.code+' · '+cash(best.summary.total))
    output.textContent=lines.join('\n')
   }catch(e){output.textContent=e.message||msg.pending}
@@ -80,17 +83,17 @@ function renderCartReview(q){
   button(first,'cartReviewOrder',tr('Review order','Revisar pedido','Revisar pedido'),()=>run('review'))
  }else note(tr('Complete the quote with exact listings to open the cart.','Complete a cotação com anúncios exatos para abrir o carrinho.','Completa la cotización con anuncios exactos para abrir el carrito.'))
  note(tr('2. Optional coupons. Copy the prompt to your AI, then paste the reply below. One code per line.','2. Cupons opcionais. Copie o prompt para sua IA e cole a resposta abaixo. Um código por linha.','2. Cupones opcionales. Copia el prompt a tu IA y pega la respuesta. Un código por línea.'))
- const codes=el('textarea');codes.id='couponCodes';codes.rows=3;codes.value=prior;codes.maxLength=12000;codes.autocomplete='off'
+ const codes=el('textarea');codes.id='couponCodes';codes.rows=3;codes.value=prior;codes.maxLength=DIYCouponRules.MAX_TEXT_LENGTH+1;codes.autocomplete='off'
  codes.placeholder=tr('One code per line','Um código por linha','Un código por línea')
  codes.setAttribute('aria-label',codes.placeholder)
  const helpers=group(),file=el('input')
  file.type='file';file.accept='.txt';file.hidden=true
- file.onchange=async()=>{const f=file.files[0];if(f&&f.size<=12000&&/\.txt$/i.test(f.name))codes.value=await f.text();else output.textContent=msg.codes}
+ file.onchange=async()=>{const f=file.files[0];if(!f)return;if(f.size<=DIYCouponRules.MAX_TEXT_LENGTH&&/\.txt$/i.test(f.name))codes.value=await f.text();else{codes.value='';output.textContent=msg.codes}}
  button(helpers,'couponPrompt',tr('Copy prompt','Copiar prompt','Copiar prompt'),async()=>{
   const target='AliExpress · '+value('country')+(cart.pricedTypes?' · '+cash(cart.merchandiseSubtotalCents):'')
-  const prompt=tr('Search online for active coupons for '+target+'. Return only one code per line. If none, return nothing.',
-    'Pesquise online cupons ativos para '+target+'. Responda apenas com um código por linha. Se não encontrar, não retorne nada.',
-    'Busca en internet cupones activos para '+target+'. Devuelve solo un código por línea. Si no hay, no devuelvas nada.')
+  const prompt=tr('Search online for active coupons for '+target+'. Return only one code per line, at most 20 distinct codes. If none, return nothing.',
+    'Pesquise online cupons ativos para '+target+'. Responda apenas com um código por linha, até 20 distintos. Se não encontrar, não retorne nada.',
+    'Busca en internet cupones activos para '+target+'. Devuelve solo un código por línea, hasta 20 distintos. Si no hay, no devuelvas nada.')
   try{await navigator.clipboard.writeText(prompt);output.textContent=tr('Prompt copied','Prompt copiado','Prompt copiado')}catch{window.prompt('Prompt',prompt)}
  })
  button(helpers,'couponFile',tr('Load TXT','Ler TXT','Cargar TXT'),()=>file.click())

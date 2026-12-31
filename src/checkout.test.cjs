@@ -53,3 +53,77 @@ test('manual sign-in, one authorized add, coupon list and exact BRL 250 review w
  assert.equal((await run('close')).state,'closed')
  assert.equal(host.active(),false)
 })
+
+// Exercise the actual desktop checkout host with synthetic controls only.
+// The mock click never reaches a marketplace, payment or order form.
+function reviewFixture(flags={}){
+ let url='about:blank',clicks=0
+ const element={
+  isConnected:true,tagName:flags.tag||'BUTTON',disabled:!!flags.disabled,type:flags.type||'button',form:flags.form?{}:null,
+  innerText:flags.caption||'Checkout',checkVisibility:()=>!flags.transparent,
+  closest:s=>flags.hidden&&s.includes('[aria-hidden="true"]')||flags.form&&s.includes('form')?{}:null,
+  hasAttribute:k=>flags.attribute===k,
+  querySelectorAll:s=>flags.fragment&&s==='*'?[{innerText:'Checkout',closest:()=>null,checkVisibility:()=>false}]:[],
+ }
+ const click=async()=>{clicks++;if(!flags.noNavigation)url=flags.destination||'https://www.aliexpress.com/p/trade/confirm.html'}
+ const handle={evaluate:async fn=>fn(element),click,dispose:async()=>{}}
+ const loc={filter:()=>loc,count:async()=>flags.duplicate?2:1,elementHandle:async()=>handle,
+  evaluateAll:async(fn,target)=>fn(flags.stale?[{}]:[handle],target),click}
+ const absent={count:async()=>0,isVisible:async()=>false,first:()=>absent,filter:()=>absent}
+ const page={url:()=>url,isClosed:()=>false,on(){},goto:async value=>{url=value;return {status:()=>200}},bringToFront:async()=>{},getByRole:()=>loc,getByText:()=>absent,locator:()=>absent,waitForTimeout:async()=>{}}
+ const host=createCheckout({launch:async()=>({context:{pages:()=>[page]},close:async()=>{}})})
+ return {host,clicks:()=>clicks}
+}
+test('checkout review refuses visually hidden, unsafe or stale controls and verifies the resulting route',async()=>{
+ const item={id:'123456789',variant:'10K 10pcs',packs:1,price:24000}
+ for(const flags of [
+  {transparent:true},{hidden:true},{fragment:true},{tag:'DIV'},{disabled:true},{form:true},{attribute:'form'},{attribute:'formaction'},{type:'reset'},{caption:'Place order'},{stale:true},{duplicate:true}
+ ]){
+  const f=reviewFixture(flags)
+  assert.equal((await f.host.run({action:'open',items:[item]})).state,'login')
+  assert.equal((await f.host.run({action:'review',confirmed:true})).state,'navigate',JSON.stringify(flags))
+  assert.equal(f.clicks(),0)
+  await f.host.close()
+ }
+ const unchanged=reviewFixture({noNavigation:true})
+ await unchanged.host.run({action:'open',items:[item]})
+ assert.equal((await unchanged.host.run({action:'review',confirmed:true})).state,'navigate')
+ assert.equal(unchanged.clicks(),1)
+ const wrong=reviewFixture({destination:'https://www.aliexpress.com/p/payment/index.html'})
+ await wrong.host.run({action:'open',items:[item]})
+ assert.equal((await wrong.host.run({action:'review',confirmed:true})).state,'navigate')
+ assert.equal(wrong.clicks(),1)
+ const good=reviewFixture()
+ await good.host.run({action:'open',items:[item]})
+ assert.equal((await good.host.run({action:'review',confirmed:false})).state,'confirm')
+ assert.equal(good.clicks(),0)
+ assert.equal((await good.host.run({action:'review',confirmed:true})).state,'review')
+ assert.equal(good.clicks(),1)
+})
+
+test('controlled Chromium review refuses unsafe native control and never submits payment',{skip:!chrome},async t=>{
+ const browser=await require('playwright-core').chromium.launch({executablePath:chrome,args:process.platform==='linux'?['--no-sandbox']:[]})
+ t.after(()=>browser.close())
+ const page=await browser.newPage(),item={id:'123456789',variant:'10K 10pcs',packs:1,price:24000}
+ await page.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({contentType:'text/html',body:'<div>Controlled review fixture</div>'}):r.abort())
+ const host=createCheckout({launch:async()=>({context:page.context(),close:async()=>page.close()})})
+ assert.equal((await host.run({action:'open',items:[item]})).state,'login')
+ for(const html of [
+  '<button style="opacity:0" onclick="window.clicks++">Checkout</button>',
+  '<button aria-hidden="true" onclick="window.clicks++">Checkout</button>',
+  '<button onclick="window.clicks++"><span style="opacity:0">Checkout</span></button>',
+  '<form><button onclick="window.clicks++">Checkout</button></form>',
+  '<form id="other"></form><button form="other" onclick="window.clicks++">Checkout</button>',
+  '<button formaction="/p/payment/index.html" onclick="window.clicks++">Checkout</button>',
+  '<button aria-label="Checkout" onclick="window.clicks++">Place order</button>'
+ ]){
+  await page.setContent(html);await page.evaluate(()=>{window.clicks=0})
+  assert.equal((await host.run({action:'review',confirmed:true})).state,'navigate',html)
+  assert.equal(await page.evaluate(()=>window.clicks),0)
+ }
+ await page.setContent('<button onclick="location.href=\'/p/trade/confirm.html\'">Checkout (2)</button><button onclick="window.paid=true">Place order</button>')
+ assert.equal((await host.run({action:'review',confirmed:true})).state,'review')
+ assert.match(page.url(),/\/p\/trade\/confirm\.html$/)
+ assert.equal(await page.evaluate(()=>window.paid===true),false)
+ await host.close()
+})
