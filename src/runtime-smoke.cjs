@@ -20,14 +20,14 @@ const request=(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(20
 async function main(){
  assert.ok(process.argv[2],'Pass the disposable extracted release directory.')
  const root=path.resolve(process.argv[2]),binary=path.join(root,'mobile-gateway','bin',windows?'diyexpress-mobile.exe':'diyexpress-mobile')
- for(const p of [binary,path.join(root,'src','mobile-host.cjs'),path.join(root,'start DIYexpress.cmd')])assert.ok(fs.statSync(p).isFile(),'Missing release file')
+ for(const p of [binary,path.join(root,'src','launcher.cjs'),path.join(root,'start DIYexpress.cmd')])assert.ok(fs.statSync(p).isFile(),'Missing release file')
  await reservePort(desktopPort) // fail safely if another host is already running
  const port=await reservePort(),desktop='http://127.0.0.1:'+desktopPort,mobile='http://127.0.0.1:'+port
  const env={...process.env}
  // Force the gateway bundled in the extracted directory, not the CI checkout.
  delete env.DIYEXPRESS_GATEWAY_BIN;delete env.DIYEXPRESS_MOBILE_TEST_BIN
  delete env.DIYEXPRESS_MOBILE_ORIGIN;delete env.DIYEXPRESS_MOBILE_PORT
- const args=windows?['/d','/s','/c','call "start DIYexpress.cmd" --port '+port]:[path.join(root,'src','mobile-host.cjs'),'--port',String(port)]
+ const args=windows?['/d','/s','/c','call "start DIYexpress.cmd" --port '+port]:[path.join(root,'src','launcher.cjs'),'--port',String(port)]
  const child=spawn(windows?(process.env.ComSpec||'cmd.exe'):process.execPath,args,{cwd:root,env,stdio:['ignore','pipe','pipe'],windowsHide:true,windowsVerbatimArguments:windows})
  let output='',finished=false,code=null,spawnError=null
  child.stdout.on('data',data=>{output=(output+data.toString('utf8')).slice(-65536)})
