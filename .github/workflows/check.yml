@@ -144,6 +144,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: python windows/build.py
+      - name: Verify Windows setup, shortcuts, upgrade and uninstall
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          DIYEXPRESS_RUNNER: ${{ runner.environment }}
+        run: ./windows/installer/verify.ps1
       - name: Chrome path and product tests
         shell: bash
         working-directory: src
@@ -181,14 +187,16 @@ jobs:
           retention-days: 7
           compression-level: 0
 
-      - name: Upload tested single-file launcher
+      - name: Upload tested portable launcher and its installer
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: DIYexpress-Windows-EXE
+          name: DIYexpress-Windows-R2
           path: |
-            dist/DIYexpress-*-Windows-x64.exe
-            dist/Windows-SHA256.txt
+            dist/DIYexpress-*-Portable-x64.exe
+            dist/DIYexpress-*-Setup-x64.exe
+            dist/Portable-SHA256.txt
+            dist/Setup-SHA256.txt
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
