@@ -1214,7 +1214,18 @@ if(served){
   $('connection').textContent=remoteSession?'REMOTO • CONECTADO':'LOCAL • CONECTADO';
   $('exit').hidden=false;
   if(remoteSession)$('exit').textContent='Desconectar';
-  $('exit').onclick=async()=>{if(remoteSession){try{await api('gateway/logout',{});session='';location.reload()}catch(e){notifySearch(e.message)}return}await command('exit');session='';$('exit').hidden=true;$('connection').textContent='SEM CONEXÃO'};
+  $('exit').onclick=async()=>{if(remoteSession){try{await api('gateway/logout',{});session='';location.reload()}catch(e){notifySearch(e.message)}return}
+   $('exit').disabled=true
+   try{
+    // A successful local exit intentionally makes the next status poll fail.
+    await api('command',{action:'exit'})
+    session='';pollSeq++
+    const notice=el('p',quoteText('Closing DIYexpress. You can close this tab.','Encerrando o DIYexpress. Pode fechar esta aba.','Cerrando DIYexpress. Puedes cerrar esta pestaña.'),'notice')
+    notice.setAttribute('role','status')
+    document.querySelector('header').hidden=true
+    document.querySelector('main').replaceChildren(notice)
+   }catch(e){$('exit').disabled=false;notifySearch(e.message)}
+  };
   await poll();
   const tick=()=>{if(!session)return;setTimeout(async()=>{await poll();tick()},remoteSession?(document.hidden?15000:remoteOffline?5000:quickActive?1500:5000):2000)};
   tick();

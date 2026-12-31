@@ -37,7 +37,12 @@ function makeServer({crawler,checkout=createCheckout(),root=path.resolve(__dirna
   crawler.cancel();clearInterval(timer)
   // Keep the exclusive desktop bind until the collector has finished cancellation
   // and its last checkpoint write. Reject further requests during that drain.
-  const finish=()=>server.close()
+  const finish=()=>{
+   server.close()
+   // Only after the final checkpoint. Incomplete requests can otherwise
+   // keep a closed desktop alive long after the browser has disconnected.
+   setTimeout(()=>server.closeAllConnections(),250).unref()
+  }
   if(active||checkout.active())Promise.allSettled([active,checkout.close()]).then(finish)
   else finish()
  }

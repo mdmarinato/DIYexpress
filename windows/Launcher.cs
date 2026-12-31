@@ -33,12 +33,19 @@ internal static class Launcher {
     }
 
     private static void Stop(Process node) {
-        if (!node.HasExited) {
-            try { node.StandardInput.WriteLine("stop"); node.StandardInput.Flush(); } catch (IOException) {}
-        }
+        if (node.HasExited) return;
+        // Signal EOF as well as the command. Do not wait for the child on
+        // the UI thread or hold its input open while it finishes saving.
+        try { using (var input = node.StandardInput) input.WriteLine("stop"); }
+        catch (IOException) {}
+        catch (InvalidOperationException) {}
     }
 
-    private static int Start(string folder, bool test) {
+    private enum Mode { Normal, OfflineTest, TrayTest }
+
+    private static int Start(string folder, Mode mode, EventWaitHandle reopen) {
+        bool test = mode == Mode.OfflineTest;
+        bool exerciseTray = mode == Mode.TrayTest;
         var info = new ProcessStartInfo(Path.Combine(folder, "node.exe"),
             test ? "windows\\self-test.cjs" : "windows\\start.cjs");
         info.WorkingDirectory = folder;
@@ -49,6 +56,7 @@ internal static class Launcher {
         foreach (string name in new string[] {"NODE_OPTIONS","NODE_PATH","NODE_EXTRA_CA_CERTS","DIYEXPRESS_GATEWAY_BIN","CHROME_PATH","DIYEXPRESS_MOBILE_ORIGIN","DIYEXPRESS_MOBILE_PORT"})
             info.EnvironmentVariables.Remove(name);
         info.EnvironmentVariables["PATH"] = folder + ";" + info.EnvironmentVariables["PATH"];
+        if (exerciseTray) info.EnvironmentVariables["LOCALAPPDATA"] = folder;
         using (Process node = Process.Start(info)) {
             if (test) {
                 if (!node.WaitForExit(100000)) { node.Kill(); return 98; }
@@ -63,7 +71,9 @@ internal static class Launcher {
             using (var tray = new NotifyIcon())
             using (var menu = new ContextMenuStrip())
             using (var timer = new System.Windows.Forms.Timer()) {
+                bool closing = false;
                 EventHandler open = delegate {
+                    if (closing || exerciseTray || node.HasExited) return;
                     try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
                     catch { MessageBox.Show(url, "DIYexpress"); }
                 };
@@ -71,15 +81,34 @@ internal static class Launcher {
                 tray.Text = "DIYexpress 4.0.2 R3";
                 tray.DoubleClick += open;
                 menu.Items.Add(Local("Open", "Abrir", "Abrir"), null, open);
-                menu.Items.Add(Local("Quit", "Sair", "Salir"), null, delegate { Stop(node); });
+                var quit = menu.Items.Add(Local("Quit", "Sair", "Salir"), null, delegate {
+                    if (closing) return;
+                    closing = true;
+                    tray.Text = Local("Closing DIYexpress...", "Encerrando o DIYexpress...", "Cerrando DIYexpress...");
+                    foreach (ToolStripItem item in menu.Items) item.Enabled = false;
+                    Stop(node);
+                });
                 tray.ContextMenuStrip = menu;
                 tray.Visible = true;
-                timer.Interval = 450;
-                timer.Tick += delegate { if (node.HasExited) Application.ExitThread(); };
+                var elapsed = Stopwatch.StartNew();
+                timer.Interval = 200;
+                timer.Tick += delegate {
+                    if (node.HasExited) { Application.ExitThread(); return; }
+                    if (exerciseTray) {
+                        // Exercise the real menu callback, message loop and stdin
+                        // pipe without opening a browser or accessing user data.
+                        if (!closing) quit.PerformClick();
+                        else if (elapsed.ElapsedMilliseconds > 10000) {
+                            if (!node.HasExited) node.Kill();
+                            Application.ExitThread();
+                        }
+                    } else if (!closing && reopen.WaitOne(0)) open(null, EventArgs.Empty);
+                };
                 timer.Start();
                 open(null, EventArgs.Empty);
                 Application.Run();
                 tray.Visible = false;
+                if (exerciseTray && (!closing || elapsed.ElapsedMilliseconds > 10000)) return 97;
                 return node.ExitCode;
             }
         }
@@ -91,16 +120,28 @@ internal static class Launcher {
         if (args.Length != 0 && !test) return 2;
         bool first;
         using (var mutex = new Mutex(true, "Local\\DIYexpress.QuoteLauncher.402" + (test ? ".test" : ""), out first)) {
+            const string signal = "Local\\DIYexpress.QuoteLauncher.402.Reopen";
             if (!first) {
-                if (!test) MessageBox.Show(Local("Open DIYexpress from the Windows tray.", "Abra o DIYexpress pela bandeja do Windows.", "Abre DIYexpress desde la bandeja de Windows."), "DIYexpress");
+                if (test) return 3;
+                EventWaitHandle running;
+                if (EventWaitHandle.TryOpenExisting(signal, out running)) {
+                    using (running) running.Set();
+                    return 0;
+                }
+                MessageBox.Show(Local("DIYexpress is already running. Use Quit in the Windows panel before changing versions.", "O DIYexpress já está aberto. Use Sair na aba DIYexpress · Windows antes de trocar de versão.", "DIYexpress ya está abierto. Pulsa Salir en el panel de Windows antes de cambiar de versión."), "DIYexpress");
                 return 3;
             }
             string dir = Path.Combine(Path.GetTempPath(), "DIYexpress-" + Guid.NewGuid().ToString("N"));
             try {
                 Application.EnableVisualStyles();
                 Directory.CreateDirectory(dir);
-                Unpack(dir);
-                return Start(dir, test);
+                using (var reopen = new EventWaitHandle(false, EventResetMode.AutoReset, signal + (test ? ".test" : ""))) {
+                    Unpack(dir);
+                    if (!test) return Start(dir, Mode.Normal, reopen);
+                    int result = Start(dir, Mode.OfflineTest, reopen);
+                    if (result != 0) return result;
+                    return Start(dir, Mode.TrayTest, reopen);
+                }
             } catch {
                 if (!test) MessageBox.Show(Local("Unable to start. Verify the download and disk space.", "Não foi possível iniciar. Confira o download e o espaço em disco.", "No se pudo iniciar. Comprueba la descarga y el espacio en disco."), "DIYexpress");
                 return 1;
