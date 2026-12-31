@@ -35,6 +35,7 @@ const text={
  linking:['Checking Tailscale and private HTTPS for your QR code…','Verificando o Tailscale e o HTTPS privado para gerar o QR Code…','Comprobando Tailscale y el HTTPS privado para generar el QR…'],
  reading:['Checking sample listings. This can take up to 90 seconds.','Lendo anúncios de exemplo. Isso pode levar até 90 segundos.','Leyendo anuncios de ejemplo. Puede tardar hasta 90 segundos.'],
  timeout:['The check timed out. No automatic retry.','O teste excedeu o tempo limite. Sem nova tentativa automática.','La prueba agotó el tiempo. Sin reintento automático.'],
+ closing:['Closing access…','Encerrando o acesso…','Cerrando el acceso…'],
  busy:['An action is in progress.','Há uma ação em andamento.','Hay una acción en curso.'],
  signIn:['Open Tailscale and sign in on this PC.','Abra o Tailscale e entre na sua conta neste PC.','Abre Tailscale e inicia sesión en este PC.'],
  tailscaleStatus:['Check Tailscale and update the client.','Confira a conexão e a versão do Tailscale.','Comprueba la conexión y la versión de Tailscale.'],
@@ -114,10 +115,12 @@ function translate(){
 async function run(action,phones=false){
  if(waiting)return
  if(action==='pair'&&!$('secret').hidden){hide();return}
+ const closing=['end','quit','disconnect'].includes(action)
+ if(closing)hide()
  waiting=true
  document.querySelectorAll('button,input').forEach(e=>e.disabled=true)
  const linking=phones||action==='connect'||action==='pair'
- if(action!=='status')note(linking?'linking':action==='offers'?'reading':'working')
+ if(action!=='status')note(closing?'closing':linking?'linking':action==='offers'?'reading':'working')
  try{
   const result=await request(action,phones)
   if(result.closed){hide();document.querySelector('main').textContent=t('closed');document.querySelector('header').hidden=true;clearInterval(poll);return}

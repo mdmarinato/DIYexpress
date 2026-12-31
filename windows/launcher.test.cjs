@@ -133,9 +133,10 @@ test('one click reveals the QR, local quoting survives a lost route and supports
  assert.ok(!JSON.stringify(app.state()).includes(initial))
  assert.ok(!(await page.url()).includes(initial))
  await page.click('#pair')
- assert.equal(await page.innerText('#code'),'')
+ assert.ok((await page.innerText('#code')).length===0)
  assert.equal(await page.getAttribute('#qr','src'),null)
  await page.click('#pair')
+ await page.waitForSelector('#qr')
  assert.ok(await page.innerText('#code')===initial)
  const exit=new Promise(resolve=>first.child.once('exit',resolve))
  lost()
@@ -149,10 +150,24 @@ test('one click reveals the QR, local quoting survives a lost route and supports
  await page.waitForSelector('#qr')
  assert.ok(app.session().pair!==initial)
  const done=new Promise(resolve=>app.session().child.once('exit',resolve))
- await page.click('[data-do=disconnect]')
+ // Hold back the response to reproduce a slow local shutdown. The code
+ // must disappear on the click, even before the controller can process it.
+ let release
+ const hold=new Promise(resolve=>{release=resolve})
+ await page.route('**/control',async r=>{
+  if(r.request().postDataJSON().action==='disconnect')await hold
+  await r.continue()
+ })
+ try{
+  await page.click('[data-do=disconnect]')
+  assert.ok(await page.isHidden('#secret'))
+  assert.ok((await page.innerText('#code')).length===0)
+  assert.equal(await page.getAttribute('#qr','src'),null)
+ }finally{release()}
  await done
+ await page.waitForSelector('[data-do=connect]')
  assert.equal(closed,2)
  assert.equal(app.state().origin,null)
- assert.equal(await page.innerText('#code'),'')
+ assert.ok((await page.innerText('#code')).length===0)
  assert.equal((await fetch(first.desktopUrl)).status,200)
 })
