@@ -1,7 +1,7 @@
 // Inline dashboard module. No coupon, account or checkout data in persisted state.
 function renderCartReview(q){
  const box=$('cartReview')
- box.hidden=!session||remoteSession||document.body.hasAttribute('data-phone-test')
+ box.hidden=!session||remoteSession||document.body.hasAttribute('data-phone-test')||document.body.hasAttribute('data-quotes-only')
  if(box.hidden)return
  const tr=(en,pt,es)=>({'pt-BR':pt,es}[DIYI18n.language]||en)
  const budget=opt('quickBudget')??null,extra=brl(value('extra'))

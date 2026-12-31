@@ -4,6 +4,16 @@
 
 This release combines the quote, variant, coupon and gateway checkpoints since 4.0.1. It preserves the previous release downloads. Back up the installation before upgrading. Use a new folder for a clean trial.
 
+## Standalone Windows launcher trial
+
+A separate x64 EXE for Windows 10 and 11 is built from this branch. It does not replace the published 4.0.2 ZIP or tag. Run the EXE without administrator privileges. The program extracts a temporary runtime and opens the control page in your default browser. Reopen it from the Windows notification area. Use **Quit** to end the host and any private route the launcher started.
+
+- **Connection test** uses a disposable workspace and a reader with no store access. Select **Connect iPhone and Android** first for a private phone test. Tailscale must already be signed in to the same private network on all three devices, with Serve and HTTPS enabled. Existing Serve settings are left alone. Never use Funnel. The foreground route is scoped to the paired gateway.
+- **Show QR code** makes a local QR with the temporary session code. Scan it on both phones using a trusted scanner. Confirm on each phone. The code is in a URL fragment, cleared by the pairing page before submission. Do not share the QR or screenshots. Scan history may retain it. Quit to invalidate the session.
+- **Read offers** runs the isolated public inspection only on demand. **Prepare quote** opens the normal search dashboard with checkout blocked in the interface and on the server. Chrome or Edge is required for store access. Stop on a denial or verification prompt. The persistent quote files are under `%LOCALAPPDATA%\DIYexpress\Quote workspace\src`. Existing ZIP installations are untouched.
+
+The Windows build uses the system .NET Framework compiler to embed the verified platform package, Node.js 22.24.0 x64 pinned by SHA-256 and qrcode-generator 2.0.4 (MIT). Both additional license texts are accessible from the control page. The EXE is unsigned. Verify its SHA-256 and follow your Windows security policy. CI exercises the extracted application, local pairing, empty quote and refusal of checkout without Node on PATH. Browser tests cover manual and QR pairing and a simulated store refusal. Physical phones and a real Tailscale session still require device testing.
+
 ## Verification and limits
 
 The [build matrix](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml) checks Windows and Linux, real browser engines against controlled pages, optional tools, Rust gateway contracts and extracted ZIPs. The release notes link to the run for the exact tagged commit. Check the Windows ZIP against its SHA-256 before extraction.

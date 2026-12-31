@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e1713">
+<meta name="referrer" content="no-referrer">
+<title>DIYexpress · Pair browser</title>
+<style>
+*{box-sizing:border-box}body{background:#0e1713;color:#f4f6ed;font:16px system-ui;min-height:100svh;display:grid;place-items:center;margin:0;padding:16px}
+main{width:min(100%,385px);background:#19231f;border:1px solid #425247;border-radius:18px;padding:26px}h1{font-size:26px;letter-spacing:-1px;margin:0}b{color:#d2ff76}
+label,input,button{display:block;width:100%}input,button{font:inherit;margin-top:10px;padding:14px;border-radius:9px;border:1px solid #425247}
+input{background:#101414;color:white}button{background:#d2ff76;color:#101414;font-weight:700;cursor:pointer}p{line-height:1.5;color:#b4c4b9}#status{color:#ffc08a}#status:empty{margin:0}
+</style>
+</head>
+<body><main>
+<h1>DIY<b>express</b></h1><p id="intro">Enter the code displayed on your computer.</p>
+<form id="pair"><label id="label" for="code">Pairing code</label>
+<input id="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+<button>Connect</button></form><p id="status" role="status"></p>
+</main>
+<script>
+const byId=id=>document.getElementById(id)
+const lang=navigator.language.split('-')[0]
+const labels={
+ en:['Enter the code displayed on your computer.','Pairing code','Connect','Only connect if you scanned the code on your own computer.','Connecting…','Could not connect. Check your code or wait before retrying.'],
+ pt:['Digite o código exibido no seu computador.','Código de pareamento','Conectar','Só conecte se leu o QR Code no seu computador.','Conectando…','Confira o código ou aguarde antes de tentar novamente.'],
+ es:['Introduce el código de tu ordenador.','Código de vinculación','Conectar','Conéctate solo si has escaneado el código de tu ordenador.','Conectando…','Comprueba el código o espera antes de reintentar.']
+}
+const t=labels[lang]||labels.en
+document.documentElement.lang=labels[lang]?lang:'en'
+if(location.hash){
+ const match=location.hash.match(/^#pair=([0-9a-f]{32})$/)
+ history.replaceState(null,'',location.pathname)
+ if(match)byId('code').value=match[1]
+}
+byId('intro').textContent=byId('code').value?t[3]:t[0]
+byId('label').textContent=t[1]
+const button=document.querySelector('button')
+button.textContent=t[2]
+byId('pair').onsubmit=async event=>{
+ event.preventDefault()
+ if(button.disabled)return
+ button.disabled=true
+ byId('status').textContent=t[4]
+ try{
+  const r=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:byId('code').value.trim()})})
+  if(!r.ok)throw Error()
+  byId('code').value=''
+  location.replace('/')
+ }catch{byId('status').textContent=t[5];button.disabled=false}
+}
+</script>
+</body></html>

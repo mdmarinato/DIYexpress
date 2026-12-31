@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101916"><meta name="session" content="%%KEY%%">
+<title>DIYexpress · Windows</title>
+<link rel="stylesheet" href="/ui.css"><script defer src="/ui.js"></script>
+</head><body>
+<header><nav><strong>DIY<b>express</b></strong><span class="version">4.0.2</span>
+<select aria-label="Language" id="lang"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select>
+<button class="quiet" data-do="quit" data-t="quit"></button></nav></header>
+<main>
+<div id="intro"><small id="system"></small><h1 data-t="title"></h1><p data-t="sub"></p></div>
+<div id="feedback" role="status" hidden></div>
+<div class="layout" id="setup">
+<section>
+<h2 data-t="device"></h2>
+<label class="line"><input id="phones" type="checkbox" role="switch"><strong data-t="phones"></strong></label>
+<p id="details"></p>
+<div id="links" hidden>
+<a href="https://tailscale.com/download/windows" target="_blank" rel="noreferrer">Tailscale · Windows ↗</a>
+<a href="https://tailscale.com/download/ios" target="_blank" rel="noreferrer">iPhone ↗</a>
+<a href="https://tailscale.com/download/android" target="_blank" rel="noreferrer">Android ↗</a>
+</div>
+<div class="art"><svg viewBox="0 0 320 134" fill="none" aria-hidden="true">
+<g stroke="currentColor" stroke-width="2"><rect x="78" y="13" width="164" height="93" rx="6"/>
+<path d="M144 106v15m32-15v15m-45 0h58M78 91h164M90 54h25l8-18 14 33 11-23 10 9h21l9-15 12 26 7-12h23"/>
+<rect fill="#172924" x="14" y="39" width="48" height="82" rx="8"/><rect fill="#172924" x="258" y="39" width="48" height="82" rx="8"/>
+<path d="M33 46h10m-12 68h14m230 0h14M62 75h16m164 0h16" stroke-linecap="round"/>
+<circle cx="282" cy="46" r="1"/></g>
+<g fill="currentColor"><circle cx="38" cy="79" r="5"/><circle cx="282" cy="79" r="5"/></g></svg></div>
+</section>
+<div class="modes">
+<section class="choice"><h2 data-t="trial"></h2><p data-t="trialText"></p><button data-do="trial" data-t="startTrial"></button></section>
+<section class="choice"><h2 data-t="quote"></h2><p data-t="quoteText"></p><button data-do="quote" data-t="startQuote"></button></section>
+</div>
+</div>
+<section id="check"><div><h2 data-t="offers"></h2><p data-t="offersText"></p></div><button data-do="offers" class="quiet" data-t="read"></button></section>
+<section id="results" hidden aria-live="polite"></section>
+<section id="session" hidden>
+<div class="row"><div><small data-t="running"></small><h2 id="mode"></h2></div><a class="btn" id="desktop" target="_blank" rel="noopener noreferrer" data-t="open"></a></div>
+<p id="hint"></p>
+<div id="pairing" hidden><p data-t="scan"></p><div class="row"><code id="origin"></code><button data-do="pair" class="quiet" id="pair"></button></div>
+<div id="secret" hidden><img id="qr" alt="QR Code"><div><strong data-t="manual"></strong><code id="code"></code><p data-t="privacy"></p></div></div></div>
+<button data-do="end" class="quiet" data-t="end"></button>
+</section>
+<footer><span data-t="footer"></span><span><a href="/node-license" target="_blank" rel="noreferrer">Node.js</a> · <a href="/qr-license" target="_blank" rel="noreferrer">QR</a></span></footer>
+</main></body></html>
