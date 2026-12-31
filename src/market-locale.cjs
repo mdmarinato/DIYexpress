@@ -1,6 +1,7 @@
 'use strict'
 const {normalizeCep,normalizeCountry,normalizePostal}=require('./offer-data.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+const flagSelector='header button:has([class*=flag i]),[role=banner] button:has([class*=flag i]),header [role=button]:has([class*=flag i]),header [class*=country-flag i],[class*="ship-to--menuItem"],[class*="ship-to--menuTrigger"],header [data-role="switcher-info"],header button[aria-label*="country" i],header button[aria-label*="país" i]'
 const localeSelector='#switcher-info:visible,[data-role="switcher-info"]:visible,[class*="ship-to--menuItem"]:visible,[class*="ship-to--area"]:visible,[class*="ship-to--summary"]:visible,[class*="delivery-address--summary"]:visible'
 // A dropdown, form or currently edited selection is not a saved delivery summary.
 function visibleSummaries(elements){
@@ -250,7 +251,7 @@ async function panelOf(page){
 }
 const countryLabel=/^(?:Country|País|Ship to|Enviar para|Enviar a|Country\s*\/\s*region|País\s*\/\s*região|País\s*\/\s*región)$/i
 const currencyLabel=/^(?:Currency|Moeda|Moneda)$/i
-const postalLabel=/^(?:(?:Digite|Informe|Enter)\s+(?:seu|o|your)?\s*)?(?:CEP|Código postal|Postal code|Zip code|ZIP|Postcode)(?:\s*\*)?$/i
+const postalLabel=/^(?:(?:Buscar por|Pesquisar|Buscar|Search for|Search|Digite|Informe|Enter)\s+(?:seu|o|your)?\s*)?(?:CEP|Código postal|Postal code|Zip code|ZIP|Postcode)(?:\s*\*)?$/i
 const CONTROL='button,[role="combobox"],select,[class*="select--trigger"],[class*="select--selected"],[class*="select--selector"],[class*="select--select"],[data-role="locale-control"]'
 const DROPDOWN='[role=listbox],[class*=select--dropdown],[class*=dropdown--menu],[data-role=cep-suggestions]'
 const OPTION='[role=option],[data-role=cep-suggestion],[class*=cep--suggestion],[class*=postal--suggestion],[class*=dropdown--option],[class*=select--option],[class*=select--item],[class*=dropdown--item],[role=listbox] li'
@@ -269,7 +270,10 @@ async function optionScope(page,panel,control,allowPortal){
  return allowPortal?await outerVisible(page.locator(DROPDOWN)):null
 }
 async function exactOptions(panel,menu,matches,limit=300){
- const options=(menu||panel).locator(OPTION),indices=[]
+ // Playwright scopes each selector inside the menu. When the menu
+ // itself is a listbox its direct <li> children need an explicit scope.
+ const listbox=menu&&await menu.evaluate(e=>e.matches('[role=listbox]')).catch(()=>false)
+ const options=(menu||panel).locator(listbox?OPTION+',:scope > li':OPTION),indices=[]
  const n=await options.count();if(n>limit)return {option:null,ambiguous:true}
  for(let i=0;i<n;i++){const x=options.nth(i);if(await x.isVisible()&&await x.isEnabled()&&matches(await x.evaluate(renderedOptionText)))indices.push(i)}
  // A roleless row may contain a nested styled option span; it is still one
@@ -339,20 +343,58 @@ async function chooseControl(page,panel,find,matches,conflicts=()=>false){
  }
  return false
 }
-function postalMatches(text,postal){const target=postal.replace(/[^A-Za-z0-9]/g,'').toUpperCase();return new RegExp('(?:^|[^A-Z0-9])'+target.split('').join('[ -]?')+'(?:[^A-Z0-9]|$)','i').test(text||'')}
-function postalOptionMatches(text,postal){const target=postal.replace(/[^A-Za-z0-9]/g,'').toUpperCase();return !!target&&new RegExp('^\\s*(?:(?:CEP|Postal code|Código postal|Zip(?: code)?|Postcode)\\s*:?\\s*)?'+target.split('').join('[ -]?')+'(?:[^A-Z0-9]|$)','i').test(text||'')}
+function postalMatches(text,postal){
+ const target=postal.replace(/[^A-Za-z0-9]/g,'').toUpperCase()
+ // A CEP range or a second conflicting code cannot confirm one destination.
+ if(/^\d{8}$/.test(target)&&[...String(text).matchAll(/\b\d{5}[ -]?\d{3}\b/g)].some(([v])=>v.replace(/\D/g,'')!==target))return false
+ return new RegExp('(?:^|[^A-Z0-9])'+target.split('').join('[ -]?')+'(?:[^A-Z0-9]|$)','i').test(text||'')
+}
+function postalOptionMatches(text,postal){const target=postal.replace(/[^A-Za-z0-9]/g,'').toUpperCase();return !!target&&postalMatches(text,postal)&&new RegExp('^\\s*(?:(?:CEP|Postal code|Código postal|Zip(?: code)?|Postcode)\\s*:?\\s*)?'+target.split('').join('[ -]?')+'(?:[^A-Z0-9]|$)','i').test(text||'')}
+// Some flag popovers show a magnifier rather than a named CEP dropdown.
+// Stay inside the verified shipping panel. Never type in a global search.
+async function postalControl(panel,postal){
+ const named=await labeledControl(panel,postalLabel)
+ if(named)return named
+ if(postal){
+  const selected=await uniqueVisible(panel.locator('button,[role=button],[role=combobox],[data-role=postal-select],[class*="select--selector"]').filter({hasText:new RegExp(postal.replace(/[^A-Za-z0-9]/g,'').split('').join('[ -]?'),'i')}))
+  if(selected&&postalMatches(await selectedLabel(selected),postal))return selected
+ }
+ const picker=await outerVisible(panel.locator('[data-role="postal-select"],[class*="postal--trigger"],[class*="zip-code--selector"],[class*="cep--selector"],button:has([data-icon="search"]),[role=combobox]:has([class*="search" i]),[class*="select--selector"]:has([class*="search" i]),[role=button]:has([data-icon="search"]),[aria-controls]:has-text("CEP")'))
+ if(!picker||!await picker.evaluate(renderedControl))return null
+ if(!await labeledControl(panel,countryLabel)||!await labeledControl(panel,currencyLabel))return null
+ return await picker.evaluate(e=>!e.closest('form,a')&&!e.hasAttribute('formaction')&&!/produto|product|language|idioma|moeda|currency|country|país/i.test([e.innerText,e.getAttribute('aria-label')].join(' ')))?picker:null
+}
 async function fillPanelPostal(page,panel,postal,trace={}){
- const findCombo=()=>labeledControl(panel,postalLabel),combo=await findCombo();trace.postalControlFound=!!combo
- const findNamed=async scope=>await uniqueVisible(scope.getByRole('textbox',{name:postalLabel}))||await uniqueVisible(scope.locator('input[placeholder*="CEP" i],input[placeholder*="postal code" i],input[placeholder*="código postal" i],input[placeholder*="zip code" i],input[placeholder*="postcode" i]'))
- let input=await findNamed(panel),allowPortal=!await hasVisible(page.locator(DROPDOWN))
+ const findCombo=()=>postalControl(panel,postal)
+ let combo=await findCombo()
+ trace.postalControlFound=!!combo
+ const findNamed=async scope=>await uniqueVisible(scope.getByRole('textbox',{name:postalLabel}))||await uniqueVisible(scope.locator('input[autocomplete=postal-code],input[name=zipCode i],input[name=cep i]'))||await uniqueVisible(scope.locator('input[placeholder*="CEP" i],input[placeholder*="postal code" i],input[placeholder*="código postal" i],input[placeholder*="zip code" i],input[placeholder*="postcode" i]'))
+ let input=await findNamed(panel)
+ for(let i=0;i<8&&!input&&!combo;i++){
+  await sleep(130);await guard(page)
+  combo=await findCombo();input=await findNamed(panel)
+ }
+ if(combo){
+  const id=await combo.getAttribute('id')
+  if(id&&/^[\w.-]{1,80}$/.test(id))combo=panel.locator('[id='+JSON.stringify(id)+']')
+ }
+ trace.postalControlFound=!!combo
+ const allowPortal=!await hasVisible(page.locator(DROPDOWN))
  if(!input&&combo){
   if(await combo.evaluate(e=>e.matches('input:not([readonly]):not([disabled])')).catch(()=>false))input=combo
   else{
+   // Some panels reveal a sibling field below the magnifier without
+   // linking it via aria-controls. Never use a pre-existing search box.
+   const initiallyEmpty=!await hasVisible(panel.locator(EDITABLE))
    await guard(page);await combo.click({timeout:2000})
    for(let i=0;i<24&&!input;i++){
     await guard(page)
     const current=await findCombo()||combo,menu=await optionScope(page,panel,current,allowPortal)
     input=await findNamed(panel)||await uniqueVisible(current.locator(EDITABLE))||(menu&&(await findNamed(menu)||await uniqueVisible(menu.locator(EDITABLE))))
+    if(!input&&initiallyEmpty){
+     const revealed=await uniqueVisible(panel.locator(EDITABLE))
+     if(revealed&&await revealed.evaluate(e=>e.type==='search'&&!e.closest('form')&&!e.autocomplete.match(/password|username|email/)))input=revealed
+    }
     if(!input&&i<23)await sleep(150)
    }
   }
@@ -362,25 +404,48 @@ async function fillPanelPostal(page,panel,postal,trace={}){
  await guard(page)
  // A store dropdown can subscribe to key events rather than input alone.
  // Enter the requested code once through its verified visible input.
- if(combo){await input.fill('',{timeout:2000});await input.pressSequentially(postal,{timeout:2000})}
- else await input.fill(postal,{timeout:2000})
- if(combo){
+ if(!await input.evaluate(e=>e.tagName==='INPUT'&&!e.disabled&&!e.readOnly&&!e.closest('[role="search"],[hidden],[inert]')&&!/product|produto|artículo/i.test([e.placeholder,e.getAttribute('aria-label')].join(' '))))return false
+ await input.fill('',{timeout:2000})
+ await input.pressSequentially(postal,{timeout:3000})
+ const expectsMenu=combo||await input.evaluate(e=>e.hasAttribute('aria-controls')||e.getAttribute('aria-autocomplete')==='list'||e.type==='search')
+ if(expectsMenu){
   for(let i=0;i<30;i++){
    await guard(page)
-   const fresh=await findCombo()||combo,menu=await optionScope(page,panel,fresh,allowPortal),hit=await exactOptions(panel,menu,t=>postalOptionMatches(t,postal),100)
+   const fresh=await findCombo()||combo||input,menu=await optionScope(page,panel,fresh,allowPortal),hit=await exactOptions(panel,menu,t=>postalOptionMatches(t,postal),100)
    if(hit.ambiguous){trace.postalSuggestion='ambiguous';return false}
-   if(hit.option){trace.postalSuggestion='unique';await guard(page);await hit.option.click({timeout:2000});return waitValue(page,findCombo,t=>postalMatches(t,postal))}
+   if(hit.option){
+    // Recheck after the list settles. A second matching row can arrive late.
+    await sleep(180);await guard(page)
+    const final=await exactOptions(panel,menu,t=>postalOptionMatches(t,postal),100)
+    if(final.ambiguous){trace.postalSuggestion='ambiguous';return false}
+    if(!final.option)continue
+    trace.postalSuggestion='unique'
+    await final.option.click({timeout:2000})
+    return waitValue(page,async()=>await findCombo()||combo||input,t=>postalMatches(t,postal))
+   }
    if(i<29)await sleep(180)
   }
   trace.postalSuggestion='none';return false
  }
- trace.postalSuggestion='direct';return true
+ trace.postalSuggestion='direct';return postalMatches(await input.inputValue(),postal)
 }
-async function englishHeader(page){return await uniqueVisible(page.getByRole('button',{name:localeHeader}))||await uniqueVisible(page.getByText(localeHeader,{exact:true}))||await triggerOf(page)||await uniqueVisible(page.locator('header button:has([class*=flag]),[role=banner] button:has([class*=flag]),header [role=button]:has([class*=flag]),header [class*=country-flag]'))}
+async function englishHeader(page){return await uniqueVisible(page.getByRole('button',{name:localeHeader}))||await uniqueVisible(page.getByText(localeHeader,{exact:true}))||await triggerOf(page)||await outerVisible(page.locator(flagSelector))}
 function currencyMatches(v){return currencyEvidence(v,{specific:true}).brl&&/^(?:R\$\s*)?BRL(?:\s*\(|\s|$)|^R\$\s*$|^(?:Brazilian Real|Real brasileiro|Real brasileño)\s*\(BRL\)$/i.test(String(v).trim())}
+// Following a manual CAPTCHA, first wait for any saved selection to settle.
+// A plain text summary is not a postal editor. Only open a recognizable picker.
+async function hasDestinationPicker(page){
+ return !!(await outerVisible(page.locator(flagSelector))||
+  await uniqueVisible(page.getByRole('button',{name:localeHeader}))||
+  await uniqueVisible(page.locator('#switcher-info[aria-haspopup], [data-role="shipping-settings"]')))
+}
 async function applyEnglishPanel(page,code,postal,trace){
  let panel=await panelOf(page)
- const header=await englishHeader(page);trace.headerFound=!!header
+ let header=await englishHeader(page)
+ for(let i=0;postal&&i<10&&!panel&&!header;i++){
+  await sleep(150);await guard(page)
+  panel=await panelOf(page);header=await englishHeader(page)
+ }
+ trace.headerFound=!!header
  if(!panel&&header){await guard(page);await header.click({timeout:2500});for(let i=0;i<8&&!panel;i++){await guard(page);panel=await panelOf(page);if(!panel)await sleep(180)}}
  trace.panelFound=!!panel
  if(!panel)return null
@@ -395,7 +460,7 @@ async function applyEnglishPanel(page,code,postal,trace){
  trace.currencyControlFound=!!await findCurrency();trace.currencyMatched=trace.currencyControlFound&&await chooseControl(page,panel,findCurrency,currencyMatches,v=>currencyEvidence(v,{specific:true}).conflict)
  if(trace.currencyControlFound&&!trace.currencyMatched)return {countryVerified:false,postal:postal?'not_applied':'not_provided',currencyObserved:false}
  // Recheck selected country and any dropdown CEP after currency selection.
- if(!matchesCountry(await selectedLabel(await findCountry()))||(postal&&trace.postalControlFound&&!postalMatches(await selectedLabel(await labeledControl(panel,postalLabel)),postal)))return {countryVerified:false,postal:postal?'not_applied':'not_provided',currencyObserved:false}
+ if(!matchesCountry(await selectedLabel(await findCountry()))||(postal&&trace.postalControlFound&&!postalMatches(await selectedLabel(await postalControl(panel,postal)),postal)))return {countryVerified:false,postal:postal?'not_applied':'not_provided',currencyObserved:false}
  const save=await uniqueVisible(panel.getByRole('button',{name:/^(?:Save|Salvar|Aplicar|Apply|Confirmar|Confirm|Guardar)$/i}))
  if(!save||trace.currencyControlFound&&!currencyMatches(await selectedLabel(await findCurrency())))return {countryVerified:false,postal:postal?'not_applied':'not_provided',currencyObserved:false}
  await guard(page);await save.click({timeout:2500});trace.saveClicked=true
@@ -421,7 +486,7 @@ async function observeSavedPanel(page,code,postal){
  for(let i=0;i<8&&!panel;i++){await guard(page);panel=await panelOf(page);if(!panel)await sleep(150)}
  if(!panel)return null
  const country=await selectedLabel(await labeledControl(panel,countryLabel))
- const postalField=await labeledControl(panel,postalLabel)||await uniqueVisible(panel.getByRole('textbox',{name:postalLabel}))||await uniqueVisible(panel.locator('input[placeholder*="CEP" i],input[placeholder*="postal code" i],input[placeholder*="código postal" i],input[placeholder*="zip code" i]'))
+ const postalField=await postalControl(panel,postal)||await uniqueVisible(panel.getByRole('textbox',{name:postalLabel}))||await uniqueVisible(panel.locator('input[placeholder*="CEP" i],input[placeholder*="postal code" i],input[placeholder*="código postal" i],input[placeholder*="zip code" i]'))
  const p=await selectedLabel(postalField),money=await selectedLabel(await labeledControl(panel,currencyLabel))
  // A specific selected country control can legitimately display just the ISO code.
  // Do not interpret generic header text as such.
@@ -453,4 +518,4 @@ async function applyDestination(page,{country='BR',postalCode=null}={}){
 }
 // Compatibility for existing Brazilian callers; new caller verifies country first.
 const applyCep=(page,value)=>applyPostal(page,'BR',normalizeCep(value))
-module.exports={guard,observeResponse,destinationSummary,trafficBlocked,trafficError,verifyDestination,observePostal,applyCep,applyPostal,applyCountry,applyDestination,observeMarket,uniqueVisible,selectedLabel,exactOptions,currencyMatches}
+module.exports={hasDestinationPicker,guard,observeResponse,destinationSummary,trafficBlocked,trafficError,verifyDestination,observePostal,applyCep,applyPostal,applyCountry,applyDestination,observeMarket,uniqueVisible,selectedLabel,exactOptions,currencyMatches}

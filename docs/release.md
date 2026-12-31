@@ -1,10 +1,17 @@
 # DIYexpress 4.0.2
 
-**[Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R4-Portable-x64.exe)** · **[Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R4-Setup-x64.exe)** · **[Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip)** · [4.0.2 release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2) · [Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R4-SHA256.txt) · [Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R4-SHA256.txt)
+**[Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R5-Portable-x64.exe)** · **[Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R5-Setup-x64.exe)** · **[Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip)** · [4.0.2 release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2) · [Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R5-SHA256.txt) · [Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R5-SHA256.txt)
 
 This release combines the quote, variant, coupon and gateway checkpoints since 4.0.1. It preserves the previous release downloads. Back up the installation before upgrading. Use a new folder for a clean trial.
 
 ## Standalone Windows launcher
+
+### Windows R5
+
+- Enter the postal code with the initial quote. Resolve any CAPTCHA in the store on your PC. Wait for the page to return, then choose **Resume**. On a recognized shipping panel R5 opens the flag and postal search, fills the code and selects a unique exact suggestion. It rechecks country, BRL and the saved destination. If a manual request remains, verify the destination, save and resume once. Stop on a store refusal.
+- The delivery panel shows coverage for merchandise, shipping and taxes. Unknown charges remain pending. **Simulate checkout locally** accepts order-level estimates without opening the store. The PC dashboard also offers [assisted checkout review](checkout.md). Only confirm an addition if you intend to change the real cart. The paired gateway and test workspace cannot perform checkout.
+- CSV includes separate shipping and tax columns and any current reconciled review. Diagnostics show postal request status, whether the picker ran after a challenge, field discovery, suggestion outcome, save and verification flags, and fee coverage. The diagnostic records no entered postal code, checkout page, account or coupon.
+- Reproduced missing postal input detection and missed suggestions in controlled Chromium pages. Tests cover a delayed exact row, duplicate suggestions, an unlabeled search field beneath a magnifier, a separate product search, visible Brazilian fee labels, stale baskets, a changed subtotal, simulation and CSV. The desktop self-test checks that an unauthenticated request and an empty plan cannot open a cart. Controlled tests do not establish live prices, store layout, actual delivery, or physical phone behavior. No live account, cart change, order or payment was used.
 
 ### Windows R4
 
@@ -27,7 +34,7 @@ Regression checks cover six controlled layouts, a virtualized grid, the 13-query
 
 ### Windows controls
 
-[Install or update on Windows](install.md#windows-installer-and-portable). Both EXEs use the same program and data folder. Setup adds shortcuts and an uninstaller. Startup at Windows sign-in is optional and unchecked. Quit any older tray host before launching R4.
+[Install or update on Windows](install.md#windows-installer-and-portable). Both EXEs use the same program and data folder. Setup adds shortcuts and an uninstaller. Startup at Windows sign-in is optional and unchecked. Quit any older tray host before launching R5.
 
 1. For PC only, select **Start on this PC → Open dashboard**. For mobile, sign in to Tailscale on the PC and each phone on the same private network. Select **Generate QR code** on the home screen or during a quote. This explicitly requests temporary HTTPS access through Tailscale Serve. If prompted, review the Serve permission on Tailscale and try the QR button again. Leave Funnel off. The launcher will not replace existing Serve configurations.
 2. Scan the QR on your iPhone or Android and tap **Connect**. Repeat with the second phone. Edit from one device at a time. The code hides after 60 seconds or when the tab is hidden. **Show QR code** reveals it again. The pairing page clears the URL fragment before submission. Keep the QR and scan history private. **Disconnect phones** invalidates the session without closing the PC dashboard. **Quit** ends both.

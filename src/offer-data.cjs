@@ -83,13 +83,23 @@ function packQuantityEvidence(raw,variant,manual){
  return {quantity:validInt(raw.quantity,1)&&raw.quantity<=100000?raw.quantity:null,quantitySource:null,packQuantityText:null}
 }
 
-function parseShipping(value){
- const v=clean(value,160)
- if(/^(?:(?:frete|env[ií]o|entrega)\s*(?:gr[aá]tis|gratuito|gratuita)|free\s+(?:shipping|delivery))$/i.test(v))return 0
- const m=/^(?:frete|env[ií]o|entrega|shipping|delivery)\s*:?\s*((?:R\$|BRL)\s*[\d.,]+)$/i.exec(v)
- return m?(/^(?:R\$|BRL)\s*0(?:[.,]00)?$/i.test(m[1])?0:parsePrice(m[1])):null
+// A fee must be a complete, unconditional BRL amount. A tax-included
+// banner, threshold, estimate, installment or a rate is not a charge.
+function fee(value,pattern){
+ const text=clean(value,161)
+ if(text.length>160)return null
+ const amount=pattern.exec(text)?.[1]
+ if(!amount)return null
+ return /^(?:R\$|BRL)\s*0(?:[.,]00)?$/i.test(amount)?0:parsePrice(amount)
 }
-function parseTax(value){const v=clean(value,160);const m=/^(?:impostos?|tributos?|taxas? de importação)\s*:?\s*(R\$\s*[\d.,]+)$/i.exec(v);return m?(/^R\$\s*0(?:,00)?$/i.test(m[1])?0:parsePrice(m[1])):null}
+function parseShipping(value){
+ const v=clean(value,161)
+ if(/^(?:(?:frete|env[ií]o|entrega)\s*:?\s*(?:gr[aá]tis|gratuito|gratuita)|free\s+(?:shipping|delivery)|(?:shipping|delivery)\s*:\s*free)$/i.test(v))return 0
+ return fee(value,/^(?:(?:(?:custo|costo|gastos|valor|taxa) (?:do|de) )?(?:frete|env[ií]o|entrega)|(?:shipping|delivery)(?: cost| fee)?)\s*:?\s*((?:R\$|BRL)\s*[\d.,]+)$/i)
+}
+function parseTax(value){
+ return fee(value,/^(?:impostos?(?: de importa[çc][ãa]o)?|impuestos?(?: de importaci[oó]n)?|tributos?|taxas? de importa[çc][ãa]o|(?:import )?tax(?:es)?)\s*:?\s*((?:R\$|BRL)\s*[\d.,]+)$/i)
+}
 function parseDelivered(value){
  const v=clean(value,160)
  const m=/^total\s+(?:com\s+(?:frete|envio|entrega)\s+e\s+impostos(?:\s+incluídos)?|entregue\s+com\s+impostos(?:\s+incluídos)?)\s*:?\s*(R\$\s*[\d.,]+)$/i.exec(v)

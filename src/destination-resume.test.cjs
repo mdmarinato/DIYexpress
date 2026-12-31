@@ -124,3 +124,95 @@ test('a refusal during a manual redirect stops the read on the same page',{skip:
  await assert.rejects(read(page,{id:'12345678'},{resumeVerification:true}),{code:'blocked'})
  assert.equal(visits,1)
 })
+
+function flagSearch(duplicate=false){
+ return `<header><input type="search" id="productSearch"><button id="countryFlag" aria-label="Selecionar país"><span class="country-flag"></span></button></header>
+ <dialog id="ship"><label>Enviar para <select><option>Brasil</option></select></label>
+ <button type="button" id="findZip" aria-controls="zipPopup"><svg data-icon="search"></svg><span>Buscar por CEP</span></button>
+ <div id="zipPopup" hidden><input type="search"><ul role="listbox"></ul></div>
+ <label>Moeda <select><option>BRL</option></select></label><button id="applyZip">Salvar</button></dialog>
+ <script>
+ countryFlag.onclick=()=>ship.showModal()
+ findZip.onclick=()=>{zipPopup.hidden=false}
+ const input=zipPopup.querySelector('input')
+ input.onkeyup=()=>{
+  if(input.value.length!==8)return
+  setTimeout(()=>{
+   zipPopup.querySelector('ul').innerHTML='<li>87654-320</li><li>87654-321 Exemplo</li>${duplicate?'<li>87654-321 Outro</li>':''}'
+   for(const li of zipPopup.querySelectorAll('li'))li.onclick=()=>{document.body.dataset.selected=li.innerText;findZip.textContent=li.innerText;zipPopup.hidden=true}
+  },360)
+ }
+ applyZip.onclick=()=>{
+  document.body.dataset.saved=(Number(document.body.dataset.saved||0)+1).toString()
+  ship.close()
+  countryFlag.textContent="Enviar para Brasil BRL "+findZip.textContent
+ }
+ </script>`
+}
+
+test('first resume after a challenge opens only the destination flag and its scoped postal search',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ const target={id:'12345678'}
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:product+
+   '<div id="nocaptcha">Slide to verify</div>'+flagSearch()}))
+ await assert.rejects(read(page,target,{country:'BR',postalCode}),{code:'captcha'})
+ assert.equal(await page.locator('#ship').isVisible(),false)
+ await page.locator('#nocaptcha').evaluate(e=>e.remove())
+ let trace
+ const data=await read(page,target,{country:'BR',postalCode,resumeVerification:true,onLocale:(_p,_m,d)=>{trace=d}})
+ assert.equal(trace.afterChallenge,true)
+ assert.equal(trace.postalSuggestion,'unique')
+ assert.equal(await page.inputValue('#productSearch'),'')
+ assert.equal(await page.getAttribute('body','data-saved'),'1')
+ assert.equal(await page.getAttribute('body','data-selected'),'87654-321 Exemplo')
+ assert.equal(data.countryVerified,true)
+ assert.equal(data.offers[0].shippingCents,200)
+ assert.equal(data.offers[0].taxCents,100)
+ assert.doesNotMatch(JSON.stringify(trace),/87654/)
+})
+
+test('duplicate postal suggestions never authorize a guessed region or a save',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:flagSearch(true)}))
+ await page.goto('https://pt.aliexpress.com/')
+ const result=await require('./market-locale.cjs').applyDestination(page,{country:'BR',postalCode})
+ assert.equal(result.diagnostic.postalSuggestion,'ambiguous')
+ assert.equal(result.postal,'not_applied')
+ assert.equal(await page.getAttribute('body','data-saved'),null)
+ assert.equal(await page.getAttribute('body','data-selected'),null)
+ assert.equal(await page.inputValue('#productSearch'),'')
+})
+
+test('localized visible freight and taxes are itemized only for the requested saved destination',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:
+  '<div id="switcher-info">Brasil BRL 87654-321</div><h1>Resistor 10k</h1><div class="price--current">R$ 12,00</div><div class="sku-item--selected">10 pcs</div>'+
+  '<div data-testid="shipping-fee">Custo de envio: BRL 3,49</div><div data-role="tax-amount">Impostos de importação: R$ 2,05</div>'}))
+ const result=await read(page,{id:'12345678'},{country:'BR',postalCode})
+ assert.equal(result.offers[0].shippingCents,349)
+ assert.equal(result.offers[0].taxCents,205)
+ assert.equal(result.offers[0].totalCents,null)
+})
+
+test('an unlabeled magnifier reveals its only search field below, without aria-controls',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ const body=flagSearch().replace(' aria-controls="zipPopup"','').replace('Buscar por CEP','')
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body}))
+ await page.goto('https://pt.aliexpress.com/')
+ const result=await require('./market-locale.cjs').applyDestination(page,{country:'BR',postalCode})
+ assert.equal(result.diagnostic.postalInputFound,true)
+ assert.equal(result.postal,'applied')
+ assert.equal(await page.getAttribute('body','data-saved'),'1')
+ assert.equal(await page.inputValue('#productSearch'),'')
+})
+
+test('a single suggested range containing two different CEPs is not an exact match',{skip:!chrome},async t=>{
+ const page=await fixture(t)
+ const body=flagSearch().replace('87654-321 Exemplo','87654-321 – 87654-329')
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body}))
+ await page.goto('https://pt.aliexpress.com/')
+ const result=await require('./market-locale.cjs').applyDestination(page,{country:'BR',postalCode})
+ assert.equal(await page.getAttribute('body','data-selected'),null)
+ assert.equal(await page.getAttribute('body','data-saved'),null)
+ assert.equal(result.postal,'not_applied')
+})

@@ -47,7 +47,7 @@ jobs:
           version=$(gh api "$base/contents/src/package.json?ref=$sha" --jq .content | base64 -d | jq -er .version)
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           gh api "$run/artifacts" | jq -e --arg sha "$sha" '
-            [.artifacts[] | select(.name == "DIYexpress-Windows-R4" and
+            [.artifacts[] | select(.name == "DIYexpress-Windows-R5" and
               .workflow_run.head_sha == $sha and .expired == false)] |
               if length == 1 then .[0] else error("Expected one Windows EXE artifact") end' > artifact.json
           id=$(jq -er .id artifact.json)
@@ -55,9 +55,9 @@ jobs:
           [[ $id =~ ^[1-9][0-9]*$ && $digest =~ ^sha256:[a-f0-9]{64}$ ]]
           gh api "$base/actions/artifacts/$id/zip" > bundle.zip
           printf '%s  bundle.zip\n' "${digest#sha256:}" | sha256sum -c -
-          portable="DIYexpress-$version-R4-Portable-x64.exe"
-          setup="DIYexpress-$version-R4-Setup-x64.exe"
-          files=("$portable" "$setup" Portable-R4-SHA256.txt Setup-R4-SHA256.txt)
+          portable="DIYexpress-$version-R5-Portable-x64.exe"
+          setup="DIYexpress-$version-R5-Setup-x64.exe"
+          files=("$portable" "$setup" Portable-R5-SHA256.txt Setup-R5-SHA256.txt)
           printf '%s\n' "${files[@]}" | cmp - <(unzip -Z1 bundle.zip | LC_ALL=C sort)
           check_binary() {
             local exe="$1" manifest="$2" hash="$3"
@@ -66,13 +66,13 @@ jobs:
             printf '%s  %s\n' "$hash" "$exe" | cmp - <(tr -d '\r' < "$manifest")
             printf '%s  %s\n' "$hash" "$exe" | sha256sum -c -
           }
-          check_binary "$portable" Portable-R4-SHA256.txt "$EXE_SHA256"
-          check_binary "$setup" Setup-R4-SHA256.txt "$SETUP_SHA256"
+          check_binary "$portable" Portable-R5-SHA256.txt "$EXE_SHA256"
+          check_binary "$setup" Setup-R5-SHA256.txt "$SETUP_SHA256"
           [[ $(gh api "$base/commits/main" --jq .sha) == "$GITHUB_SHA" ]]
           gh api "$base/releases/latest" | jq -e --arg v "$version" --arg portable "$portable" --arg setup "$setup" '
             .tag_name == ("v" + $v) and (.draft or .prerelease or .immutable | not) and
             any(.assets[]; .name == ("DIYexpress-" + $v + ".zip") and .state == "uploaded") and
             any(.assets[]; .name == "SHA256SUMS.txt" and .state == "uploaded") and
             all(.assets[]; .name != $portable and .name != $setup and
-              .name != "Portable-R4-SHA256.txt" and .name != "Setup-R4-SHA256.txt")'
+              .name != "Portable-R5-SHA256.txt" and .name != "Setup-R5-SHA256.txt")'
           gh release upload "v$version" "${files[@]}"

@@ -4,11 +4,11 @@
 
 ### Verify your download
 
-Choose the [Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R4-Portable-x64.exe) ([Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R4-SHA256.txt)), optional [Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R4-Setup-x64.exe) ([Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R4-SHA256.txt)) or [Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip) ([ZIP SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt)). In PowerShell, open the download folder and run the line for your file.
+Choose the [Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R5-Portable-x64.exe) ([Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R5-SHA256.txt)), optional [Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R5-Setup-x64.exe) ([Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R5-SHA256.txt)) or [Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip) ([ZIP SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt)). In PowerShell, open the download folder and run the line for your file.
 
 ```powershell
-Get-FileHash .\DIYexpress-4.0.2-R4-Portable-x64.exe -Algorithm SHA256
-Get-FileHash .\DIYexpress-4.0.2-R4-Setup-x64.exe -Algorithm SHA256
+Get-FileHash .\DIYexpress-4.0.2-R5-Portable-x64.exe -Algorithm SHA256
+Get-FileHash .\DIYexpress-4.0.2-R5-Setup-x64.exe -Algorithm SHA256
 Get-FileHash .\DIYexpress-4.0.2.zip -Algorithm SHA256
 ```
 
@@ -16,9 +16,9 @@ Compare all 64 hexadecimal characters with the corresponding checksum. Stop if t
 
 ### Windows installer and portable
 
-1. Finish any active quote and choose **Quit** on the **DIYexpress · Windows** tab or tray menu. Closing a browser tab leaves the host running. If an older build is already stuck after Quit, save other work and restart Windows before opening R4. Back up `%LOCALAPPDATA%\DIYexpress\Quote workspace` while it is closed.
+1. Finish any active quote and choose **Quit** on the **DIYexpress · Windows** tab or tray menu. Closing a browser tab leaves the host running. If an older build is already stuck after Quit, save other work and restart Windows before opening R5. Back up `%LOCALAPPDATA%\DIYexpress\Quote workspace` while it is closed.
 2. On Windows 10 or 11 x64, run the portable EXE from a folder you control. Double-click the same EXE to reopen its panel while it is running. For managed shortcuts, run the optional Setup as your normal user. Leave **Start DIYexpress when I sign in to Windows** unchecked for manual startup. Setup never launches the app at the end. Open **DIYexpress** from the desktop or Start menu. The installed program is `%LOCALAPPDATA%\Programs\DIYexpress\DIYexpress.exe`.
-3. Use **Start on this PC** and **Open dashboard** or [generate a private QR code](release.md#standalone-windows-launcher). Node.js is bundled. Live quotes need Chrome or Edge. Checkout is disabled in both builds.
+3. Use **Start on this PC** and **Open dashboard** or [generate a private QR code](release.md#standalone-windows-launcher). Node.js is bundled. Live quotes need Chrome or Edge. [Assisted checkout review](checkout.md) requires a local PC session. Paired phones and connection tests cannot access the real cart.
 
 **Quit** in the panel or tray and **Exit** on the PC dashboard shut down the host. **Back to start** ends just the session. On a paired phone, **Disconnect** signs out only that phone. Wait for the tray icon to disappear before replacing the EXE.
 

@@ -127,3 +127,22 @@ test('controlled Chromium review refuses unsafe native control and never submits
  assert.equal(await page.evaluate(()=>window.paid===true),false)
  await host.close()
 })
+
+test('a stale basket cannot be reused or treated as a reviewed quote even when store totals balance',{skip:!chrome},async t=>{
+ const browser=await require('playwright-core').chromium.launch({executablePath:chrome})
+ t.after(()=>browser.close())
+ const page=await browser.newPage(),items=[{id:'123456789',variant:'10K 10pcs',packs:2,price:600}]
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:
+  '<aside class="summary"><p>Subtotal R$ 15,00</p><p>Frete R$ 2,00</p><p>Impostos R$ 1,00</p><p>Total R$ 18,00</p></aside><button onclick="window.paid=true">Pagar</button>'}))
+ const host=createCheckout({launch:async()=>({context:page.context(),close:async()=>page.close()})})
+ assert.equal((await host.run({action:'open',items})).state,'login')
+ await page.goto('https://pt.aliexpress.com/p/trade/confirm.html')
+ const read={action:'read',confirmed:true,cap:2000,extra:0,items}
+ assert.equal((await host.run({...read,items:[{...items[0],packs:1}]})).state,'changed')
+ const result=await host.run(read)
+ assert.equal(result.state,'mismatch')
+ assert.equal(result.current.cost,null)
+ assert.equal(result.current.budget,'pending')
+ assert.equal(await page.evaluate(()=>window.paid),undefined)
+ await host.close()
+})

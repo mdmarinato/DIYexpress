@@ -73,3 +73,9 @@ test('real DOM: nested conditional amounts are not unconditional totals or free 
  assert.deepEqual(await read('<div class="summary"><dl><dt>Shipping</dt><dd><div>Free shipping</div><small>over BRL 50</small></dd><dt>Total</dt><dd>BRL 20.00</dd></dl></div>'),{...empty,total:2000})
  assert.deepEqual(await read('<div class="summary"><div><span>Shipping</span><div>Free shipping</div></div><p>Total BRL 20.00</p></div>'),{...empty,shipping:0,total:2000})
 })
+
+test('Brazilian shipping and import charges use explicit review amounts only',{skip:!chrome},async t=>{
+ const read=await fixture(t)
+ assert.deepEqual(await read('<aside class="summary"><div>Custo de envio: BRL 3,49</div><div>Taxas de importação: R$ 2,10</div></aside>'),{...empty,shipping:349,tax:210})
+ assert.deepEqual(await read('<aside class="summary"><div>Custo de envio: grátis acima de R$ 99</div><div>Taxas de importação: incluídas</div></aside>'),empty)
+})

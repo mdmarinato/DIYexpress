@@ -119,6 +119,33 @@ function provisionalPack(code,row,o,missing){
  }))return null
  return {quantity:counts[0].min,evidence:'listing-title'}
 }
+// Quote rows already contain destination-scoped evidence. Sum like charges
+// only when every missing part has a current, eligible, single-pack reading.
+function deliveryBreakdown(lines){
+ const required=lines.filter(line=>line.missing>0)
+ const charges={lines:required.length}
+ for(const fee of ['shipping','tax']){
+  const key=fee+'Cents'
+  let sum=0,count=0
+  for(const {choice:x} of required){
+   if(!x||x.packs!==1||x.requiresPackReview||x.deliveryConflict||!validMoney(x[key]))continue
+   const reduction=fee==='shipping'&&x.shippingDiscountApplied===true?x.shippingDiscountCents:0
+   if(!validMoney(reduction)||reduction>x[key])continue
+   sum+=x[key]-reduction
+   count++
+  }
+  charges[fee+'Lines']=count
+  charges[key]=count>0&&count===required.length&&validMoney(sum)?sum:null
+ }
+ return charges
+}
+function simulateOrder(q,{shipping=q.delivery?.shippingCents,tax=q.delivery?.taxCents,discount=0,extra=0}={}){
+ // Order-level entries replace any per-listing fees, never add them twice.
+ const base=q.merchandiseSubtotalCents
+ if(!q.missingTypes||q.pricedTypes!==q.missingTypes||![base,shipping,tax,discount,extra].every(validMoney))return null
+ const storeTotal=base+shipping+tax-discount
+ return validMoney(storeTotal)&&validMoney(storeTotal+extra)?storeTotal+extra:null
+}
 function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},country=null,deliveryEvidence=null,budgetCents=null,reserveCents=0,requirements={},preferredOffers={},partBudgets={}}={}){
  const currentDelivery=(o,region,packs)=>packs===1&&!!country&&region===country&&o.countryVerified===true&&o.source==='vitrine AliExpress'&&deliveryEvidence?.country===country&&Number.isFinite(Date.parse(deliveryEvidence.since))&&Date.parse(o.date)>=Date.parse(deliveryEvidence.since);
  const lines=[];let subtotalCents=0,merchandiseSubtotalCents=0,pricedTypes=0,missingTypes=0,deliveryPending=false,unverifiedImports=0
@@ -331,7 +358,7 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
   costCents:alternative.cost,deliveryPending:alternative.covered>1||alternative.choices.some(x=>x.deliveryPending),
   items:alternative.choices.map((x,i)=>({code:active[i].code,id:x.id,variant:x.variant,packs:x.packs,costCents:x.costCents}))
  }:null,score:Math.round(selected.score*10)/10,qualityEvidenceTypes:active.filter(l=>l.choice?.qualityEvidence.source).length,sellerCount:selected.sellers.size,exact,withinBudget:hasCap?selected.cost+reserve<=budgetCents:null,minimumCompleteCents:minComplete?.cost??null,minimumCompleteExact:!!minComplete&&minimumCompleteExact,reason:'Cobertura do BOM, compatibilidade nominal, evidência de qualidade e custo; agrupamento de vendedor não presume frete combinado.'}
- return {lines,compatibilitySummary,portfolio,packReviewTypes:active.filter(l=>l.choice?.requiresPackReview).length,missingTypes,pricedTypes,subtotalCents,merchandiseSubtotalCents,totalCents:pricedTypes===missingTypes?subtotalCents:null,landedLineSubtotalCents:pricedTypes===missingTypes&&!deliveryPending?subtotalCents:null,verifiedDeliveredTotalCents:pricedTypes===missingTypes&&!deliveryPending&&missingTypes<=1?subtotalCents:null,comparisonBasis:lines.some(x=>x.comparisonBasis==='mercadoria')?'mercadoria':'entregue',unverifiedImports,deliveryPending:deliveryPending||pricedTypes<missingTypes||missingTypes>1}
+ return {lines,delivery:deliveryBreakdown(lines),compatibilitySummary,portfolio,packReviewTypes:active.filter(l=>l.choice?.requiresPackReview).length,missingTypes,pricedTypes,subtotalCents,merchandiseSubtotalCents,totalCents:pricedTypes===missingTypes?subtotalCents:null,landedLineSubtotalCents:pricedTypes===missingTypes&&!deliveryPending?subtotalCents:null,verifiedDeliveredTotalCents:pricedTypes===missingTypes&&!deliveryPending&&missingTypes<=1?subtotalCents:null,comparisonBasis:lines.some(x=>x.comparisonBasis==='mercadoria')?'mercadoria':'entregue',unverifiedImports,deliveryPending:deliveryPending||pricedTypes<missingTypes||missingTypes>1}
 }
-return Object.freeze({composition,keyOf,record,trend,quoteEquipment})
+return Object.freeze({composition,keyOf,record,trend,quoteEquipment,simulateOrder})
 })

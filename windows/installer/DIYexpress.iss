@@ -3,9 +3,9 @@ AppId=DIYexpress.Windows
 AppName=DIYexpress
 AppPublisher=mdmarinato
 AppPublisherURL=https://github.com/mdmarinato/DIYexpress
-AppVersion=4.0.2.4
-VersionInfoVersion=4.0.2.4
-AppVerName=DIYexpress 4.0.2 R4
+AppVersion=4.0.2.5
+VersionInfoVersion=4.0.2.5
+AppVerName=DIYexpress 4.0.2 R5
 AppMutex=Local\DIYexpress.QuoteLauncher.402
 MinVersion=10.0
 ArchitecturesAllowed=x64compatible
@@ -21,7 +21,7 @@ UninstallDisplayIcon={app}\DIYexpress.exe
 WizardStyle=modern
 SetupIconFile=..\..\dist\setup.ico
 OutputDir=..\..\dist
-OutputBaseFilename=DIYexpress-4.0.2-R4-Setup-x64
+OutputBaseFilename=DIYexpress-4.0.2-R5-Setup-x64
 Compression=none
 
 [Languages]
@@ -38,7 +38,7 @@ spanish.SignIn=Iniciar DIYexpress al iniciar sesión en Windows
 Name: "startup"; Description: "{cm:SignIn}"; Flags: unchecked
 
 [Files]
-Source: "..\..\dist\DIYexpress-4.0.2-R4-Portable-x64.exe"; DestDir: "{app}"; DestName: "DIYexpress.exe"; Flags: ignoreversion
+Source: "..\..\dist\DIYexpress-4.0.2-R5-Portable-x64.exe"; DestDir: "{app}"; DestName: "DIYexpress.exe"; Flags: ignoreversion
 
 [Icons]
 Name: "{userdesktop}\DIYexpress"; Filename: "{app}\DIYexpress.exe"; WorkingDir: "{app}"
