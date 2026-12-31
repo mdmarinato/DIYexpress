@@ -2,6 +2,8 @@
 
 ## Windows
 
+For the unreleased 4.0.2 build, use a new folder and follow [Windows phone qualification](mobile-access.md#windows-phone-qualification). Keep existing installations and local data separate. The read-only test is described in [public offers](checkout.md#check-public-offers-without-a-cart).
+
 - Extract all files into a folder, including `src/node_modules`.
 - Open `start DIYexpress.cmd`. The collector requires Node.js 20+ and Chrome, but the offline dashboard works without them. It reuses the initial blank tab of its isolated profile rather than creating an extra empty tab.
 - The unified launcher opens the desktop on loopback port 8786 and starts the paired loopback Rust gateway on port 8787. Choose the desktop Exit control or Ctrl+C to stop both. The host stays running while the mobile/browser workspace is in use. Search opens a temporary Chrome profile. Local history distinguishes listing price, variant, shipping and delivery; it does not invent prices or availability. Choose an equipment category within the existing selection menu; imported circuits appear under My circuits. Built-in single builds default to isolated-pad universal soldered PCB, with an optional breadboard prototype. Your imported BOM and earlier workbench kit selections remain unchanged. Check the real search progress in the dashboard or terminal: search discovery first, inspection next, with completed counts and failures. The progress bar has no numerical percentage until the inspection queue is known.
@@ -51,9 +53,9 @@ cd ..
 python scripts/package.py dist
 ```
 
-Packaging also requires the native gateway. In `mobile-gateway`, run `cargo build --release --locked` with the pinned toolchain and copy the resulting `target/release/diyexpress-mobile` (with `.exe` on Windows) into `mobile-gateway/bin/` before running the packaging command. Build Windows distributions on Windows. Verify the Linux x64 ZIP against the same clean checkout with `python3 scripts/verify-package.py dist/DIYexpress-4.0.1.zip --platform linux`.
+Packaging also requires the native gateway. In `mobile-gateway`, run `cargo build --release --locked` with the pinned toolchain and copy the resulting `target/release/diyexpress-mobile` (with `.exe` on Windows) into `mobile-gateway/bin/` before running the packaging command. Build Windows distributions on Windows. Verify the Linux x64 ZIP against the same clean checkout with `python3 scripts/verify-package.py dist/DIYexpress-4.0.2.zip --platform linux --draft`.
 
-When assembling a Windows archive on a different host, put the verified Windows x64 gateway in `mobile-gateway/bin/diyexpress-mobile.exe` and run `python scripts/package.py dist --platform windows`. Check the result with `python scripts/verify-package.py dist/DIYexpress-4.0.1.zip`.
+When assembling a Windows archive on a different host, put the verified Windows x64 gateway in `mobile-gateway/bin/diyexpress-mobile.exe` and run `python scripts/package.py dist --platform windows`. Check the result with `python scripts/verify-package.py dist/DIYexpress-4.0.2.zip --draft`.
 
 For real Chromium tests, set CHROME_PATH to its absolute path. On Windows, use PowerShell:
 

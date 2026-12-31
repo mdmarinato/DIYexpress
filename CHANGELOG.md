@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.2 (unreleased)
+
+- Bind coupon controls, check fresh affirmative notices and stop comparisons when the order changes.
+- Keep visible delivery charges separate from product prices. Preserve selected pack evidence, SKU dimensions, country, postal, currency and seller-total checks.
+- Stop on refused network tunnels without automatic retries. Preserve progress and leave unsupported amounts pending.
+- Fix phone logout and add isolated Windows checks for paired phones and read-only public listings.
+- Verify both platform ZIPs against Git and test the bundled runtime in standard and phone-test modes.
+
 ## 4.0.1
 
 - Print compact A4 shopping lists with clickable links, an explicit review status and intact part rows. The seven-part filter fits on one page.

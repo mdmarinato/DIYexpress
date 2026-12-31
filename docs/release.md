@@ -1,4 +1,10 @@
-# DIYexpress 4.0.1
+# DIYexpress 4.0.2 (unreleased)
+
+## Candidate qualification
+
+This branch prepares a test build only. The published 4.0.1 tag, release metadata and downloads are unchanged. The candidate must pass package checks, Windows launcher and gateway tests, Android and iPhone physical checks and a permitted live offer review before a stable release decision. No tag or publication is requested.
+
+Use the [verification checklist](test-checklist.md) and record any device or network limitations separately from automated results.
 
 ## Development checkpoint 29 (unreleased)
 
@@ -174,6 +180,8 @@ Manual lot estimates no longer accept a delivered total that is lower than the m
 
 **Local verification (checkpoint source):** 69 focused quote/optimizer tests passed, including the demonstrated contradictory total, one-cent boundary, incomplete fees, valid applied discounts, explicit zero, malformed amounts and technical monetary bounds. The full available Node suite passed 252/354 tests (102 optional/browser skips, no failures), plus all 15 analytical software/model checks. The controlled dashboard form regression is prepared for Chromium; this cloud environment has no runnable Chromium and its official Playwright download returned HTTP 403. No real marketplace, account, order, payment, physical circuit, Windows installation or DAW behavior was tested. The published 4.0.1 ZIP and tag remain unchanged; a local packaging check reuses only its SHA-256-verified unchanged Windows x64 gateway, not a new gateway build.
 
+
+# DIYexpress 4.0.1
 
 ## Print a shopping list
 

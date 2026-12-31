@@ -1,5 +1,7 @@
 # DIYexpress
 
+**4.0.2 candidate (unreleased).** The stable download below remains 4.0.1. For this candidate, see [Windows phone qualification](docs/mobile-access.md#windows-phone-qualification) and the [read-only listing check](docs/checkout.md#check-public-offers-without-a-cart).
+
 **[Download 4.0.1](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.1/DIYexpress-4.0.1.zip)** · [Release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.1) · [Install and verify](docs/install.md) · [SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.1/SHA256SUMS.txt)
 
 [![Build and tests](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml)

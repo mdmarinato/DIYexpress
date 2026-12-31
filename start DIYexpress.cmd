@@ -2,7 +2,7 @@
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
 cd /d "%~dp0" || exit /b 1
-title DIYexpress 4.0.1
+title DIYexpress 4.0.2
 where node >nul 2>&1 || goto offline
 if not exist "src\launcher.cjs" goto offline
 node "src\launcher.cjs" %*

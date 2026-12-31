@@ -1,8 +1,8 @@
 """Audit a CI ZIP without executing or extracting it (Python 3.11+).
 
 Run at the release commit after npm ci --ignore-scripts in src:
-    python scripts/verify-package.py dist/DIYexpress-4.0.1.zip
-    python scripts/verify-package.py dist/DIYexpress-4.0.1.zip --platform linux
+    python scripts/verify-package.py dist/DIYexpress-4.0.2.zip --draft
+    python scripts/verify-package.py dist/DIYexpress-4.0.2.zip --draft --platform linux
 
 Compare the printed digest to the trusted CI result. A matching local manifest
 alone cannot authenticate an archive. Platform smoke tests are still required.
@@ -35,7 +35,7 @@ def source_files():
         return {n: snapshot.read(n) for n in snapshot.namelist() if not n.endswith('/')}
 
 
-def inputs(source, draft):
+def inputs(source):
     names = COMMANDS | {'AGENTS.md', 'README.md', 'Dashboard.html', 'CHANGELOG.md',
                         'LICENSE', 'THIRD_PARTY_NOTICES.md', 'mobile-gateway/THIRD_PARTY_NOTICES.txt'}
     names.update(n for n in source if n.startswith(('src/', 'mobile-assets/', 'docs/', 'mcp-sdk/',
@@ -46,7 +46,7 @@ def inputs(source, draft):
                              'src/run-tests.cjs', 'src/runtime-smoke.cjs'})
     names.update('docs/screens/' + image + '.png' for image in
                  ('quick-home', 'quick-progress', 'quick-attention', 'mobile-remote'))
-    require(draft or CHECKOUT <= names, 'Checkout sources or instructions missing at HEAD')
+    require(CHECKOUT <= names, 'Checkout sources or instructions missing at HEAD')
     expected = {name: source[name] for name in names}
     lock = json.loads(source['src/package-lock.json'])
     for dep in ('playwright-core', 'buffer-crc32', 'yazl'):
@@ -85,7 +85,7 @@ def verify(archive, platform, draft):
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     manifest = archive.with_name('SHA256SUMS.txt').read_text(encoding='ascii').splitlines()
     require(manifest == [f'{digest}  {archive.name}'], 'SHA-256 manifest mismatch')
-    expected = inputs(source, draft)
+    expected = inputs(source)
     binary = 'mobile-gateway/bin/diyexpress-mobile' + ('.exe' if platform == 'windows' else '')
     with ZipFile(archive) as z:
         names = z.namelist()
@@ -116,11 +116,18 @@ def verify(archive, platform, draft):
         require(lock['version'] == lock['packages']['']['version'] == version, 'Lock version mismatch')
         for name in ('Dashboard.html', 'src/dashboard-template.html', 'start DIYexpress.cmd'):
             require(f'DIYexpress {version}'.encode() in z.read(name), f'Version mismatch in {name}')
-        if not draft:
+        for name in ('CHANGELOG.md', 'docs/release.md'):
+            require(version in z.read(name).decode('utf8')[:160], f'Stale version in {name}')
+        candidate = f'## {version} (unreleased)' in z.read('CHANGELOG.md').decode('utf8').splitlines()
+        require(candidate == draft, 'Use --draft only for an explicitly unreleased candidate')
+        if draft:
+            require(f'{version} candidate (unreleased)'.encode() in z.read('README.md'),
+                    'Missing draft notice in README')
+            require(f'/releases/download/v{version}/'.encode() not in z.read('README.md'),
+                    'An unreleased candidate must not advertise a stable download')
+        else:
             require(f'/releases/download/v{version}/{archive.name}'.encode() in z.read('README.md'),
                     'Missing exact download URL in README')
-            for name in ('CHANGELOG.md', 'docs/release.md'):
-                require(version in z.read(name).decode('utf8')[:160], f'Stale version in {name}')
         notices = z.read('mobile-gateway/THIRD_PARTY_NOTICES.txt').decode('utf8')
         for crate in tomllib.loads(source['mobile-gateway/Cargo.lock'].decode('utf8'))['package']:
             if 'source' in crate:
@@ -133,7 +140,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('zip', type=Path)
     parser.add_argument('--platform', choices=('windows', 'linux'), default='windows')
-    parser.add_argument('--draft', action='store_true', help='For development before checkout and release notes land')
+    parser.add_argument('--draft', action='store_true', help='Verify an explicitly unreleased candidate')
     args = parser.parse_args()
     try:
         verify(args.zip, args.platform, args.draft)

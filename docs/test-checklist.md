@@ -1,4 +1,10 @@
-# DIYexpress 4.0.1 — desktop and private browser verification checklist
+# DIYexpress 4.0.2 — desktop and private browser verification checklist
+
+## Candidate acceptance
+
+- Use a clean extracted folder on Windows. Run `"start DIYexpress.cmd" --verify` and [test both paired phones](mobile-access.md#windows-phone-qualification). A browser viewport alone is not device evidence.
+- If normal access is available, run the [read-only public check](checkout.md#check-public-offers-without-a-cart). Stop on any login requirement, verification, proxy refusal or store denial. Do not use the cart for this test.
+- Keep the SHA-256 and sanitized pass/fail observations separate from the stable release. Never share the pairing code, user addresses or account screenshots.
 
 ## Partial quotes and package review
 
