@@ -3,12 +3,10 @@
 // Chrome. Never click a purchase/payment action or remove a cart entry.
 const {openManaged}=require('./browser.cjs')
 const {guard,observeResponse}=require('./market-locale.cjs')
-const {inspectSku,selectedSkuEvidence}=require('./sku-target.cjs')
-const {parsePrice}=require('./offer-data.cjs')
 const {readSummary,reconciles}=require('./checkout-summary.cjs')
 const {parseCodes,testCodes}=require('./coupons.cjs')
 const {MAX_CENTS}=require('./optimizer.js')
-const {matches}=require('./cart.cjs')
+const {verifiedAdd}=require('./cart.cjs')
 const CART='https://www.aliexpress.com/p/shoppingcart/index.html'
 const reviewPath=/^\/(?:p\/trade\/(?:confirm|orderConfirm)(?:\.html)?|(?:p\/)?(?:order|trade)\/(?:confirm|review)(?:\.html)?|(?:p\/)?checkout(?:\/confirm|\/review|\.html)?)\/?$/i
 const amount=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX_CENTS
@@ -27,31 +25,6 @@ function plan(items){
      !Number.isInteger(packs)||packs<1||packs>1000||!amount(price)||price===0)stop('plan')
   return {id,variant,packs,price}
  })
-}
-async function verifiedAdd(page,item,check){
- const validate=async()=>{
-  await check()
-  if(!matches(page.url(),item.id)||item.packs!==1)stop('manual')
-  const sku=selectedSkuEvidence(await inspectSku(page))
-  if(sku?.label!==item.variant)stop('manual')
-  const prices=await page.locator('[class*="price--current"]:visible,[class*="price-default--current"]:visible,[data-role="product-current-price"]:visible').evaluateAll(nodes=>nodes.map(e=>{
-   const before=e.previousSibling?.textContent?.trim()||'',after=e.nextSibling?.textContent?.trim()||''
-   if(e.closest('s,del,dialog,form,[class*="recommend" i],[class*="shipping" i]')||
-      /(?:from|a partir de|desde|save|discount|desconto|descuento|frete|shipping|env[ií]o|cupom|coupon|total)\s*:?$/i.test(before)||
-      /^(?:\/|per\b|por\b|each\b|cada\b|[-–—])/i.test(after))return ''
-   return e.innerText
-  }))
-  const qty=page.locator('[class*="quantity" i] input:visible,[data-role="quantity"]:visible,input[type="number"]:visible')
-  if(prices.length!==1||parsePrice(prices[0])!==item.price||/\//.test(prices[0])||
-     await qty.count()!==1||await qty.inputValue().catch(()=>null)!=='1')stop('manual')
- }
- await validate()
- const button=page.getByRole('button',{name:/^(?:Add to cart|Adicionar ao carrinho|Añadir al carrito|Agregar al carrito)$/i}).filter({visible:true})
- if(await button.count()!==1)stop('manual')
- const handle=await button.elementHandle({timeout:1000})
- await validate()
- if(!await handle.evaluate(e=>e.isConnected&&!e.closest('form,a')&&/^(?:Add to cart|Adicionar ao carrinho|Añadir al carrito|Agregar al carrito)$/i.test(e.innerText.trim())))stop('manual')
- await handle.click({timeout:3000})
 }
 function createCheckout({launch=openManaged,delayMs}={}){
  let session,page,items=[],busy=false,blocked=false,aborted=false
