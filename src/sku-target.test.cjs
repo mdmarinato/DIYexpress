@@ -106,3 +106,44 @@ test('SKU snapshot refuses a transparent selected control or its hidden label',a
   assert.equal(selectedSkuEvidence(await inspectSku(page)),null,'transparent descendant text is not a visible label')
  }finally{global.document=doc;global.getComputedStyle=style}
 })
+
+test('single-axis selection cannot claim a match when selected markers conflict or disappear after settling',async()=>{
+ const {chooseSku,selectedSkuEvidence}=require('./sku-target.cjs'),target=parseTarget('10k ohm resistor axial')
+ const snap=(labels,selected,disabled=[],overflow=false)=>({groups:[labels.map((label,index)=>({index,label,selected:selected.includes(index),disabled:disabled.includes(index)}))],overflow})
+ const original=snap(['100K','10K'],[0]),chosen=snap(['100K','10K'],[1])
+ function fixture(sequence,refuseBinding=false){
+  let n=0,clicks=0
+  return {page:{evaluate:async()=>sequence[Math.min(n++,sequence.length-1)],locator:()=>({nth:()=>({isVisible:async()=>true,click:async()=>{clicks++}})}),evaluateHandle:async()=>({asElement:()=>refuseBinding?null:{click:async()=>{clicks++}},dispose:async()=>{}})},clicks:()=>clicks}
+ }
+ const conflict=snap(['100K','10K'],[0,1],[0])
+ assert.equal(selectedSkuEvidence(conflict),null)
+ const existing=fixture([snap(['100K','10K'],[0,1])])
+ assert.equal((await chooseSku(existing.page,target,async()=>{})).status,'unresolved')
+ assert.equal(existing.clicks(),0)
+ const changed=fixture([original,snap(['20K','10K'],[0])])
+ assert.equal((await chooseSku(changed.page,target,async()=>{})).status,'unresolved')
+ assert.equal(changed.clicks(),0)
+ const stale=fixture([original,original,chosen,chosen],true)
+ assert.equal((await chooseSku(stale.page,target,async()=>{})).status,'unresolved')
+ assert.equal(stale.clicks(),0)
+ const transient=fixture([original,original,chosen,original])
+ assert.equal((await chooseSku(transient.page,target,async()=>{})).status,'unresolved')
+ assert.equal(transient.clicks(),1)
+ const stable=fixture([original,original,chosen,chosen])
+ assert.equal((await chooseSku(stable.page,target,async()=>{})).status,'matched')
+ assert.equal(stable.clicks(),1)
+})
+
+test('real DOM: form-associated SKU and transient selection remain unresolved',{skip:!process.env.CHROME_PATH},async t=>{
+ const browser=await require('playwright-core').chromium.launch({executablePath:process.env.CHROME_PATH,args:process.platform==='linux'?['--no-sandbox']:[]})
+ t.after(()=>browser.close());const page=await browser.newPage(),{chooseSku}=require('./sku-target.cjs'),target=parseTarget('10k ohm resistor axial')
+ await page.setContent('<form id="other"></form><div data-role="sku-group"><button data-role="sku-option" aria-selected="true">100K</button><button data-role="sku-option" form="other" onclick="window.clicks++">10K</button></div>')
+ await page.evaluate(()=>{window.clicks=0})
+ assert.notEqual((await chooseSku(page,target,async()=>{})).status,'matched')
+ assert.equal(await page.evaluate(()=>window.clicks),0)
+ await page.setContent('<div data-role="sku-group"><button id="old" data-role="sku-option" aria-selected="true">100K</button><button id="target" data-role="sku-option" aria-selected="false">10K</button></div><script>const old=document.querySelector("#old"),target=document.querySelector("#target");target.onclick=()=>{window.clicks++;old.setAttribute("aria-selected","false");target.setAttribute("aria-selected","true");setTimeout(()=>{old.setAttribute("aria-selected","true");target.setAttribute("aria-selected","false")},450)}</script>')
+ await page.evaluate(()=>{window.clicks=0})
+ const result=await chooseSku(page,target,async()=>{})
+ assert.equal(result.status,'unresolved')
+ assert.equal(await page.evaluate(()=>window.clicks),1)
+})
