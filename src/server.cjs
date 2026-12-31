@@ -9,6 +9,7 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
  visualService ||= createVisualService({lookupListing:id=>crawler.catalog().find(x=>String(x.id)===id)})
  const token=crypto.randomBytes(32).toString('hex')
  let active=null, closing=false, lastSeen=Date.now(),server
+ let stateRevision=crypto.randomUUID()
  const closingCallbacks=new Set()
  const localState=path.join(root,'src','app-state.json'),legacyLocalState=path.join(root,'src','estado-local.json')
  const stateWarning='Unable to read the saved workspace. Preserve the files and restore a valid backup before saving.'
@@ -49,11 +50,11 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
    if(url.search)return send(res,400,{error:'Query parameters are not accepted.'})
    if(req.method==='GET'){
     if(url.pathname==='/api/session')return send(res,200,{token})
-    if(url.pathname==='/api/status')return send(res,200,crawler.status())
+    if(url.pathname==='/api/status')return send(res,200,{...crawler.status(),stateRevision})
     if(url.pathname==='/api/catalog')return send(res,200,crawler.catalog())
     if(url.pathname==='/api/visual-status')return send(res,200,visualService.status())
     if(url.pathname==='/api/state'){
-     try{return send(res,200,{data:readWorkspace()})}
+     try{return send(res,200,{data:readWorkspace(),stateRevision})}
      catch{return send(res,409,{error:stateWarning})}
     }
     const files={'/manifest.webmanifest':'mobile-assets/manifest.webmanifest','/sw.js':'mobile-assets/sw.js','/mobile-assets/offline.html':'mobile-assets/offline.html','/mobile-assets/icon-192.png':'mobile-assets/icon-192.png','/mobile-assets/icon-512.png':'mobile-assets/icon-512.png','/':'Dashboard.html','/Dashboard.html':'Dashboard.html','/docs/projects.txt':'docs/projects.txt','/docs/circuits.txt':'docs/circuits.txt','/README.md':'README.md','/docs/supplier-research.md':'docs/supplier-research.md','/docs/circuit2dsp-integration.md':'docs/circuit2dsp-integration.md','/docs/references/catalog-3.3.md':'docs/references/catalog-3.3.md','/docs/references/SOURCES.md':'docs/references/SOURCES.md','/docs/mcp.md':'docs/mcp.md'}
@@ -66,7 +67,14 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
    if(!data||typeof data!=='object'||Array.isArray(data))return send(res,400,{error:'Invalid data.'})
    if(url.pathname==='/api/visual')return send(res,200,await visualService.analyse(data))
    if(url.pathname==='/api/state'){
-    const state={lots:data.lots,importedRows:Array.isArray(data.importedRows)?data.importedRows.slice(0,500):[],customProjects:data.customProjects||{},customLabels:data.customLabels||{},customInfo:data.customInfo||{},customPartRows:data.customPartRows||{},priceLedger:data.priceLedger||{},stock:data.stock,quickBudget:typeof data.quickBudget==='string'&&/^(?:\d+(?:\.\d{1,2})?)?$/.test(data.quickBudget)&&Number(data.quickBudget)<=1e10?data.quickBudget:'',cap:data.cap,reserve:data.reserve,extra:data.extra,externalOk:data.externalOk,chosen:data.chosen,country:normalizeCountry(data.country),buildAssembly:data.buildAssembly==='breadboard'?'breadboard':'pcb',singleMode:typeof data.singleMode==='boolean'?data.singleMode:undefined,mode:data.mode,selected:data.selected}
+    // Reject stale writes before replacing shared inventory. Legacy clients omit the token.
+    if(data.stateRevision!==undefined&&data.stateRevision!==stateRevision)return send(res,409,{error:'The workspace changed on another device.'})
+    const partEntries=x=>Object.entries(x||{}).filter(([k])=>/^[A-Z][A-Z0-9_-]{0,31}$/.test(k)).slice(0,300)
+    const partBudgets=Object.fromEntries(partEntries(data.partBudgets).filter(([,v])=>Number.isSafeInteger(v)&&v>=0&&v<=1e12))
+    const preferredOffers=Object.fromEntries(partEntries(data.preferredOffers)
+     .filter(([,x])=>/^\d{7,20}$/.test(x?.id)&&typeof x.variant==='string'&&x.variant.length<=120)
+     .map(([k,x])=>[k,{id:x.id,variant:x.variant}]))
+    const state={partBudgets,preferredOffers,quickStarted:data.quickStarted===true,lots:data.lots,importedRows:Array.isArray(data.importedRows)?data.importedRows.slice(0,500):[],customProjects:data.customProjects||{},customLabels:data.customLabels||{},customInfo:data.customInfo||{},customPartRows:data.customPartRows||{},priceLedger:data.priceLedger||{},stock:data.stock,quickBudget:typeof data.quickBudget==='string'&&/^(?:\d+(?:\.\d{1,2})?)?$/.test(data.quickBudget)&&Number(data.quickBudget)<=1e10?data.quickBudget:'',cap:data.cap,reserve:data.reserve,extra:data.extra,externalOk:data.externalOk,chosen:data.chosen,country:normalizeCountry(data.country),buildAssembly:data.buildAssembly==='breadboard'?'breadboard':'pcb',singleMode:typeof data.singleMode==='boolean'?data.singleMode:undefined,mode:data.mode,selected:data.selected}
     if(Object.keys(state.customProjects).length>50||Object.keys(state.customLabels).length>300||Object.keys(state.customInfo).length>50||Object.keys(state.customPartRows).length>300||Object.keys(state.priceLedger).length>200)return send(res,400,{error:'Workspace exceeds the storage limit.'})
     if(!Array.isArray(state.lots)||state.lots.length>120||!state.stock||typeof state.stock!=='object'||!Array.isArray(state.selected))return send(res,400,{error:'Invalid workspace.'})
     // An unreadable file is not an empty workspace, even if the first
@@ -77,7 +85,8 @@ function makeServer({crawler,root=path.resolve(__dirname,'..'),launch=false,visu
      fs.writeFileSync(temp,JSON.stringify(state),{flag:'wx',mode:0o600})
      fs.renameSync(temp,localState)
     }catch{return send(res,500,{error:'Could not save the workspace. Check available space and write permissions.'})}
-    return send(res,200,{ok:true})
+    stateRevision=crypto.randomUUID()
+    return send(res,200,{ok:true,stateRevision})
    }
    if(url.pathname==='/api/variant'){
     if(data.confirmed!==true)return send(res,400,{error:'Confirm the offer first.'})
