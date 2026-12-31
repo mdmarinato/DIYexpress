@@ -2,15 +2,53 @@
 const {normalizeCep,normalizeCountry,normalizePostal}=require('./offer-data.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 const localeSelector='#switcher-info:visible,[data-role="switcher-info"]:visible,[class*="ship-to--menuItem"]:visible,[class*="ship-to--area"]:visible,[class*="ship-to--summary"]:visible,[class*="delivery-address--summary"]:visible'
-async function summaryTexts(page){return page.locator(localeSelector).evaluateAll(es=>es.filter(e=>!e.closest('[role="dialog"],dialog,[role="listbox"],[role="option"]')&&!e.querySelector('select,[role="listbox"],[role="option"]')).map(e=>[e.innerText,e.getAttribute('aria-label'),...Array.from(e.querySelectorAll('img[alt]')).filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden').map(x=>x.alt)].filter(Boolean).join(' ')))}
+// A dropdown, form or currently edited selection is not a saved delivery summary.
+function visibleSummaries(elements){
+ const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'
+ const excluded='[role="dialog"],dialog,[role="listbox"],[role="option"],[role="combobox"],[data-role="shipping-settings"],[class*="ship-to--menuContent"],[class*="ship-to--popover"]'
+ return elements.filter(e=>visible(e)&&!e.closest(excluded)&&!e.querySelector(excluded+',select,input'))
+  .map(e=>[e.innerText,e.getAttribute('aria-label'),...Array.from(e.querySelectorAll('img[alt]')).filter(visible).map(x=>x.alt)].filter(Boolean).join(' '))
+}
+async function summaryTexts(page){return page.locator(localeSelector).evaluateAll(visibleSummaries)}
 const normal=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 const countryNameCache=new Map()
 const countryNames=code=>{if(!countryNameCache.has(code))countryNameCache.set(code,[...new Set(['en','pt-BR','es'].map(l=>new Intl.DisplayNames([l],{type:'region'}).of(code)).filter(Boolean).map(normal))]);return countryNameCache.get(code)}
 function countryIn(text,code){const x=' '+normal(text)+' ';return countryNames(code).some(n=>x.includes(' '+n+' '))}
 const countryCodes='AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ')
 function countryCodeIn(text){const n=normal(text),hits=countryCodes.flatMap(code=>countryNames(code).filter(name=>name&&(' '+n+' ').includes(' '+name+' ')).map(name=>({code,length:name.length}))).sort((a,b)=>b.length-a.length);return hits.length&&new Set(hits.map(x=>x.code)).size===1?hits[0].code:null}
-async function observeMarket(page,country='BR'){
- try{const texts=await summaryTexts(page),header=await englishHeader(page),text=[...texts,header?await header.evaluate(e=>[e.innerText,e.getAttribute('aria-label'),...Array.from(e.querySelectorAll('img[alt]')).filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden').map(x=>x.alt)].filter(Boolean).join(' ')):''].join(' '),countryObserved=countryCodeIn(text);return {countryObserved,countryVerified:countryObserved===normalizeCountry(country),currencyObserved:/\bBRL\b|R\$/i.test(text)}}catch{return {countryObserved:null,countryVerified:false,currencyObserved:false}}
+async function observeMarket(page,country='BR',postal=null){
+ const unknown={countryObserved:null,countryVerified:false,currencyObserved:false}
+ try{
+  const texts=await summaryTexts(page),header=await englishHeader(page)
+  if(header)texts.push(...await header.evaluateAll(visibleSummaries))
+  const text=texts.join(' '),countryObserved=countryCodeIn(text),countryVerified=countryObserved===normalizeCountry(country)
+  const result={countryObserved,countryVerified,currencyObserved:/\bBRL\b|R\$/i.test(text)}
+  // Explicit changes override earlier evidence from the same browser session.
+  if(/\b(?:USD|EUR|GBP|CAD|AUD|CNY|MXN|ARS|JPY)\b/i.test(text)){
+   result.currencyObserved=false
+   result.currencyConflict=true
+  }
+  if(postal){
+   if(country==='BR'&&texts.some(s=>[...s.matchAll(/\b\d{5}[ -]?\d{3}\b/g)].some(([code])=>!postalMatches(code,postal))))result.postalConflict=true
+   result.postal=!result.postalConflict&&countryVerified&&texts.some(s=>postalMatches(s,postal))?'applied':'not_applied'
+  }
+  return result
+ }catch{return postal?{...unknown,postal:'not_applied'}:unknown}
+}
+// Resume is deliberately read-only. Wait briefly for a replaced header, never
+// reopen the menu or type again, and never combine partial snapshots over time.
+async function destinationSummary(page,country,postal,check=guard){
+ let last,matched=false
+ for(let i=0;i<10;i++){
+  if(i)await sleep(160)
+  await check(page)
+  last=await observeMarket(page,country,postal)
+  const complete=last.countryVerified&&last.currencyObserved&&(!postal||last.postal==='applied')
+  if(complete&&matched)return {...last,postal:last.postal||'not_provided'}
+  matched=complete
+ }
+ // A single matching frame at the deadline is insufficient.
+ return {...last,countryVerified:false,postal:postal?'not_applied':'not_provided'}
 }
 // A rate-limit modal can be served with HTTP 200 above an otherwise readable
 // product. Stop without closing the dialog, scanning its QR or retrying.
@@ -339,8 +377,8 @@ async function applyDestination(page,{country='BR',postalCode=null}={}){
  let outcome;const trace={strategy:'visible-panel',headerFound:false,panelFound:false,countryMatched:false,postalControlFound:false,postalInputFound:false,postalSuggestion:postal?'not_checked':'not_required',currencyControlFound:false,currencyMatched:false,saveClicked:false}
  try{outcome=await applyEnglishPanel(page,code,postal,trace)}catch(e){if(e.code==='not_found'||['VERIFICAR','BLOQUEADO','Destino externo'].includes(e.message))throw e;outcome={countryVerified:false,postal:postal?'not_applied':'not_provided',currencyObserved:false}}
  if(!outcome){trace.strategy='legacy';const countryVerified=await applyCountry(page,code),result=postal?(countryVerified?await applyPostal(page,code,postal):'not_applied'):'not_provided';const o=await observeMarket(page,code);outcome={countryVerified,countryObserved:o.countryObserved,postal:result,currencyObserved:o.currencyObserved}}
- return {...outcome,diagnostic:{...trace,verified:outcome.countryVerified===true&&(!postal||outcome.postal==='applied')&&outcome.currencyObserved===true},manualAction:!outcome.countryVerified?'No Chrome, abra EN/BRL ou Enviar para / Ship to, selecione o país correto, confirme CEP/código postal e salve.':postal&&outcome.postal!=='applied'?'No Chrome, abra EN/BRL, informe o CEP, clique na sugestão exata e depois Save. Confira o país e BRL.':!outcome.currencyObserved?'No Chrome, selecione BRL na moeda e salve o destino.':null}
+ return {...outcome,diagnostic:{...trace,verified:outcome.countryVerified===true&&(!postal||outcome.postal==='applied')&&outcome.currencyObserved===true},manualAction:!outcome.countryVerified?'In Chrome open Ship to, select the country, confirm the postal code and save.':postal&&outcome.postal!=='applied'?'In Chrome select your exact postal code suggestion, check the country and BRL, then save.':!outcome.currencyObserved?'In Chrome choose BRL and save the destination.':null}
 }
 // Compatibility for existing Brazilian callers; new caller verifies country first.
 const applyCep=(page,value)=>applyPostal(page,'BR',normalizeCep(value))
-module.exports={trafficBlocked,trafficError,verifyDestination,observePostal,applyCep,applyPostal,applyCountry,applyDestination,observeMarket}
+module.exports={destinationSummary,trafficBlocked,trafficError,verifyDestination,observePostal,applyCep,applyPostal,applyCountry,applyDestination,observeMarket}

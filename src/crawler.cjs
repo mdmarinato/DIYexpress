@@ -7,7 +7,7 @@ const categories=fs.readFileSync(path.join(__dirname,'search-queries.txt'),'utf8
 })
 const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=3
 const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis,packQuantityEvidence}=require('./offer-data.cjs')
-const {applyDestination,observeMarket,verifyDestination,trafficBlocked,trafficError}=require('./market-locale.cjs')
+const {applyDestination,observeMarket,destinationSummary,trafficBlocked,trafficError}=require('./market-locale.cjs')
 const {parseTarget,relevantTitle,discoveryScore,chooseSku,inspectSku,selectedSkuEvidence,exactTitle}=require('./sku-target.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 function atomic(file,data){
@@ -82,14 +82,14 @@ function terminalMessage(code){return require('./browser.cjs').chromeMessages[co
  external:'The store redirected outside AliExpress. Search stopped.',
  timeout:'Page read timed out.',unreadable:'No readable product data.',network:'Network or page read failed.',
  chrome:'Check that Google Chrome is available.',
- destination:'Open Ship to in Chrome, select the country and postal code, save and resume verification.',
+ destination:'Open Ship to in Chrome. Save the country, optional postal code and BRL, then select Resume once. Unverified delivery costs will stay pending.',
  captcha:'Complete the CAPTCHA in Chrome and resume.',
  login:'Sign in manually in Chrome if desired, then resume or cancel.',
  verification:'Complete the verification in Chrome and resume.'
  })[code]||'Marketplace task needs attention. Check the dashboard for details.'}
 function verificationError(kind='verification'){return Object.assign(Error('VERIFICAR'),{code:kind})}
 function failureCode(e){if(require('./browser.cjs').isChromeCode(e?.code))return e.code;if(e?.code==='not_found')return 'not_found';if(e?.message==='BLOQUEADO')return ['unusual_traffic','rate_limited'].includes(e.code)?e.code:'blocked';if(e?.message==='Destino externo')return 'external';if(e?.message==='VERIFICAR')return ['captcha','login','destination'].includes(e.code)?e.code:'verification';if(e?.name==='TimeoutError'||/timeout|timed out|tempo esgotado/i.test(e?.message||''))return 'timeout';if(e?.message==='Sem dados legíveis')return 'unreadable';if(/chrome/i.test(e?.message||''))return 'chrome';return 'network'}
-const errorMessages={...require('./browser.cjs').chromeMessages,not_found:'Página não encontrada (404); tarefa ignorada.',blocked:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.',unusual_traffic:'O AliExpress detectou tráfego incomum. Pesquisa interrompida; resultados parciais salvos. Aguarde a loja liberar o acesso.',rate_limited:'O AliExpress limitou as requisições. Pesquisa interrompida; resultados parciais salvos. Aguarde a liberação da loja.',external:'Redirecionamento para domínio externo. Pesquisa encerrada.',timeout:'Tempo limite excedido ao ler a página.',unreadable:'Sem dados legíveis',network:'Falha de rede ou leitura.',chrome:'Confira se o Chrome está disponível.',destination:'No Chrome, abra Enviar para / Ship to, selecione o país e informe o código postal. Confirme; pressione Retomar para verificar, ou Cancele.',captcha:'Resolva o CAPTCHA na janela do Chrome e pressione Retomar.',login:'Faça login manualmente no Chrome, se desejar, e pressione Retomar; ou cancele.',verification:'Resolva a verificação na janela do Chrome e pressione Retomar.'}
+const errorMessages={...require('./browser.cjs').chromeMessages,not_found:'Página não encontrada (404); tarefa ignorada.',blocked:'Acesso bloqueado pela loja. Pesquisa encerrada sem novas tentativas.',unusual_traffic:'O AliExpress detectou tráfego incomum. Pesquisa interrompida; resultados parciais salvos. Aguarde a loja liberar o acesso.',rate_limited:'O AliExpress limitou as requisições. Pesquisa interrompida; resultados parciais salvos. Aguarde a liberação da loja.',external:'Redirecionamento para domínio externo. Pesquisa encerrada.',timeout:'Tempo limite excedido ao ler a página.',unreadable:'Sem dados legíveis',network:'Falha de rede ou leitura.',chrome:'Confira se o Chrome está disponível.',destination:terminalMessage('destination'),captcha:'Resolva o CAPTCHA na janela do Chrome e pressione Retomar.',login:'Faça login manualmente no Chrome, se desejar, e pressione Retomar; ou cancele.',verification:'Resolva a verificação na janela do Chrome e pressione Retomar.'}
 async function blocked(p, response){
  const status=response?.status?.()
  if(status===429)throw trafficError('rate_limited')
@@ -108,7 +108,7 @@ async function blocked(p, response){
 }
 function mergeMarketEvidence(observed={},prior={},country){
  const conflict=observed.countryObserved&&observed.countryObserved!==country
- return {...observed,countryVerified:!conflict&&(observed.countryVerified===true||prior.countryVerified===true&&(!prior.countryObserved||prior.countryObserved===country)),currencyObserved:observed.currencyObserved===true||prior.currencyObserved===true}
+ return {...observed,countryVerified:!conflict&&(observed.countryVerified===true||prior.countryVerified===true&&(!prior.countryObserved||prior.countryObserved===country)),currencyObserved:!observed.currencyConflict&&(observed.currencyObserved===true||prior.currencyObserved===true)}
 }
 
 const PAGE_LIMIT=3,CHAMPIONS_PER_PAGE=3
@@ -241,24 +241,28 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
  let response;const here=resumeVerification?p.url():'';if(!resumeVerification||!safeDestination(here)||(!/captcha|punish|login\.|signin|\/login/i.test(here)&&new URL(here).pathname!==new URL(url).pathname))response=await p.goto(url,{waitUntil:'domcontentloaded',timeout:25000})
  await guard(p,response)
  const destination=normalizeCountry(country),postal=normalizePostal(destination,postalCode??cep)
- let observation=mergeMarketEvidence(await observeMarket(p,destination),priorLocale,destination)
- onMarket?.(observation)
- if((country||postal)&&!localeAttempted){
-  const outcome=await applyDestination(p,{country:destination,postalCode:postal})
+ const requested=!!(country||postal)
+ let observation=mergeMarketEvidence(await observeMarket(p,destination,postal),priorLocale,destination)
+ let verified=priorLocale.destinationVerified===true&&observation.countryVerified&&!observation.postalConflict&&!observation.currencyConflict
+ const manualResume=resumeVerification&&localeAttempted&&!priorLocale.manualConfirmed&&!priorLocale.destinationVerified
+ if(requested&&(!localeAttempted||manualResume)){
+  // After a CAPTCHA the operator may already have saved the destination.
+  // Do not change their controls. An unresolved summary warrants at most
+  // one manual prompt per search, independent of later store challenges.
+  const readOnly=resumeVerification||(observation.countryVerified&&observation.currencyObserved&&(!postal||observation.postal==='applied'))
+  const outcome=readOnly?await destinationSummary(p,destination,postal,guard):
+   await applyDestination(p,{country:destination,postalCode:postal})
   await guard(p)
-  observation=mergeMarketEvidence(await observeMarket(p,destination),outcome,destination)
-  onMarket?.(observation)
-  const result=postal?(observation.countryVerified?outcome.postal:'not_applied'):'not_provided'
-  onLocale?.(result,outcome.manualAction,outcome.diagnostic)
-  if(!observation.countryVerified||(postal&&result!=='applied')||!observation.currencyObserved)throw verificationError('destination')
- }else if(resumeVerification&&localeAttempted){
-  const saved=await verifyDestination(p,destination,postal)
-  observation=mergeMarketEvidence(saved,{},destination);onMarket?.(observation)
-  const unresolved=!observation.countryVerified||(postal&&saved.postal!=='applied')||!observation.currencyObserved
-  onLocale?.(saved.postal,unresolved?errorMessages.destination:null)
-  if(unresolved)throw verificationError('destination')
- }
- const locationEvidence=()=>({country:destination,countryVerified:observation.countryVerified===true});if(!t.id)return readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNavigate,continueSearch,originalUrl:url,resumeVerification});let targetEvidence=null,skuAttempted=false,lastSnapshot=null,stableSnapshots=0
+  observation=readOnly?outcome:mergeMarketEvidence(await observeMarket(p,destination,postal),outcome,destination)
+  const result=postal?(observation.countryVerified&&!observation.postalConflict?outcome.postal:'not_applied'):'not_provided'
+  verified=observation.countryVerified&&result!=='not_applied'&&observation.currencyObserved
+  onMarket?.({...observation,destinationVerified:verified,manualConfirmed:manualResume})
+  const prompt=!verified&&!localeAttempted
+  onLocale?.(result,prompt?errorMessages.destination:null,{...outcome.diagnostic,strategy:outcome.diagnostic?.strategy||'visible-summary',verified})
+  if(prompt)throw verificationError('destination')
+ }else onMarket?.({...observation,destinationVerified:verified})
+ const locationEvidence=()=>({country:destination,countryVerified:requested?verified:observation.countryVerified===true})
+ if(!t.id)return readSearchPages(p,t,{locationEvidence,onSearchPage,onSearchNavigate,continueSearch,originalUrl:url,resumeVerification});let targetEvidence=null,skuAttempted=false,lastSnapshot=null,stableSnapshots=0
  for(let i=0;i<26;i++){
   if(continueSearch&&!await continueSearch())throw Error('CANCELLED')
   await sleep(450)
@@ -333,6 +337,16 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
      info.ocrPriceEvidence=await readVisiblePriceCrop(p,{guard:()=>guard(p)})
      await guard(p)
     }
+    // Recheck immediately before committing delivery evidence. A product
+    // page can replace its header while the SKU and price are settling.
+    if(requested&&verified){
+     const current=await observeMarket(p,destination,postal)
+     if(current.currencyConflict||current.postalConflict||(current.countryObserved&&current.countryObserved!==destination)){
+      verified=false
+      onMarket?.({...current,destinationVerified:false})
+     }
+    }
+    if(requested&&!verified)info.shippingText=info.taxText=info.totalText=null
     return tidyDetails({...info,collectorRevision:COLLECTOR_REVISION,targetEvidence,...locationEvidence()})
    }
   }
@@ -359,7 +373,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
  const db=initial(file)
  const emptyMetrics=()=>({searchPages:0,requests:0,successes:0,failures:0,retries:0,verification:0,blocked:0,photos:0,offers:0,variantOffers:0,packOffers:0,startedAt:null,endedAt:null})
  const restored=db.blocked?.progress
- const state={state:db.blocked?'blocked':'idle',phase:'idle',total:restored?.total||0,done:restored?.done||0,failed:restored?.failed||0,current:null,error:db.blocked?errorMessages[db.blocked.code]:null,errorCode:db.blocked?.code||null,browserDiagnostic:null,attention:null,totalFinal:restored?.totalFinal??true,skipped:0,locale:{country:knownCountry(db.last?.country)||'BR',currency:'BRL',countryVerified:false,currencyObserved:false,cep:'not_provided',postal:'not_provided'},metrics:{...emptyMetrics(),...db.metrics}}
+ const state={state:db.blocked?'blocked':'idle',phase:'idle',total:restored?.total||0,done:restored?.done||0,failed:restored?.failed||0,current:null,error:db.blocked?errorMessages[db.blocked.code]:null,errorCode:db.blocked?.code||null,browserDiagnostic:null,attention:null,totalFinal:restored?.totalFinal??true,skipped:0,locale:{country:knownCountry(db.last?.country)||'BR',currency:'BRL',countryVerified:false,destinationVerified:false,manualConfirmed:false,currencyObserved:false,cep:'not_provided',postal:'not_provided'},metrics:{...emptyMetrics(),...db.metrics}}
  let catalogRevision=0,active=false,paused=false,cancelled=false,session,page,waiter=null,attentionSeq=0,counts={queries:{...(restored?.queries||{completed:0,total:0})},products:{...(restored?.products||{completed:0,total:0})}}
  function notify(){onStatus?.(status())}
  function status(){const completed=state.done+state.failed;return {...state,catalogRevision,completed,progress:{completed,total:state.total,totalFinal:state.totalFinal,remaining:Math.max(0,state.total-completed),queries:{...counts.queries},products:{...counts.products}},recentFailures:Object.values(db.failures).slice(-20).map(({code,reason,date,task})=>({code:code||'network',reason,date,task:{group:task?.group,query:task?.q||null,id:task?.id||null}})),attention:state.attention?{...state.attention}:null,locale:{...state.locale},metrics:{...state.metrics}}}
@@ -473,12 +487,27 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
   details=details.filter(needs)
   const startedAt=new Date().toISOString()
   counts={queries:{completed:0,total:queriesToRead.length},products:{completed:0,total:details.length}}
-  set({state:'running',phase:'search',totalFinal:queries.length===0,attention:null,errorCode:null,browserDiagnostic:null,total:queriesToRead.length+details.length,done:0,failed:0,skipped:queries.length-queriesToRead.length,current:null,error:null,locale:{country:requestedCountry,currency:'BRL',countryVerified:false,currencyObserved:false,cep:postalCode?'pending':'not_provided',postal:postalCode?'pending':'not_provided'},metrics:{...emptyMetrics(),startedAt}})
+  set({state:'running',phase:'search',totalFinal:queries.length===0,attention:null,errorCode:null,browserDiagnostic:null,total:queriesToRead.length+details.length,done:0,failed:0,skipped:queries.length-queriesToRead.length,current:null,error:null,locale:{country:requestedCountry,currency:'BRL',countryVerified:false,destinationVerified:false,manualConfirmed:false,currencyObserved:false,cep:postalCode?'pending':'not_provided',postal:postalCode?'pending':'not_provided'},metrics:{...emptyMetrics(),startedAt}})
   db.metrics={...state.metrics}
   const observedImages=new Set()
   const evidenceRun=t=>{
-   const onLocale=(value,manualAction,diagnostic)=>{localeAttempted=true;localeResult(value,manualAction,diagnostic)}
-   const onMarket=value=>{if(typeof value?.countryVerified==='boolean')state.locale.countryVerified=value.countryVerified;if(value?.countryObserved&&value.countryObserved!==requestedCountry){state.locale.countryVerified=false;if(postalCode)localeResult('not_applied',errorMessages.destination)}if(value?.currencyObserved)state.locale.currencyObserved=true}
+   const onLocale=(value,manualAction,diagnostic)=>{
+    localeAttempted=true
+    state.locale.destinationVerified=state.locale.countryVerified&&state.locale.currencyObserved&&(!postalCode||value==='applied')
+    localeResult(value,manualAction,diagnostic)
+   }
+   const onMarket=value=>{
+    if(typeof value?.countryVerified==='boolean')state.locale.countryVerified=value.countryVerified
+    if(typeof value?.destinationVerified==='boolean')state.locale.destinationVerified=value.destinationVerified
+    if(!state.locale.destinationVerified&&state.locale.diagnostic?.verified)state.locale.diagnostic={...state.locale.diagnostic,verified:false}
+    if(value?.manualConfirmed)state.locale.manualConfirmed=true
+    if(value?.postalConflict)localeResult('not_applied')
+    if(value?.countryObserved&&value.countryObserved!==requestedCountry){
+     state.locale.countryVerified=state.locale.destinationVerified=false
+     if(postalCode)localeResult('not_applied')
+    }
+    if(typeof value?.currencyObserved==='boolean')state.locale.currencyObserved=value.currencyObserved
+   }
    const onSearchPage=(list,pageNo)=>{if(!t.q)return;db.search[t.q]=list;db.searchStatus[t.q]={complete:false,pages:pageNo};metric('searchPages');save();set({current:{...state.current,searchPage:pageNo,searchPagesMax:PAGE_LIMIT,searchListings:list.length}})}
    const onSearchNavigate=pageNo=>{metric('requests');set({current:{...state.current,searchPage:pageNo,searchPagesMax:PAGE_LIMIT}})}
    return {cep,country:requestedCountry,postalCode,localeAttempted,onLocale,onMarket,onSearchPage,onSearchNavigate,continueSearch:gate,priorLocale:{...state.locale,countryObserved:state.locale.countryVerified?requestedCountry:null}}
@@ -526,7 +555,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
        const value=await run(t,evidenceRun(t))
        if(t.id){
         if(!value?.name)throw Error('Sem dados legíveis')
-        const detail=tidyDetails({...value,collectorRevision:COLLECTOR_REVISION,country:requestedCountry,countryVerified:state.locale.countryVerified})
+        const detail=tidyDetails({...value,collectorRevision:COLLECTOR_REVISION,country:requestedCountry,countryVerified:state.locale.destinationVerified})
         const previous=db.details[t.id],freshOffers=detail.offers
         if(t.target?.signature){
          const evidence=detail.targetEvidence||{signature:t.target.signature,term:t.target.term,status:'unresolved',selectedVariant:null}
@@ -539,7 +568,7 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
         for(const offer of freshOffers)remember(t.id,offer)
        }else{
         if(!Array.isArray(value)||!value.length)throw Error('Sem dados legíveis')
-        const listing=value.filter(x=>idRE.test(String(x.id))).map(x=>tidyProduct({...x,country:requestedCountry,countryVerified:state.locale.countryVerified},t.group))
+        const listing=value.filter(x=>idRE.test(String(x.id))).map(x=>tidyProduct({...x,country:requestedCountry,countryVerified:state.locale.destinationVerified},t.group))
         if(!listing.length)throw Error('Sem dados legíveis')
         db.search[t.q]=listing
         db.searchStatus[t.q]={complete:true,pages:Math.max(...listing.map(x=>x.searchPage))}

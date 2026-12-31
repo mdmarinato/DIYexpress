@@ -68,7 +68,7 @@ test('CEP dropdown with no exact suggestion never selects another or saves guess
  const {applyDestination}=require('./market-locale.cjs')
  await fixture(cepPanel(false),async p=>{await p.goto('https://pt.aliexpress.com/');const r=await applyDestination(p,{country:'BR',postalCode:'87654-321'});assert.equal(r.postal,'not_applied');assert.equal(await p.locator('body').getAttribute('data-wrong'),null);assert.equal(await p.locator('body').getAttribute('data-saved'),null)})
 })
-test('manual resume reopens a saved locale panel when flag header does not disclose country or postal',{skip:!chromium},async()=>{
+test('explicit saved-panel inspection reads locale controls when flag header does not disclose country or postal',{skip:!chromium},async()=>{
  const {verifyDestination,observeMarket}=require('./market-locale.cjs')
  const html='<button id="flag">EN/BRL</button><dialog id="panel"><button role="combobox" aria-label="CEP">87654-321</button><label for="c">Ship to</label><select id="c"><option>Brazil</option></select><label for="m">Currency</label><select id="m"><option>BRL (Brazilian Real)</option></select></dialog><script>flag.onclick=()=>panel.open?panel.close():panel.showModal()</script>'
  await fixture(html,async p=>{await p.goto('https://pt.aliexpress.com/');const initial=await observeMarket(p,'BR');assert.equal(initial.countryObserved,null);assert.equal(initial.currencyObserved,true);const v=await verifyDestination(p,'BR','87654321');assert.deepEqual(v,{countryObserved:'BR',countryVerified:true,postal:'applied',currencyObserved:true});assert.equal(await p.locator('#panel').isVisible(),false)})
