@@ -161,3 +161,66 @@ test('unrelated external iframe text is not accepted as a store traffic notice',
   assert.equal(await trafficBlocked(p),false)
  })
 })
+
+// Synthetic browser boundary: execute the actual serializable summary reader
+// without accessing a real marketplace, address, or account.
+function syntheticSummary(rows){
+ const vm=require('node:vm')
+ function element(text,flags={}){
+  return {innerText:text,getClientRects:()=>[{}],checkVisibility:()=>!flags.transparent,
+   closest:s=>flags.hidden&&s.includes('[aria-hidden="true"]')?{}:null,querySelector:()=>null,
+   getAttribute:()=>null,querySelectorAll:s=>s==='*'&&flags.fragment?[element(text,{transparent:true})]:[]}
+ }
+ const none={count:async()=>0}
+ return {getByRole:()=>none,getByText:()=>none,locator:selector=>selector.includes('#switcher-info:visible')?
+  {evaluateAll:async fn=>vm.runInNewContext('('+fn.toString()+')(elements)',{elements:rows.map(([text,flags])=>element(text,flags)),getComputedStyle:()=>({visibility:'visible'})},{timeout:1000})}:none}
+}
+test('visible delivery summary cannot be established by transparent or hidden textual evidence',async()=>{
+ const {observeMarket}=require('./market-locale.cjs')
+ for(const flags of [{transparent:true},{hidden:true},{fragment:true}]){
+  const result=await observeMarket(syntheticSummary([['Brazil BRL 87654-321',flags]]),'BR','87654321')
+  assert.equal(result.countryVerified,false,JSON.stringify(flags))
+  assert.equal(result.currencyObserved,false)
+  assert.equal(result.postal,'not_applied')
+ }
+ const visible=await observeMarket(syntheticSummary([['Brazil BRL 87654-321',{}]]),'BR','87654321')
+ assert.equal(visible.countryVerified,true)
+ assert.equal(visible.currencyObserved,true)
+ assert.equal(visible.postal,'applied')
+})
+test('conflicting displayed country, postal or currency cannot inherit prior confirmation',async()=>{
+ const {observeMarket,observePostal}=require('./market-locale.cjs'),{mergeMarketEvidence}=require('./crawler.cjs')
+ const twoCountries=syntheticSummary([['Brazil BRL 87654-321',{}],['United States BRL 87654-321',{}]])
+ const observed=await observeMarket(twoCountries,'BR','87654321')
+ assert.equal(observed.countryConflict,true)
+ assert.equal(mergeMarketEvidence(observed,{countryObserved:'BR',countryVerified:true,currencyObserved:true},'BR').countryVerified,false)
+ const twoCodes=syntheticSummary([['Brazil BRL 87654-321',{}],['87654-320',{}]])
+ assert.equal(await observePostal(twoCodes,'BR','87654321',{headerOnly:true}),'not_applied')
+ const twoCurrencies=await observeMarket(syntheticSummary([['Brazil BRL USD 87654-321',{}]]),'BR','87654321')
+ assert.equal(twoCurrencies.currencyConflict,true)
+ assert.equal(mergeMarketEvidence(twoCurrencies,{currencyObserved:true},'BR').currencyObserved,false)
+})
+
+test('controlled Chromium delivery summary rejects hidden text and explicit conflicting locales',{skip:!chromium},async()=>{
+ const {observeMarket,observePostal,verifyDestination}=require('./market-locale.cjs')
+ await fixture('',async page=>{
+  await page.goto('https://pt.aliexpress.com/')
+  for(const html of [
+   '<div style="opacity:0"><div id="switcher-info">Brazil BRL 87654-321</div></div>',
+   '<div id="switcher-info"><span style="opacity:0">Brazil BRL 87654-321</span></div>',
+   '<div id="switcher-info" aria-hidden="true">Brazil BRL 87654-321</div>'
+  ]){
+   await page.setContent(html)
+   const r=await observeMarket(page,'BR','87654321')
+   assert.equal(r.countryVerified,false);assert.equal(r.currencyObserved,false);assert.equal(r.postal,'not_applied')
+  }
+  await page.setContent('<div data-role="switcher-info">Brazil BRL 87654-321</div><div data-role="switcher-info">United States BRL 87654-321</div><button onclick="window.opened=true">EN/BRL</button>')
+  const conflict=await verifyDestination(page,'BR','87654321')
+  assert.equal(conflict.countryConflict,true);assert.equal(conflict.countryVerified,false)
+  assert.equal(await page.evaluate(()=>window.opened===true),false)
+  await page.setContent('<div id="switcher-info">Brazil BRL 87654-321</div><div data-role="switcher-info">87654-320</div>')
+  assert.equal(await observePostal(page,'BR','87654321',{headerOnly:true}),'not_applied')
+  await page.setContent('<div id="switcher-info">Brazil BRL 87654-321</div>')
+  assert.equal((await observeMarket(page,'BR','87654321')).postal,'applied')
+ })
+})

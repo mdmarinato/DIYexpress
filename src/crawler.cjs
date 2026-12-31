@@ -94,7 +94,7 @@ async function blocked(p,response){
  return storeGuard(p,{status:response?.status?.()})
 }
 function mergeMarketEvidence(observed={},prior={},country){
- const conflict=observed.countryObserved&&observed.countryObserved!==country
+ const conflict=observed.countryConflict===true||observed.countryObserved&&observed.countryObserved!==country
  return {...observed,countryVerified:!conflict&&(observed.countryVerified===true||prior.countryVerified===true&&(!prior.countryObserved||prior.countryObserved===country)),currencyObserved:!observed.currencyConflict&&(observed.currencyObserved===true||prior.currencyObserved===true)}
 }
 
@@ -379,7 +379,7 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
     // page can replace its header while the SKU and price are settling.
     if(requested&&verified){
      const current=await observeMarket(p,destination,postal)
-     if(current.currencyConflict||current.postalConflict||(current.countryObserved&&current.countryObserved!==destination)){
+     if(current.countryConflict||current.currencyConflict||current.postalConflict||(current.countryObserved&&current.countryObserved!==destination)){
       verified=false
       onMarket?.({...current,destinationVerified:false})
      }

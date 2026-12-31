@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 10 (unreleased)
+
+Delivery confirmation now distinguishes a rendered summary from a layout-visible but transparent or accessibility-hidden control. A summary containing hidden textual evidence cannot verify country, currency or postal code. Explicit conflicting country names, recognized non-BRL currency codes, and conflicting Brazilian CEPs remain unresolved; earlier session confirmation or a saved-panel readback cannot override such current conflicts. Postal readback uses one observation rather than matching a separate, potentially changed header; the legacy confirmation also rejects conflicting Brazilian CEPs. The final product delivery recheck invalidates an explicitly conflicting country. The existing exact-country, exact-postal and BRL requirements remain intact.
+
+**Local verification:** two new synthetic regression groups fail against checkpoint 09: transparent summary was accepted as confirmed and explicit multiple country summaries were indistinguishable from an absent country. Both now pass with hidden-child, competing-country/CEP/currency and rendered positive controls; targeted locale/crawler suite passed 34 with 23 browser skips. Full available Node suite: 267/378 passed, 111 optional/browser skipped, no failures, plus 15 analytical software/model checks. Repository checks and deterministic offline build passed. A controlled Chromium fixture tests inherited opacity, conflicting country/CEP and no reopening of the conflicting header, but Chromium is unavailable locally. No real delivery information, postal input, account, marketplace, order, payment, Windows runtime or physical build was used; release assets remain unchanged.
+
 ## Development checkpoint 09 (unreleased)
 
 Search pagination now requires a rendered, unambiguous navigation control. Hidden or transparent links and buttons, hidden textual fragments, disabled controls, contradictory visible button labels, and form-associated/reset buttons cannot advance discovery. A direct Next link is rechecked against the same route/page/query immediately before navigation. A JavaScript-only Next button is revalidated and bound to that native element rather than clicking a live locator index that could resolve to a different node. The existing route bounds, partial checkpoint recovery and marketplace traffic guards remain in place.
