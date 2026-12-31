@@ -797,4 +797,4 @@ async function run(){
  finally{clearInterval(timer);rl.close()}
 }
 if(require.main===module)run().catch(e=>{console.error(terminalMessage(failureCode(e)));process.exitCode=1})
-module.exports={terminalMessage,mergeMarketEvidence,managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog,productSnapshot,searchCardSnapshot,nextControl}
+module.exports={terminalMessage,failureCode,mergeMarketEvidence,managedPage,createCrawler,categories,parsePrice,safeImage,db,read,products,save,catalog,productSnapshot,searchCardSnapshot,nextControl}

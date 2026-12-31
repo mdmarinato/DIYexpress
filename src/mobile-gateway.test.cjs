@@ -77,3 +77,59 @@ test('disconnect on one paired phone clears its gateway cookie and keeps the oth
   assert.equal((await fetch(session.desktopUrl+'api/status')).status,200)
  }finally{await browser.close()}
 }))
+
+async function trialCheck(engine,options,width){
+ const {trialHost}=require('./phone-check.cjs')
+ const server=trialHost()
+ const reservation=net.createServer()
+ await new Promise(r=>reservation.listen(0,'127.0.0.1',r))
+ const port=reservation.address().port
+ await new Promise(r=>reservation.close(r))
+ const origin='http://127.0.0.1:'+port
+ const session=await startMobile({origin,port,server,binary,log:()=>{}})
+ let browser
+ try{
+  assert.equal((await session.ready).ok,true)
+  const desktop=new URL(session.desktopUrl).origin
+  const {token}=await (await fetch(desktop+'/api/session')).json()
+  const denied=await fetch(desktop+'/api/checkout',{method:'POST',headers:{Origin:desktop,'Content-Type':'application/json','X-DIYexpress-Session':token},body:JSON.stringify({action:'open'})})
+  assert.equal(denied.status,400)
+  assert.match((await denied.json()).error,/disabled during phone tests/)
+  browser=await engine.launch(options)
+  const phone=await browser.newPage({viewport:{width,height:844},hasTouch:true,isMobile:true})
+  const unexpected=[],errors=[]
+  phone.on('pageerror',e=>errors.push(e.message))
+  await phone.route('**/*',route=>{
+   if(new URL(route.request().url()).origin===origin)return route.continue()
+   unexpected.push('external request');return route.abort()
+  })
+  await phone.goto(origin)
+  assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await phone.fill('#code',session.pair)
+  await phone.tap('#pair button')
+  await phone.waitForFunction(()=>document.querySelector('#connection')?.dataset.remote==='true')
+  await phone.locator('#phoneTrial').waitFor()
+  await phone.selectOption('#language','pt-BR')
+  await phone.waitForFunction(()=>document.querySelector('#phoneTrial').innerText.includes('Teste de celular'))
+  await phone.selectOption('#quickEquipment','Filtro')
+  await phone.fill('#quickBudget','0')
+  await phone.tap('#quickQuote')
+  await phone.waitForFunction(()=>document.querySelector('#quickProgressBox').dataset.state==='complete',{},{timeout:15000})
+  assert.match(await phone.innerText('#quickTotal'),/Pendente/)
+  assert.equal(await phone.isVisible('#cartReview'),false)
+  assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  const current=await (await fetch(desktop+'/api/status')).json()
+  assert.equal(current.state,'complete')
+  assert.equal(current.metrics.offers,0)
+  assert.ok(current.metrics.requests>0)
+  await phone.reload()
+  await phone.waitForFunction(()=>document.querySelector('#connection')?.dataset.remote==='true')
+  await phone.tap('#exit')
+  await phone.locator('#code').waitFor({timeout:6000})
+  assert.equal(await phone.evaluate(async()=> (await fetch('/api/session')).status),401)
+  assert.deepEqual(errors,[])
+  assert.deepEqual(unexpected,[])
+ }finally{await browser?.close();session.stop()}
+}
+test('phone test mode on Android-sized touch Chromium rejects checkout, quotes, reloads and disconnects',{skip:!binary||!chrome},()=>trialCheck(chromium,{executablePath:chrome},360))
+test('phone test mode on iPhone-sized touch WebKit rejects checkout, quotes, reloads and disconnects',{skip:!binary||process.env.DIYEXPRESS_TEST_CROSS_BROWSER!=='1'},()=>trialCheck(webkit,{headless:true},390))

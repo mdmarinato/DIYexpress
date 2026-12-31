@@ -1,5 +1,11 @@
 # DIYexpress 4.0.1
 
+## Development checkpoint 29 (unreleased)
+
+Two explicit Windows launcher checks support qualification. The [phone test](mobile-access.md#windows-phone-qualification) runs a temporary workspace with no marketplace reader or checkout capability. The [public offer check](checkout.md#check-public-offers-without-a-cart) only reads catalog listings in an isolated context and reports unknown amounts as null. It is never invoked by the installer, CI or the mobile gateway.
+
+Touch Chromium and WebKit passed pairing, a zero-budget pending quote, reload and disconnect in local browser tests. An extracted Linux ZIP passed the isolated phone test including shared status and logout. Four public inspection tests passed on synthetic pages and data, including restricted requests and a terminal HTTP 403. These tests establish neither physical phone connectivity nor current seller prices.
+
 ## Development checkpoint 28 (unreleased)
 
 A controlled two-phone Chromium reproduction showed that Disconnect called a nonexistent route and returned HTTP 404. The dashboard now sends its authenticated POST to the gateway logout route. The first phone must return to pairing and lose API access while the second phone and desktop stay connected.

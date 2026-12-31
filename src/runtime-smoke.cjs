@@ -27,7 +27,9 @@ async function main(){
  // Force the gateway bundled in the extracted directory, not the CI checkout.
  delete env.DIYEXPRESS_GATEWAY_BIN;delete env.DIYEXPRESS_MOBILE_TEST_BIN
  delete env.DIYEXPRESS_MOBILE_ORIGIN;delete env.DIYEXPRESS_MOBILE_PORT
- const args=windows?['/d','/s','/c','call "start DIYexpress.cmd" --port '+port]:[path.join(root,'src','launcher.cjs'),'--port',String(port)]
+ const trial=process.argv[3]==='--test-phone'
+ const flags=trial?['--test-phone','--port',String(port)]:['--port',String(port)]
+ const args=windows?['/d','/s','/c','call "start DIYexpress.cmd" '+flags.join(' ')]:[path.join(root,'src','launcher.cjs'),...flags]
  const child=spawn(windows?(process.env.ComSpec||'cmd.exe'):process.execPath,args,{cwd:root,env,stdio:['ignore','pipe','pipe'],windowsHide:true,windowsVerbatimArguments:windows})
  let output='',finished=false,code=null,spawnError=null
  child.stdout.on('data',data=>{output=(output+data.toString('utf8')).slice(-65536)})
@@ -55,12 +57,27 @@ async function main(){
   const remote=await response.json();assert.equal(response.status,200);assert.equal(remote.remote,true);assert.notEqual(remote.token,desktopToken)
   const [a,b]=await Promise.all([request(desktop+'/api/status').then(r=>r.json()),request(mobile+'/api/status',{headers:remoteHeaders}).then(r=>r.json())])
   assert.equal(b.state,a.state);assert.equal(b.catalogRevision,a.catalogRevision)
+  if(trial){
+   const html=await (await request(mobile+'/',{headers:remoteHeaders})).text()
+   assert.ok(html.includes('<body data-phone-test>'),'Expected the temporary phone workspace.')
+   const post=(url,origin,token,headers,body)=>request(url,{method:'POST',headers:{...headers,Origin:origin,'Content-Type':'application/json','X-DIYexpress-Session':token},body:JSON.stringify(body)})
+   assert.equal((await post(desktop+'/api/checkout',desktop,desktopToken,{},{action:'open'})).status,400)
+   assert.equal((await post(mobile+'/api/command',mobile,remote.token,remoteHeaders,{action:'start',term:'resistor'})).status,200)
+   await until(async()=>{
+    const current=await (await request(desktop+'/api/status')).json()
+    return current.state==='complete'&&current.metrics.requests>0&&current.metrics.offers===0
+   },'Expected a completed offline trial without offers.')
+   const logout=await post(mobile+'/gateway/logout',mobile,remote.token,remoteHeaders,{})
+   assert.equal(logout.status,200)
+   assert.ok(/Max-Age=0/i.test(logout.headers.get('set-cookie')),'Disconnect must clear the cookie.')
+  }
   response=await stopHost()
   assert.equal(response.status,200)
   await until(()=>finished,'Desktop Exit did not terminate the packaged launcher.')
   assert.equal(code,0)
   // A successful fresh bind proves both ports were released.
   await until(async()=>{await reservePort(desktopPort);await reservePort(port);return true},'Desktop or mobile port remained bound.')
+  if(trial)console.log('PASS: extracted phone test, offline quote, checkout disabled, logout.')
   console.log('PASS: extracted release launcher, desktop + bundled Rust gateway, authorized pairing, shared status, clean exit.')
  }finally{
   if(!finished&&desktopToken){try{await stopHost();await until(()=>finished,'Cleanup timeout.',3000)}catch{}}

@@ -123,6 +123,7 @@ jobs:
             chmod +x "Bancada com espaços e acentuação/mobile-gateway/bin/diyexpress-mobile"
           fi
           node src/runtime-smoke.cjs "Bancada com espaços e acentuação"
+          node src/runtime-smoke.cjs "Bancada com espaços e acentuação" --test-phone
       - name: Verify Windows launcher in extracted package
         if: runner.os == 'Windows'
         shell: pwsh

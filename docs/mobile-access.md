@@ -27,6 +27,37 @@ The host needs Node.js and Google Chrome in an interactive session; the optional
 - The service worker caches only a generic offline screen, public manifest and icons; personal quote, login, API and dynamic Dashboard responses are not cached by the worker. Existing browser-local inventory/preferences can remain in browser storage, and observed listing photos may load from the marketplace CDN.
 - This is a personal workspace, not a multi-user collaboration service. Use one active editing device at a time; the host remains the authoritative local collector and inventory writer. Stop the host to revoke its short-lived session credentials.
 
+## Windows phone qualification
+
+Run these commands in **Command Prompt** inside a separate extracted candidate folder. Stop any other DIYexpress host first. The test uses a temporary workspace, the real Rust gateway and an empty local search reader. No marketplace, account, price or real cart is needed. Keep the pairing code on the host and use it only on the devices you authorize. Do not include it in a report.
+
+### Android and iPhone on a trusted private network
+
+If the Windows computer and both phones already use the same trusted private network, use its HTTPS reverse proxy. One option is [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) on a network you control. With a current Tailscale client and private HTTPS already enabled, check `tailscale serve status` first. Keep any existing routes intact. If the HTTPS root is unused, an optional foreground command in a separate window is `tailscale serve --https=443 http://127.0.0.1:8787`. Do not enable public Funnel. Replace the example origin below with the exact private HTTPS origin shown by your proxy, without a path.
+
+```bat
+"start DIYexpress.cmd" --test-phone --origin https://your-private-host.example
+```
+
+Open that HTTPS address in Safari on iPhone and Chrome on Android. Enter the fresh host code in each browser. Only the gateway on 8787 may be forwarded. Never forward 8786. Do not ignore certificate warnings.
+
+### Android alone over USB
+
+With official Android Platform Tools already installed, an authorized personal phone and USB debugging explicitly enabled, [ADB reverse](https://developer.android.com/develop/ui/views/layout/webapps/access-local-server) can connect the phone's own loopback to the Windows gateway without a LAN listener. Check `adb reverse --list` first. Run the following only with one attached device and an unused phone port. The no-rebind flag protects existing mappings.
+
+```bat
+adb reverse --no-rebind tcp:8787 tcp:8787
+"start DIYexpress.cmd" --test-phone
+```
+
+Open `http://127.0.0.1:8787` on Android and pair. This loopback address only reaches the Windows host while that mapping exists. Remove just the mapping you created with `adb reverse --remove tcp:8787` when finished. Restore your usual USB debugging settings.
+
+### Pass criteria
+
+1. The test banner is visible. Select the adjustable RC filter on one device, leave the postal code empty, set a zero budget and quote. A pending amount and no spendable balance are expected because the empty reader returns no offers. Check that the same search status appears on the desktop.
+2. Reload the paired page and check that the connection returns. Disconnect one browser. It should ask for the code again while the other phone and desktop remain connected. No cart control should be available.
+3. Exit from the desktop. Stop a foreground private proxy you started with Ctrl+C. Report only phone model, OS and browser versions and which checks passed. If the gateway fails, stop there and check the binary, private origin and port.
+
 ## Verify
 
 Run Rust unit tests with `cargo test --locked --manifest-path mobile-gateway/Cargo.toml`, then the Node tests with `DIYEXPRESS_MOBILE_TEST_BIN` set to the compiled binary and `CHROME_PATH` to a Chromium executable. A trusted HTTPS reverse proxy and an actual iOS/Android device still require a real end-to-end test; browser compatibility checks do not imply App Store distribution or marketplace availability. The local build validated Chromium mobile viewport and installed public service-worker assets; Firefox/WebKit engine checks are included in CI because the local cloud environment could not launch Firefox or supply WebKit host dependencies. Camera capture on actual mobile devices is not verified. The existing PNG/JPEG file picker is available.
