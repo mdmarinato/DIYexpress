@@ -45,6 +45,7 @@ async function browserCheck(engine,browserOptions){
    await page.locator('#quickQuote').waitFor();await page.waitForFunction(()=>document.querySelector('#connection').dataset.remote==='true')
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));const box=await page.locator('#quickQuote').boundingBox();assert.ok(box.y+box.height<=844)
    assert.equal(await page.locator('#quickPostal').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=16),true)
+   if(engine===chromium)await page.screenshot({path:path.resolve(__dirname,'../dist/screens/mobile-remote.png')})
    assert.deepEqual(errors,[])
   }finally{await browser.close()}
  })
