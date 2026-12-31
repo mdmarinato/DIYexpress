@@ -45,7 +45,7 @@ def inputs(source):
     names.difference_update({'docs/references/audio-audit.cjs', 'visual-tools/install.cmd',
                              'src/run-tests.cjs', 'src/runtime-smoke.cjs'})
     names.update('docs/screens/' + image + '.png' for image in
-                 ('quick-home', 'quick-progress', 'quick-attention', 'mobile-remote'))
+                 ('windows-r2', 'quick-home', 'quick-progress', 'quick-attention', 'mobile-remote'))
     require(CHECKOUT <= names, 'Checkout sources or instructions missing at HEAD')
     expected = {name: source[name] for name in names}
     lock = json.loads(source['src/package-lock.json'])
