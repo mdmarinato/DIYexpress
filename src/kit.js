@@ -106,7 +106,10 @@ function provisionalPack(code,row,o,missing){
  // A fixed piece count must appear once in both the listing and the product
  // heading. Reject quantity selectors, ranges, order minima and mixed packs.
  const nominal=S.nominalMatch(code,o.variant)
- const passive=nominal?.matched&&!nominal.conflict&&['R10','R100','C10','C100','C1','E10'].includes(code)&&titles.every(t=>S.nominalMatch(code,t)?.matched)
+ // Imported circuit values have the same nominal matcher as the built-in
+ // resistors and capacitors. Never extend this rule to an arbitrary BOM label.
+ const supported=['R10','R100','C10','C100','C1','E10'].includes(code)||/^EXT_[RC]_\d+E[PN]\d+$/.test(code)
+ const passive=supported&&nominal?.matched&&!nominal.conflict&&titles.every(t=>S.nominalMatch(code,t)?.matched)
  const pot=code==='P'&&titles.every(t=>S.linearPot(o.variant,t)||S.exactPart(code,o.variant)&&S.exactPart(code,t))
  if(!(passive||pot)||row.extractionEvidence?.skuGroups!==1||
     !Array.isArray(row.options)||row.options.some(x=>S.packHint(x))||!counts.every(c=>c&&!c.ambiguous&&c.min===counts[0].min&&c.min<=100))return null
