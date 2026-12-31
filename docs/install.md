@@ -4,11 +4,11 @@
 
 ### Verify your download
 
-Choose the [Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Setup-x64.exe) ([Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-SHA256.txt)), [Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Portable-x64.exe) ([Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-SHA256.txt)) or [Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip) ([ZIP SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt)). In PowerShell, open the download folder and run the line for your file.
+Choose the [Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R3-Setup-x64.exe) ([Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R3-SHA256.txt)), [Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R3-Portable-x64.exe) ([Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R3-SHA256.txt)) or [Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip) ([ZIP SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt)). In PowerShell, open the download folder and run the line for your file.
 
 ```powershell
-Get-FileHash .\DIYexpress-4.0.2-Setup-x64.exe -Algorithm SHA256
-Get-FileHash .\DIYexpress-4.0.2-Portable-x64.exe -Algorithm SHA256
+Get-FileHash .\DIYexpress-4.0.2-R3-Setup-x64.exe -Algorithm SHA256
+Get-FileHash .\DIYexpress-4.0.2-R3-Portable-x64.exe -Algorithm SHA256
 Get-FileHash .\DIYexpress-4.0.2.zip -Algorithm SHA256
 ```
 

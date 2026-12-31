@@ -1,12 +1,23 @@
 # DIYexpress 4.0.2
 
-**[Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Setup-x64.exe)** · **[Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-Portable-x64.exe)** · **[Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip)** · [4.0.2 release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2) · [Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-SHA256.txt) · [Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-SHA256.txt)
+**[Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R3-Setup-x64.exe)** · **[Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R3-Portable-x64.exe)** · **[Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip)** · [4.0.2 release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2) · [Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R3-SHA256.txt) · [Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R3-SHA256.txt)
 
 This release combines the quote, variant, coupon and gateway checkpoints since 4.0.1. It preserves the previous release downloads. Back up the installation before upgrading. Use a new folder for a clean trial.
 
 ## Standalone Windows launcher
 
-### Windows R2
+### Windows R3
+
+R3 is an additional Windows build for 4.0.2. Quit the previous host from the notification area and run the installer or portable on the same Windows account. The original tag, ZIP and earlier Windows downloads stay available.
+
+- The reader recognizes visible product titles separate from images, accessible labels, short image placeholders and single-product cards. It retains the first visible rows when scrolling replaces them. It still rejects hidden prices and ambiguous product associations. A visible listing amount is separate from a confirmed variant, pack or delivered total. The CSV shows an unverified related price separately and leaves unknown values blank.
+- If the first two grids yield no readable products, the batch stops with pending tasks. **Download diagnostics** saves a JSON report. Check the store window on the PC. If access is permitted, **Check related listings** inspects up to one existing lead per missing part, capped at 12 listings. Or paste a full AliExpress product URL. Only the numeric product ID is used. A store refusal stops the run. No checkout is enabled.
+- In the JSON, `search.reader.trace` contains query and product counters, attempts, elapsed time, HTTP status when observed, page category, verification counts, visible links, cards, missing titles, price fields, relevant listings and selected products. Grid counts are per-field peaks. Up to 100 queries and 120 product records are retained. `truncated` counts omitted records. `source` distinguishes the current session from a reopened run. The trace only stores allowlisted classifications and counters. It excludes HTML, query text, URLs, credentials, postal codes and raw errors. The existing parts section still lists public product evidence. Review the report before sharing it.
+- `search.reader.storage` compares saved searches, product details, failures, search checkpoints and the trace with the running collector at export time. A write error stops collection. A matching file can contain zero offers when no products were read. Download the report before starting another search.
+
+Regression checks cover six controlled layouts, a virtualized grid, the 13-query Drone PCB preset with a reopened workspace, an unreadable grid, CSV and JSON exports, and a simulated disk write failure. A cloud connection to the live search page was unavailable. Controlled prices provide no evidence about current AliExpress offers.
+
+### Windows R2 and R3 controls
 
 [Install or update on Windows](install.md#windows-installer-and-portable). Both EXEs use the same program and data folder. Setup adds shortcuts and an uninstaller. Startup at Windows sign-in is optional and unchecked. Quit any older tray host before launching R2.
 

@@ -191,12 +191,12 @@ jobs:
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: DIYexpress-Windows-R2
+          name: DIYexpress-Windows-R3
           path: |
             dist/DIYexpress-*-Portable-x64.exe
             dist/DIYexpress-*-Setup-x64.exe
-            dist/Portable-SHA256.txt
-            dist/Setup-SHA256.txt
+            dist/Portable-R3-SHA256.txt
+            dist/Setup-R3-SHA256.txt
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
