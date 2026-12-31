@@ -1,22 +1,24 @@
 'use strict'
 const $=id=>document.getElementById(id)
 const text={
- title:['Quote parts on Windows','Cote peças pelo Windows','Cotiza piezas en Windows'],
- sub:['Choose a workspace. Cart and payment actions are disabled.','Escolha como começar. Carrinho e pagamento estão bloqueados.','Elige cómo empezar. El carrito y el pago están desactivados.'],
- device:['Where to use it','Onde usar','Dónde usarlo'],
- phones:['Connect iPhone and Android','Conectar iPhone e Android','Conectar iPhone y Android'],
- local:['Only on this PC. Turn on phone access to pair both devices through your private network.','Somente neste PC. Ative a opção acima para parear os dois celulares pela sua rede privada.','Solo en este PC. Activa el acceso móvil para vincular ambos teléfonos por tu red privada.'],
- network:['Sign into the same private Tailscale network on all devices. Starting a session enables temporary private HTTPS access.','Entre na mesma rede privada do Tailscale nos três aparelhos. Ao iniciar a sessão, o programa ativa o acesso HTTPS privado temporário.','Usa la misma red privada de Tailscale en los tres dispositivos. Al iniciar la sesión se activa el acceso HTTPS privado temporal.'],
- install:['Install Tailscale on this PC and both phones. Sign in on all three, then restart DIYexpress.','Instale o Tailscale no PC e nos dois celulares. Entre na mesma conta nos três e reabra o DIYexpress.','Instala Tailscale en el PC y los dos móviles. Inicia sesión en los tres y vuelve a abrir DIYexpress.'],
- trial:['Connection test','Teste de conexão','Prueba de conexión'],
- trialText:['Try a quote in a temporary workspace. No store access. Prices stay pending.','Faça uma cotação de teste sem acessar a loja. Os dados são temporários e os valores ficam pendentes.','Prueba una cotización sin acceder a la tienda. Los datos son temporales y los precios quedan pendientes.'],
- quote:['Real quote','Cotação real','Cotización real'],
- quoteText:['Choose a circuit and a destination. Search AliExpress only when you press the quote button.','Escolha o circuito e o destino. A busca no AliExpress só começa quando você pedir a cotação no painel.','Elige un circuito y un destino. La búsqueda en AliExpress comienza cuando pides la cotización en el panel.'],
- offers:['Check public offers','Verificar ofertas públicas','Verificar ofertas públicas'],
- offersText:['Read up to two listings on this PC without signing in. No cart access.','Lê até dois anúncios no PC, sem login e sem acesso ao carrinho.','Lee hasta dos anuncios en el PC sin iniciar sesión ni acceder al carrito.'],
- startTrial:['Start test','Iniciar teste','Iniciar prueba'],
- startQuote:['Prepare quote','Preparar cotação','Preparar cotización'],
- read:['Read offers','Ler ofertas','Leer ofertas'],
+ title:['Quote your parts','Cote suas peças','Cotiza tus piezas'],
+ sub:['Choose a circuit and destination on this PC. You decide when to search AliExpress. No purchases.','Escolha o circuito e o destino no PC. A busca no AliExpress só começa quando você pedir. Sem compras.','Elige el circuito y el destino en el PC. Tú decides cuándo buscar en AliExpress. Sin compras.'],
+ phones:['Use your phone','Usar pelo celular','Usar el móvil'],
+ network:['Connect your PC and phone to the same Tailscale network. The QR button starts private HTTPS access.','Conecte o PC e o celular à mesma rede Tailscale. O botão de QR ativa o acesso privado por HTTPS.','Conecta el PC y el móvil a la misma red Tailscale. El botón QR activa el acceso privado por HTTPS.'],
+ install:['Install Tailscale on this PC and your phone. Sign in on both, then reopen DIYexpress.','Instale o Tailscale neste PC e no celular. Entre nos dois e reabra o DIYexpress.','Instala Tailscale en el PC y el móvil. Inicia sesión en ambos y vuelve a abrir DIYexpress.'],
+ tests:['Tests and diagnostics','Testes e diagnóstico','Pruebas y diagnóstico'],
+ trial:['Temporary test','Teste temporário','Prueba temporal'],
+ trialText:['Try a temporary quote without opening the store. Prices stay pending.','Simule uma cotação sem acessar a loja. Os dados são temporários e os preços ficam pendentes.','Simula una cotización sin entrar en la tienda. Los datos son temporales y los precios quedan pendientes.'],
+ quote:['Parts quote','Cotação de peças','Cotización de piezas'],
+ quoteText:['Open the dashboard and select Find parts & quote. If the store asks for a CAPTCHA or postal code, finish in the store window, then return to the dashboard and select Resume.','Abra o painel e peça a cotação. Se o AliExpress pedir CAPTCHA ou CEP, conclua na janela da loja, volte ao painel da cotação e clique em Retomar.','Abre el panel y pide la cotización. Si AliExpress pide CAPTCHA o código postal, completa el paso en la tienda, vuelve al panel y pulsa Reanudar.'],
+ offersText:['Check up to two sample listings without login or cart access. This does not quote your project.','Confira até dois anúncios de exemplo, sem login ou carrinho. Esse teste não usa as peças do seu projeto.','Consulta hasta dos anuncios de ejemplo sin iniciar sesión ni acceder al carrito. Esta prueba no cotiza tu proyecto.'],
+ startTrial:['Test on PC','Testar no PC','Probar en PC'],
+ startQuote:['Start on this PC →','Começar no PC →','Empezar en el PC →'],
+ startMobile:['Generate QR code','Gerar QR Code','Generar código QR'],
+ trialQR:['Test QR','Testar QR','Probar QR'],
+ read:['Check samples','Ler exemplos','Leer ejemplos'],
+ authorize:['Review Serve in Tailscale ↗','Revisar Serve no Tailscale ↗','Revisar Serve en Tailscale ↗'],
+ disconnect:['Disconnect phones','Desconectar celulares','Desconectar móviles'],
  open:['Open dashboard ↗','Abrir painel ↗','Abrir panel ↗'],
  running:['Session running','Sessão em andamento','Sesión activa'],
  scan:['Scan the QR code on each phone and tap Connect. Edit from one device at a time.','Escaneie o QR Code em cada celular e toque em Conectar. Altere a cotação em um aparelho por vez.','Escanea el QR en cada móvil y pulsa Conectar. Edita desde un dispositivo a la vez.'],
@@ -25,14 +27,19 @@ const text={
  privacy:['Private session. Do not share the code or screenshots.','Sessão privada. Não compartilhe o código nem capturas da tela.','Sesión privada. No compartas el código ni capturas de pantalla.'],
  manual:['Manual pairing code','Código para digitar manualmente','Código para introducir manualmente'],
  end:['End session','Encerrar sessão','Cerrar sesión'],
+ licenses:['Licenses','Licenças','Licencias'],
  quit:['Quit','Sair','Salir'],
  footer:['Reopen from the Windows tray.','Reabra pelo ícone na bandeja do Windows.','Vuelve a abrir desde la bandeja de Windows.'],
  closed:['Session closed. You can close this tab.','Sessão encerrada. Pode fechar esta aba.','Sesión terminada. Puedes cerrar esta pestaña.'],
- working:['Please wait…','Aguarde…','Espera…'],
+ working:['Preparing the dashboard…','Preparando o painel…','Preparando el panel…'],
+ linking:['Checking Tailscale and private HTTPS for your QR code…','Verificando o Tailscale e o HTTPS privado para gerar o QR Code…','Comprobando Tailscale y el HTTPS privado para generar el QR…'],
+ reading:['Checking sample listings. This can take up to 90 seconds.','Lendo anúncios de exemplo. Isso pode levar até 90 segundos.','Leyendo anuncios de ejemplo. Puede tardar hasta 90 segundos.'],
+ timeout:['The check timed out. No automatic retry.','O teste excedeu o tempo limite. Sem nova tentativa automática.','La prueba agotó el tiempo. Sin reintento automático.'],
+ busy:['An action is in progress.','Há uma ação em andamento.','Hay una acción en curso.'],
  signIn:['Open Tailscale and sign in on this PC.','Abra o Tailscale e entre na sua conta neste PC.','Abre Tailscale e inicia sesión en este PC.'],
  tailscaleStatus:['Check Tailscale and update the client.','Confira a conexão e a versão do Tailscale.','Comprueba la conexión y la versión de Tailscale.'],
  occupied:['Existing Serve settings were preserved. Use PC only.','Já existe uma configuração do Serve. Ela foi preservada. Desative o acesso móvel para usar só o PC.','Se ha conservado la configuración de Serve existente. Usa solo el PC.'],
- https:['Check HTTPS and Serve permissions in Tailscale. Never enable Funnel.','Confira as permissões de HTTPS e Serve no Tailscale. Não ative o Funnel.','Comprueba los permisos de HTTPS y Serve en Tailscale. No actives Funnel.'],
+ https:['Check HTTPS and Serve permissions in Tailscale. Never enable Funnel.','QR indisponível. Autorize o Serve e o HTTPS no Tailscale e clique em Gerar QR Code novamente. Mantenha o Funnel desligado.','Comprueba los permisos de HTTPS y Serve en Tailscale. No actives Funnel.'],
  gateway:['The private connection stopped. Check Tailscale and port 8787.','A conexão privada parou. Confira o Tailscale e a porta 8787.','La conexión privada se detuvo. Comprueba Tailscale y el puerto 8787.'],
  occupiedPort:['Close any other DIYexpress session before starting.','Feche a outra sessão do DIYexpress antes de iniciar.','Cierra la otra sesión de DIYexpress antes de empezar.'],
  browser:['Install Chrome or Edge to check real offers.','Instale o Chrome ou o Edge para consultar ofertas reais.','Instala Chrome o Edge para consultar ofertas reales.'],
@@ -47,11 +54,20 @@ const locales=['en','pt','es']
 let lang=Math.max(0,locales.indexOf(navigator.language.split('-')[0]))
 let state,waiting=false,hideTimer
 const t=k=>(text[k]||text.unavailable)[lang]
-function note(k){$('feedback').hidden=!k;$('feedback').textContent=k?t(k):''}
-async function request(action){
- const response=await fetch('/control',{method:'POST',headers:{'Content-Type':'application/json','X-DIY-Launcher':document.querySelector('meta[name=session]').content},body:JSON.stringify({action,phones:$('phones').checked})})
+function note(k,authorization){
+ $('feedback').hidden=!k;$('feedback').textContent=k?t(k):''
+ $('links').hidden=!['signIn','tailscaleStatus','https','install'].includes(k)
+ $('authorize').hidden=true;$('authorize').removeAttribute('href')
+ if(k==='https'&&authorization){
+  $('authorize').href=authorization
+  $('authorize').hidden=false
+ }
+ if(k)$('feedback').scrollIntoView({block:'nearest'})
+}
+async function request(action,phones=false){
+ const response=await fetch('/control',{method:'POST',headers:{'Content-Type':'application/json','X-DIY-Launcher':document.querySelector('meta[name=session]').content},body:JSON.stringify({action,phones})})
  const data=await response.json()
- if(!response.ok)throw Error(data.error||'unavailable')
+ if(!response.ok)throw Object.assign(Error(data.error||'unavailable'),{authorization:data.authorization})
  return data
 }
 function hide(){
@@ -64,15 +80,15 @@ function render(){
  if(!s)return
  const live=!!s.mode
  $('system').textContent='Windows x64   ·   Node.js 22   ·   '+(s.browser||'—')
- $('setup').hidden=$('check').hidden=live
+ $('setup').hidden=live
  $('session').hidden=!live
- $('links').hidden=!$('phones').checked
- $('details').textContent=t(!$('phones').checked?'local':s.installed?'network':'install')
  if(live){
   $('desktop').href=s.desktop
   $('hint').textContent=t(s.mode+'Text')
   $('mode').textContent=t(s.mode)
   $('pairing').hidden=!s.origin
+  $('local').hidden=!!s.origin
+  if(!s.origin)hide()
   $('origin').textContent=s.origin||''
   $('pair').textContent=t($('secret').hidden?'show':'hide')
  }else hide()
@@ -95,31 +111,40 @@ function translate(){
  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t))
  render()
 }
-async function run(action){
+async function run(action,phones=false){
  if(waiting)return
  if(action==='pair'&&!$('secret').hidden){hide();return}
  waiting=true
  document.querySelectorAll('button,input').forEach(e=>e.disabled=true)
- if(action!=='status')note('working')
+ const linking=phones||action==='connect'||action==='pair'
+ if(action!=='status')note(linking?'linking':action==='offers'?'reading':'working')
  try{
-  const result=await request(action)
-  if(result.closed){document.querySelector('main').textContent=t('closed');document.querySelector('header').hidden=true;clearInterval(poll);return}
-  if(action==='pair'){
-   $('qr').src=result.image;$('code').textContent=result.code;$('secret').hidden=false
-   hideTimer=setTimeout(hide,60000)
-  }else state=result
-  if(action!=='status'||result.lastError)note(result.lastError)
+  const result=await request(action,phones)
+  if(result.closed){hide();document.querySelector('main').textContent=t('closed');document.querySelector('header').hidden=true;clearInterval(poll);return}
+  if(action!=='pair')state=result
   render()
- }catch(e){note(e.message)}
+  if(linking&&!document.hidden){
+   // Never include credentials in status polls. Only reveal after an explicit click.
+   const secret=action==='pair'?result:await request('pair')
+   if(!document.hidden){
+    hide()
+    $('qr').src=secret.image;$('code').textContent=secret.code;$('secret').hidden=false
+    $('pair').textContent=t('hide')
+    hideTimer=setTimeout(hide,60000)
+    $('qr').scrollIntoView({block:'nearest'})
+   }
+  }
+  if(action!=='status'||result.lastError)note(result.lastError)
+  if(action==='offers')$('results').scrollIntoView({block:'nearest'})
+ }catch(e){if(action==='status')hide();note(e.message,e.authorization)}
  finally{
   waiting=false
   document.querySelectorAll('button,input').forEach(e=>e.disabled=false)
  }
 }
 $('lang').onchange=()=>{lang=locales.indexOf($('lang').value);translate()}
-$('phones').onchange=()=>{note();render()}
-document.querySelectorAll('[data-do]').forEach(button=>button.onclick=()=>run(button.dataset.do))
-document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()})
+document.querySelectorAll('[data-do]').forEach(button=>button.onclick=()=>run(button.dataset.do,button.hasAttribute('data-phones')))
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('secret'))hide()})
 translate()
 const poll=setInterval(()=>{if(!document.hidden&&state?.mode)run('status')},4500)
 run('status')

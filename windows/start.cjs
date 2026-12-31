@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http')
 const {randomBytes}=require('node:crypto')
 const {spawn}=require('node:child_process')
 const qr=require('qrcode-generator')
-const {startUnified}=require('../src/mobile-host.cjs')
+const {startUnified,startGateway}=require('../src/mobile-host.cjs')
 const {trialHost}=require('../src/phone-check.cjs')
 const {makeServer}=require('../src/server.cjs')
 const {createCrawler}=require('../src/crawler.cjs')
@@ -26,10 +26,12 @@ function publicCheck(){
   {windowsHide:true,stdio:['ignore','pipe','ignore']})
  let data=''
  return new Promise((resolve,reject)=>{
-  const failed=()=>reject(Error('unavailable'))
+  const timeout=setTimeout(()=>{proc.kill();reject(Error('timeout'))},90000)
+  const failed=()=>{clearTimeout(timeout);reject(Error('unavailable'))}
   proc.once('error',failed)
   proc.stdout.on('data',chunk=>{if(data.length<32768)data+=chunk.toString()})
   proc.once('close',code=>{
+   clearTimeout(timeout)
    if(![0,2].includes(code))return failed()
    try{
     const rows=JSON.parse(data).observations
@@ -45,32 +47,49 @@ function controller({tools=network.tools(),data,net=network,readOffers=publicChe
  let active=null,busy=false,report=null,stopped=false,lastError=''
  if(tools.browser)process.env.CHROME_PATH=tools.browser
  const state=()=>({browser:tools.label,installed:!!tools.tailscale,busy,report,lastError,closed:stopped,
-  mode:active?.mode||'',desktop:active?.host?.desktopUrl,origin:active?.phones?active.host?.origin:null})
+  mode:active?.mode||'',desktop:active?.host?.desktopUrl,origin:active?.route?active.gateway.origin:null})
+ function disconnect(item){
+  if(!item)return
+  const {route,gateway}=item
+  item.route=item.gateway=null
+  route?.()
+  gateway?.stop()
+ }
  function stop(){
   const item=active
   active=null
-  item?.closeRoute?.()
+  disconnect(item)
   item?.host?.stop()
+ }
+ async function connect(item,origin){
+  if(!item||item.gateway)throw Error('active')
+  const gateway=await startGateway({desktopUrl:item.host.desktopUrl,origin})
+  item.gateway=gateway
+  const lost=()=>{
+   if(active===item&&item.gateway===gateway){lastError='gateway';disconnect(item)}
+  }
+  try{
+   if(!(await gateway.ready).ok||active!==item||stopped)throw Error('gateway')
+   gateway.child.once('exit',lost)
+   const close=await net.open(tools.tailscale,origin,8787,lost)
+   if(active!==item||stopped||item.gateway!==gateway){close();throw Error('gateway')}
+   item.route=close
+  }catch(e){disconnect(item);throw e}
  }
  async function start(mode,phones){
   if(active)throw Error('active')
   if(mode==='quote'&&!tools.browser)throw Error('browser')
   const origin=phones?await net.inspect(tools.tailscale):undefined
+  if(stopped)throw Error('busy')
   const server=mode==='trial'?trialHost():quotes(data)
-  const item={mode,phones}
+  const item={mode}
   active=item
   try{
-   item.host=await startUnified({origin,server,log:()=>{},mobile:phones||localTest})
+   item.host=await startUnified({server,log:()=>{},mobile:localTest&&!phones})
    const ready=await item.host.ready
-   if((phones||localTest)&&!ready.ok)throw Error('gateway')
-   const lost=()=>{if(active===item){lastError='gateway';stop()}}
+   if(localTest&&!phones&&!ready.ok)throw Error('gateway')
    server.onClosing(()=>{if(active===item)stop()})
-   if(phones){
-    const close=await net.open(tools.tailscale,origin,8787,lost)
-    if(active!==item||stopped){close();throw Error('gateway')}
-    item.closeRoute=close
-    item.host.child?.once('exit',lost)
-   }
+   if(phones)await connect(item,origin)
    if(stopped||active!==item)throw Error('gateway')
   }catch(e){
    stop()
@@ -85,6 +104,8 @@ function controller({tools=network.tools(),data,net=network,readOffers=publicChe
   try{
    lastError=''
    if(name==='trial'||name==='quote')await start(name,phones)
+   else if(name==='connect')await connect(active,await net.inspect(tools.tailscale))
+   else if(name==='disconnect')disconnect(active)
    else if(name==='end')stop()
    else if(name==='offers'){
     if(!tools.browser)throw Error('browser')
@@ -92,19 +113,19 @@ function controller({tools=network.tools(),data,net=network,readOffers=publicChe
     if(report?.some(row=>row.status!=='observed'))throw Error('denied')
     report=await readOffers()
    }else if(name==='pair'){
-    if(!active?.phones||!active.host)throw Error('gateway')
-    return {image:pairingImage(active.host.origin,active.host.pair),code:active.host.pair}
+    if(!active?.route||!active.gateway)throw Error('gateway')
+    return {image:pairingImage(active.gateway.origin,active.gateway.pair),code:active.gateway.pair}
    }else throw Error('unknown')
   }finally{busy=false}
   return state()
  }
- return {action,state,close:()=>{stopped=true;stop()},session:()=>active?.host}
+ return {action,state,close:()=>{stopped=true;stop()},session:()=>active?.gateway||active?.host}
 }
 function createPanel(app){
  let base
  const key=randomBytes(32).toString('hex')
  const files={'/':'index.html','/ui.js':'ui.js','/ui.css':'ui.css','/node-license':'../NODE-LICENSE.txt','/qr-license':'QR-LICENSE.txt'}
- const errors=new Set(['signIn','install','occupied','occupiedPort','tailscaleStatus','https','browser','active','gateway','denied','busy'])
+ const errors=new Set(['signIn','install','occupied','occupiedPort','tailscaleStatus','https','browser','active','gateway','denied','busy','timeout'])
  const panel=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Referrer-Policy','no-referrer')
@@ -131,7 +152,7 @@ function createPanel(app){
    if(action==='status')return send(200,app.state())
    if(action==='quit'&&!app.state().busy){send(200,{closed:true});close();return}
    send(200,await app.action(action,phones===true))
-  }catch(e){send(409,{error:errors.has(e.message)?e.message:'unavailable'})}
+  }catch(e){send(409,{error:errors.has(e.message)?e.message:'unavailable',authorization:e.message==='https'?network.serveApproval(e.authorization||''):undefined})}
  })
  const close=()=>{app.close();panel.close()}
  const listen=()=>new Promise((resolve,reject)=>{

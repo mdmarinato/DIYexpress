@@ -362,7 +362,8 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
  }
  let response
  const here=p.url()
- if(!resumeVerification||!safeDestination(here)||new URL(here).pathname!==new URL(url).pathname)
+ const verifying=/captcha|punish|login\.|signin|\/login/i.test(here)
+ if(!resumeVerification||!safeDestination(here)||(!verifying&&new URL(here).pathname!==new URL(url).pathname))
   response=await p.goto(url,{waitUntil:'domcontentloaded',timeout:25000})
  await guard(p,response)
  const destination=normalizeCountry(country),postal=normalizePostal(destination,postalCode??cep)

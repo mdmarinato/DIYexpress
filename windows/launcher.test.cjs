@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 const {chromium}=require('../src/node_modules/playwright-core')
 const {controller,createPanel}=require('./start.cjs')
-const {privateOrigin,inspect,serves}=require('./network.cjs')
+const {privateOrigin,inspect,serves,serveApproval}=require('./network.cjs')
 const origin='https://pc.example.ts.net'
 const status={Self:{Online:true,DNSName:'pc.example.ts.net.'},BackendState:'Running'}
 test('private network rejects invalid names, signed-out users, occupied roots and public routing',async()=>{
@@ -36,8 +36,10 @@ test('no simultaneous actions or automatic public retry after a denial',async()=
 })
 test('launcher desktop, touch pairing by fragment, isolation, stop, and a controlled refusal',{skip:!process.env.CHROME_PATH},async t=>{
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'DIYexpress-UI-'))
+ let completeCheck
+ const response=new Promise(resolve=>{completeCheck=resolve})
  const app=controller({data:tmp,localTest:true,tools:{browser:process.env.CHROME_PATH,label:'Chromium'},
-  readOffers:async()=>[{id:'1234567',status:'stopped',code:'blocked',listingCents:null}]})
+  readOffers:async()=>response})
  const panel=createPanel(app)
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
  t.after(async()=>{panel.close();await browser.close();fs.rmSync(tmp,{recursive:true,force:true,maxRetries:3})})
@@ -54,11 +56,10 @@ test('launcher desktop, touch pairing by fragment, isolation, stop, and a contro
   }
  }
  await page.click('#phones')
- await page.click('[data-do=trial]')
  await page.waitForFunction(()=>document.querySelector('#feedback').textContent.includes('Instale'))
  assert.equal(app.session(),undefined)
- await page.click('#phones')
- await page.click('[data-do=trial]')
+ await page.click('#check summary')
+ await page.click('[data-do=trial]:not([data-phones])')
  await page.waitForSelector('#desktop')
  const {origin:gateway,pair}=app.session()
  const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'pt-BR'})
@@ -75,9 +76,83 @@ test('launcher desktop, touch pairing by fragment, isolation, stop, and a contro
  await phone.waitForSelector('#code')
  await page.click('[data-do=end]')
  await page.waitForSelector('#setup')
+ if(!await page.locator('#check').evaluate(el=>el.open))await page.click('#check summary')
  await page.click('[data-do=offers]')
+ await page.waitForSelector('#feedback')
+ assert.match(await page.innerText('#feedback'),/90 segundos/)
+ assert.equal(await page.isDisabled('#phones'),true)
+ completeCheck([{id:'1234567',status:'stopped',code:'blocked',listingCents:null}])
  await page.waitForSelector('#results article')
+ assert.equal(await page.isEnabled('#phones'),true)
+ assert.equal(await page.isVisible('#feedback'),false)
  assert.match(await page.innerText('#results'),/Pendente/)
  assert.doesNotMatch(await page.innerText('#results'),/0,00/)
  assert.deepEqual(errors,[])
+})
+
+test('only the official Tailscale Serve permission URL can be shown',()=>{
+ const link='https://login.tailscale.com/f/serve?node=nExample1'
+ assert.equal(serveApproval('Enable at:\n  '+link+'\n'),link)
+ for(const bad of [link+'&next=evil',link.replace('serve','funnel'),link.replace('.com/','.com.example/'),link.replace('https:','http:')])
+  assert.equal(serveApproval(bad),undefined)
+})
+
+test('one click reveals the QR, local quoting survives a lost route and supports reconnection',{skip:!process.env.CHROME_PATH},async t=>{
+ const data=fs.mkdtempSync(path.join(os.tmpdir(),'DIYexpress-pair-'))
+ const local='http://127.0.0.1:8787'
+ let lost,closed=0,allowed=false
+ const net={
+  inspect:async()=>local,
+  open:async(_file,origin,port,onLost)=>{
+   assert.equal(origin,local);assert.equal(port,8787)
+   if(!allowed)throw Object.assign(Error('https'),{authorization:'https://login.tailscale.com/f/serve?node=nExample1'})
+   lost=onLost
+   return ()=>{closed++}
+  }
+ }
+ const app=controller({data,tools:{tailscale:'test',browser:process.env.CHROME_PATH,label:'Chrome'},net})
+ const panel=createPanel(app),browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
+ t.after(async()=>{panel.close();await browser.close();fs.rmSync(data,{recursive:true,force:true,maxRetries:3})})
+ const page=await browser.newPage({locale:'pt-BR',viewport:{width:1366,height:640}})
+ await page.goto(await panel.listen())
+ await page.click('#phones')
+ await page.waitForSelector('#authorize')
+ assert.equal(await page.getAttribute('#authorize','href'),'https://login.tailscale.com/f/serve?node=nExample1')
+ assert.equal(await page.isVisible('#qr'),false)
+ assert.ok(!app.session())
+ allowed=true
+ await page.click('#phones')
+ await page.waitForFunction(()=>document.querySelector('#qr').naturalWidth>100)
+ assert.equal(await page.isVisible('#qr'),true)
+ for(const width of [360,768,1280]){
+  await page.setViewportSize({width,height:800})
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ }
+ const first=app.session(),initial=first.pair
+ assert.ok(await page.innerText('#code')===initial)
+ assert.ok(!JSON.stringify(app.state()).includes(initial))
+ assert.ok(!(await page.url()).includes(initial))
+ await page.click('#pair')
+ assert.equal(await page.innerText('#code'),'')
+ assert.equal(await page.getAttribute('#qr','src'),null)
+ await page.click('#pair')
+ assert.ok(await page.innerText('#code')===initial)
+ const exit=new Promise(resolve=>first.child.once('exit',resolve))
+ lost()
+ await exit
+ await page.reload()
+ await page.waitForSelector('[data-do=connect]')
+ assert.equal(closed,1)
+ assert.equal(app.session().desktopUrl,first.desktopUrl)
+ assert.equal((await fetch(first.desktopUrl)).status,200)
+ await page.click('[data-do=connect]')
+ await page.waitForSelector('#qr')
+ assert.ok(app.session().pair!==initial)
+ const done=new Promise(resolve=>app.session().child.once('exit',resolve))
+ await page.click('[data-do=disconnect]')
+ await done
+ assert.equal(closed,2)
+ assert.equal(app.state().origin,null)
+ assert.equal(await page.innerText('#code'),'')
+ assert.equal((await fetch(first.desktopUrl)).status,200)
 })
