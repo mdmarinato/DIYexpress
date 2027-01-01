@@ -8,7 +8,7 @@ const grid=data=>counts(data,gridFields)
 const allowed=(v,values)=>values.includes(v)?v:null
 const routes=['results','product','verification','login','home','other']
 const outcomes=['reading','saved','unreadable','not_found','network','connection_blocked','external','timeout','blocked','unusual_traffic','rate_limited','captcha','login','destination','verification','cancelled','chrome','storage']
-const fields=['index','attempts','elapsedMs','navigations','http','page','samples','listings','pricedListings','relevant','selected','offers','packOffers','captcha','login','destination','verification']
+const fields=['index','attempts','elapsedMs','navigations','http','page','samples','listings','pricedListings','relevant','selected','offers','packOffers','variantOffers','verifiedOffers','shippingOffers','taxOffers','deliveredOffers','unresolvedTargets','captcha','login','destination','verification']
 function cleanRow(row){
  return {...counts(row,fields),route:allowed(row?.route,routes),outcome:allowed(row?.outcome,outcomes),grid:grid(row?.grid)}
 }

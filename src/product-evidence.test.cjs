@@ -311,3 +311,18 @@ test('search grid cannot join a hidden, foreign, conflicting or ambiguous offer'
  `)
  assert.deepEqual(await page.evaluate(searchCardSnapshot),[])
 })
+
+test('localized fee metadata, pending controls and crossed-out fees never become an item price or free shipping',{skip:!chrome},async t=>{
+ const page=await pageFor(t),{productSnapshot}=require('./crawler.cjs')
+ await page.setContent('<div class="price--current">R$ 12,00</div>'+
+  '<div data-testid="shipping-price">Custo de envio: <span itemprop="price">R$ 3,49</span></div>'+
+  '<div data-role="tax-price">Impostos e taxas: <span itemprop="price">R$ 2,10</span></div>')
+ const visible=await page.evaluate(productSnapshot)
+ assert.deepEqual(visible.priceCandidates,['R$ 12,00'])
+ assert.equal(visible.shippingText,'Custo de envio: R$ 3,49')
+ assert.equal(visible.taxText,'Impostos e taxas: R$ 2,10')
+ for(const html of ['<del><div data-role="shipping-price">Frete grátis</div></del>','<div data-role="shipping-price" aria-busy="true">Frete grátis</div>','<div data-role="shipping-price"><s>Frete grátis</s></div>']){
+  await page.setContent(html)
+  assert.equal((await page.evaluate(productSnapshot)).shippingText,null)
+ }
+})

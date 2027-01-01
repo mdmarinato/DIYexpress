@@ -10,7 +10,7 @@ function makeServer({crawler,checkout=createCheckout(),root=path.resolve(__dirna
  visualService ||= createVisualService({lookupListing:id=>crawler.catalog().find(x=>String(x.id)===id)})
  const token=crypto.randomBytes(32).toString('hex')
  let active=null, closing=false, lastSeen=Date.now(),server
- let stateRevision=crypto.randomUUID()
+ let stateRevision=crypto.randomUUID(),runId=null
  const closingCallbacks=new Set()
  const localState=path.join(stateRoot,'src','app-state.json'),legacyLocalState=path.join(stateRoot,'src','estado-local.json')
  const stateWarning='Unable to read the saved workspace. Preserve the files and restore a valid backup before saving.'
@@ -46,7 +46,7 @@ function makeServer({crawler,checkout=createCheckout(),root=path.resolve(__dirna
   if(active||checkout.active())Promise.allSettled([active,checkout.close()]).then(finish)
   else finish()
  }
- function run(opt){if(active)throw Error('A search is already running.');active=crawler.start(opt).catch(()=>{}).finally(()=>active=null)}
+ function run(opt){if(active)throw Error('A search is already running.');runId=crypto.randomUUID();active=crawler.start(opt).catch(()=>{}).finally(()=>active=null)}
  server=http.createServer(async(req,res)=>{
   try{
    const port=server.address()?.port, host='127.0.0.1:'+port, origin='http://'+host
@@ -57,7 +57,7 @@ function makeServer({crawler,checkout=createCheckout(),root=path.resolve(__dirna
    if(url.search)return send(res,400,{error:'Query parameters are not accepted.'})
    if(req.method==='GET'){
     if(url.pathname==='/api/session')return send(res,200,{token})
-    if(url.pathname==='/api/status')return send(res,200,{...crawler.status(),stateRevision})
+    if(url.pathname==='/api/status')return send(res,200,{...crawler.status(),stateRevision,runId})
     if(url.pathname==='/api/diagnostics')return send(res,200,crawler.diagnostics?.()||null)
     if(url.pathname==='/api/catalog')return send(res,200,crawler.catalog())
     if(url.pathname==='/api/visual-status')return send(res,200,visualService.status())
@@ -86,7 +86,8 @@ function makeServer({crawler,checkout=createCheckout(),root=path.resolve(__dirna
     const preferredOffers=Object.fromEntries(partEntries(data.preferredOffers)
      .filter(([,x])=>/^\d{7,20}$/.test(x?.id)&&typeof x.variant==='string'&&x.variant.length<=120)
      .map(([k,x])=>[k,{id:x.id,variant:x.variant}]))
-    const state={partBudgets,preferredOffers,quickStarted:data.quickStarted===true,lots:data.lots,importedRows:Array.isArray(data.importedRows)?data.importedRows.slice(0,500):[],customProjects:data.customProjects||{},customLabels:data.customLabels||{},customInfo:data.customInfo||{},customPartRows:data.customPartRows||{},priceLedger:data.priceLedger||{},stock:data.stock,quickBudget:typeof data.quickBudget==='string'&&/^(?:\d+(?:\.\d{1,2})?)?$/.test(data.quickBudget)&&Number(data.quickBudget)<=1e10?data.quickBudget:'',cap:data.cap,reserve:data.reserve,extra:data.extra,externalOk:data.externalOk,chosen:data.chosen,country:normalizeCountry(data.country),buildAssembly:data.buildAssembly==='breadboard'?'breadboard':'pcb',singleMode:typeof data.singleMode==='boolean'?data.singleMode:undefined,mode:data.mode,selected:data.selected}
+    const quoteHistory=require('./quote-review.js').history(data.quoteHistory)
+    const state={partBudgets,preferredOffers,quoteHistory,quickStarted:data.quickStarted===true,lots:data.lots,importedRows:Array.isArray(data.importedRows)?data.importedRows.slice(0,500):[],customProjects:data.customProjects||{},customLabels:data.customLabels||{},customInfo:data.customInfo||{},customPartRows:data.customPartRows||{},priceLedger:data.priceLedger||{},stock:data.stock,quickBudget:typeof data.quickBudget==='string'&&/^(?:\d+(?:\.\d{1,2})?)?$/.test(data.quickBudget)&&Number(data.quickBudget)<=1e10?data.quickBudget:'',cap:data.cap,reserve:data.reserve,extra:data.extra,externalOk:data.externalOk,chosen:data.chosen,country:normalizeCountry(data.country),buildAssembly:data.buildAssembly==='breadboard'?'breadboard':'pcb',singleMode:typeof data.singleMode==='boolean'?data.singleMode:undefined,mode:data.mode,selected:data.selected}
     if(Object.keys(state.customProjects).length>50||Object.keys(state.customLabels).length>300||Object.keys(state.customInfo).length>50||Object.keys(state.customPartRows).length>300||Object.keys(state.priceLedger).length>200)return send(res,400,{error:'Workspace exceeds the storage limit.'})
     if(!Array.isArray(state.lots)||state.lots.length>120||!state.stock||typeof state.stock!=='object'||!Array.isArray(state.selected))return send(res,400,{error:'Invalid workspace.'})
     // An unreadable file is not an empty workspace, even if the first
@@ -130,7 +131,7 @@ function makeServer({crawler,checkout=createCheckout(),root=path.resolve(__dirna
     case 'exit':send(res,200,{ok:true});setImmediate(close);return
     default:return send(res,400,{error:'Command not allowed.'})
    }
-   return send(res,200,{ok:true})
+   return send(res,200,{ok:true,runId})
   }catch(e){if(!res.headersSent)send(res,400,{error:String(e.message).split('\n')[0].slice(0,160)})}
  })
  const timer=setInterval(()=>{if(!keepAlive&&Date.now()-lastSeen>120000&&!visualService.isBusy?.()){close()}},15000);timer.unref()

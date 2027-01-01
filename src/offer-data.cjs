@@ -53,7 +53,8 @@ function quoteEvidence(row={}){
  return {status:!priceObserved?'price_unreadable':!variantObserved?'variant_unconfirmed':!quantityObserved?'quantity_unknown':offer?.priceEvidence==='display'?'variant_price_unconfirmed':offer?.priceBasis==='unit'?'pack_price_unknown':'observed_variant',priceObserved,priceBasis:offer?.priceBasis||priceBasis(row.price),priceEvidence:offer?.priceEvidence||'display',packPriceObserved:offer?.packPriceCents!=null,variantObserved,quantityObserved,quantityFromTitle:parseQuantity(row.title||row.name),deliveryVerified:reconcileDelivered(offer).totalCents!=null&&offer?.countryVerified===true}
 }
 function parseQuantity(value){
- const v=clean(value,200),unit='(?:pcs?\\b|pieces?\\b|piezas?\\b|peças?\\b|pçs?\\b|unidades?\\b|units?\\b|un\\.?\\b|unid\\.?\\b)'
+ // A wattage fraction followed by its unit is not a pack-count range.
+ const v=clean(value,200).replace(/\b1\s*\/\s*4\s*W\b/gi,'W'),unit='(?:pcs?\\b|pces\\b|pieces?\\b|piezas?\\b|peças?\\b|pçs?\\b|unidades?\\b|units?\\b|un\\.?\\b|unid\\.?\\b)'
  // Avoid reading the last group of a locale-formatted number, sales counts,
  // minimum order quantity, ranges or multiplied pack expressions as content.
  if(!v||/\d+\s*(?:ou|or|a|até|to|[-–—/~])\s*\d+/i.test(v))return null
@@ -69,7 +70,7 @@ function packQuantityEvidence(raw,variant,manual){
  const label=variant?parseQuantity(variant):null
  const texts=[...(Array.isArray(raw.quantityTexts)?raw.quantityTexts.slice(0,20):[]),...(Array.isArray(raw.packQuantityTexts)?raw.packQuantityTexts.slice(0,20):[]),raw.packQuantityText].map(x=>clean(x,120)).filter(Boolean)
  const parsed=texts.map(text=>{
-  const unit='(?:pcs?|pieces?|piezas?|peças?|pçs?|units?|unidades?)'
+  const unit='(?:pcs?|pces|pieces?|piezas?|peças?|pçs?|units?|unidades?)'
   const count='(\\d{1,5})'
   const prefix='(?:pack(?:age)? (?:quantity|size|contains|includes)|quantity per (?:pack|lot)|(?:contents|pieces) per pack|conteúdo (?:do pacote|da embalagem)|quantidade (?:por pacote|por lote|da embalagem|do pacote)|embalagem contém|lote contém|pacote contém|cantidad por paquete)'
   const m=new RegExp('^'+prefix+'\\s*:?\\s*'+count+'\\s*'+unit+'$','i').exec(text)||new RegExp('^'+count+'\\s*'+unit+'\\s*(?:/|per|por)\\s*(?:pack|lot|pacote|lote|embalagem)$','i').exec(text)
@@ -94,11 +95,11 @@ function fee(value,pattern){
 }
 function parseShipping(value){
  const v=clean(value,161)
- if(/^(?:(?:frete|env[ií]o|entrega)\s*:?\s*(?:gr[aá]tis|gratuito|gratuita)|free\s+(?:shipping|delivery)|(?:shipping|delivery)\s*:\s*free)$/i.test(v))return 0
+ if(/^(?:(?:(?:custo|costo|gastos|valor|taxa) (?:do|de) )?(?:frete|env[ií]o|entrega)\s*:?\s*(?:gr[aá]tis|gratuito|gratuita)|free\s+(?:shipping|delivery)|(?:shipping|delivery)(?: cost| fee)?(?:\s*:\s*|\s+)free)$/i.test(v))return 0
  return fee(value,/^(?:(?:(?:custo|costo|gastos|valor|taxa) (?:do|de) )?(?:frete|env[ií]o|entrega)|(?:shipping|delivery)(?: cost| fee)?)\s*:?\s*((?:R\$|BRL)\s*[\d.,]+)$/i)
 }
 function parseTax(value){
- return fee(value,/^(?:impostos?(?: de importa[çc][ãa]o)?|impuestos?(?: de importaci[oó]n)?|tributos?|taxas? de importa[çc][ãa]o|(?:import )?tax(?:es)?)\s*:?\s*((?:R\$|BRL)\s*[\d.,]+)$/i)
+ return fee(value,/^(?:(?:total de )?impostos?(?: de importa[çc][ãa]o)?(?: e (?:ICMS|taxas))?|(?:total de )?impuestos?(?: de importaci[oó]n)?|tributos?|taxas? de importa[çc][ãa]o|(?:import )?tax(?:es)?(?: and duties)?)\s*:?\s*((?:R\$|BRL)\s*[\d.,]+)$/i)
 }
 function parseDelivered(value){
  const v=clean(value,160)
@@ -232,4 +233,4 @@ function normalizeSpecifications(raw){
  return out
 }
 
-module.exports={reconcileDelivered,priceBasis,explicitPrice,quoteEvidence,normalizeQuality,normalizeSpecifications,normalizeCountry,normalizePostal,knownCountry,packQuantityEvidence,MAX_CENTS,clean,parsePrice,parseQuantity,parseShipping,parseDelivered,normalizeOffer,safeImage,imagesFrom,appendHistory,normalizeCep}
+module.exports={reconcileDelivered,priceBasis,explicitPrice,quoteEvidence,normalizeQuality,normalizeSpecifications,normalizeCountry,normalizePostal,knownCountry,packQuantityEvidence,MAX_CENTS,clean,parsePrice,parseQuantity,parseShipping,parseTax,parseDelivered,normalizeOffer,safeImage,imagesFrom,appendHistory,normalizeCep}

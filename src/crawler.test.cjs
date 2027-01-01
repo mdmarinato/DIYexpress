@@ -392,3 +392,30 @@ test('a failed progress write reports storage instead of repeating the store req
   assert.equal(c.diagnostics().trace.queries[0].outcome,'storage')
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 })
+
+test('reader diagnostics count fresh verified shipping, tax and delivered observations without addresses or previous offers',async()=>{
+ let available=true
+ const [crawler,dir]=make({reader:async(t,ctx)=>{
+  ctx.onMarket({countryVerified:true,currencyObserved:true})
+  ctx.onLocale('applied')
+  return {name:'Resistor',selectedVariant:available?'22K 1/4W 50pcs':'10K 10pcs',price:'R$ 5,00',priceEvidence:'variant',
+   shippingText:available?'Frete grátis':'Frete grátis acima de R$ 50',taxText:available?'Impostos R$ 1,00':'Impostos incluídos',
+   totalText:available?'Total com frete e impostos R$ 6,00':null}
+ }})
+ try{
+  const opts={ids:['12345678'],country:'BR',postalCode:'87654321',refresh:true}
+  await crawler.start(opts)
+  const file=path.join(dir,'progress.json')
+  const first=crawler.diagnostics().trace.products[0]
+  for(const key of ['variantOffers','packOffers','verifiedOffers','shippingOffers','taxOffers','deliveredOffers'])assert.equal(first[key],1,key)
+  available=false
+  await crawler.start(opts)
+  const report=createCrawler({file,render:false}).diagnostics()
+  assert.equal(report.storage.verified,true)
+  assert.equal(report.source,'previous')
+  const next=report.trace.products[0]
+  assert.equal(next.verifiedOffers,1)
+  for(const key of ['shippingOffers','taxOffers','deliveredOffers'])assert.equal(next[key],0,key)
+  assert.doesNotMatch(JSON.stringify(report)+fs.readFileSync(file,'utf8'),/87654-?321/)
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+})

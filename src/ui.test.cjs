@@ -146,7 +146,10 @@ test('Quick quote connects to local server, submits destination, and shows price
  const app=makeServer({root:dir,crawler});const url=await app.listen()
  const browser=await chromium.launch({executablePath:chrome,args:['--no-sandbox','--disable-dev-shm-usage']})
  try{
-  const p=await browser.newPage({viewport:{width:1366,height:768}});await p.goto(url);
+  const p=await browser.newPage({viewport:{width:1366,height:768}})
+  // A paired device can be ahead of the PC that collects the offers.
+  await p.addInitScript(()=>{const now=Date.now;Date.now=()=>now()+300000})
+  await p.goto(url)
   await p.waitForFunction(()=>document.querySelector('#connection').textContent.includes('CONNECTED'))
   // Stock can be entered via the advanced tools, but it is not on the default screen.
   await p.locator('#expertToggle').click();await p.locator('#equipmentSelect').selectOption('Filtro')
@@ -169,7 +172,21 @@ test('Quick quote connects to local server, submits destination, and shows price
   await p.locator('#simTax').fill('0')
   assert.match(await p.locator('#simResult').innerText(),/3,75/)
   await p.locator('#quoteDelivery summary').click()
-  await p.locator('#cartReview summary').click()
+  await p.locator('#quoteHistory summary').click()
+  await p.locator('#saveEstimate').click({timeout:4000})
+  await p.waitForFunction(()=>document.querySelector('#quoteHistory .historyRow'))
+  assert.match(await p.locator('.historyRow').innerText(),/R\$ 2,50[\s\S]*Shipping R\$ 1,00.*Taxes Pending/)
+  const saved=JSON.parse(fs.readFileSync(path.join(dir,'src','app-state.json'),'utf8')).quoteHistory
+  assert.equal(saved.length,1)
+  assert.equal(saved[0].tax,null)
+  assert.equal(saved[0].shipping,100)
+  assert.doesNotMatch(JSON.stringify(saved),/98765|12345678/)
+  await p.locator('#reviewStep').click()
+  assert.equal(await p.locator('#cartAdd').isDisabled(),true)
+  assert.match(await p.locator('#cartPlanStatus').innerText(),/0 \/ 1/)
+  await p.locator('#cartChecked').click()
+  assert.equal(await p.locator('#cartChecked').getAttribute('aria-pressed'),'true')
+  assert.match(await p.locator('#cartPlanStatus').innerText(),/1 \/ 1/)
   await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}}))
   await p.locator('#couponPrompt').click()
   const prompt=await p.evaluate(()=>window.copied)
@@ -195,6 +212,7 @@ test('Quick quote connects to local server, submits destination, and shows price
   assert.equal(request.text,'OLD\nSAVE')
   assert.equal(request.extra,0)
   assert.equal(request.items[0].id,'12345678')
+  assert.match(await p.locator('#cartShippingDelta').innerText(),/0,00/)
   assert.match(await p.locator('#checkoutReading').innerText(),/3,00/)
   const download=p.waitForEvent('download')
   await p.locator('#quickExportMenu summary').click()
@@ -212,6 +230,10 @@ test('Quick quote connects to local server, submits destination, and shows price
   assert.equal(await p.locator('#quickTotal').textContent(),'R$ 4,50')
   assert.equal(await p.locator('#checkoutReading').count(),0)
   assert.equal(await p.locator('#simShipping').inputValue(),'')
+  await p.locator('#saveEstimate').click()
+  await p.waitForFunction(()=>document.querySelectorAll('#quoteHistory .historyRow').length===2)
+  assert.match(await p.locator('.historyRow').first().innerText(),/Δ \+R\$ 1,00/)
+  await p.locator('#quoteHistory summary').click()
   assert.equal(seen.length,queriesBefore)
   await p.waitForFunction(()=>!document.querySelector('#quickEdit').disabled);await p.locator('#quickEdit').click();
   await p.locator('#quickPostal').fill('87654-321');await p.locator('#quickQuote').click();

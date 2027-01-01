@@ -11,6 +11,23 @@
 #cartReview textarea{width:100%;max-width:100%;font:16px monospace;padding:10px}
 #cartReview output{white-space:pre-line;display:block;margin-top:12px;font-variant-numeric:tabular-nums}
 #cartReview select{width:100%}
+#quoteSteps{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+#quoteSteps button{margin:0;font-size:.83rem}
+#quoteSteps button:last-child{color:var(--lime)}
+.quoteFold{margin:10px 0;padding:10px 14px;border:1px solid var(--line);border-radius:12px;font-size:.9rem;overflow-wrap:anywhere}
+.quoteFold summary{font-weight:700;cursor:pointer}
+.quoteFold summary::marker{color:var(--lime)}
+.quoteFold button{margin:10px 0 2px}
+.quoteFold p,#cartPlanStatus{color:var(--muted);line-height:1.5}
+#cartShippingDelta{color:var(--lime);font-variant-numeric:tabular-nums}
+.quoteFold .issueLink,.historyRow{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 14px;width:100%;text-align:left;font-size:.85rem}
+.issueLink span{font-weight:normal;color:var(--lime)}
+.historyRow{padding:12px 0;border-top:1px solid var(--line);margin-top:10px;font-variant-numeric:tabular-nums}
+.historyRow span{flex-basis:100%}
+.historyRow small{color:var(--muted)}
+#quickBasket,#cartReview,#reviewQueue,.quickPart,#quickProgressBox,#quoteDelivery details{scroll-margin-top:96px}
+@media(max-width:640px){#quoteSteps{gap:5px}#quoteSteps button{padding:8px;font-size:.78rem}}
+@media print{#quoteSteps,.quoteFold{display:none!important}}
 #quoteDelivery{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:14px;overflow-wrap:anywhere}
 #quoteDelivery .feeGrid{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr));font-variant-numeric:tabular-nums}
 #quoteDelivery small{display:block;margin:4px 0 8px;font-size:.8rem;line-height:1.4}
@@ -173,7 +190,7 @@ header #connection[data-remote="true"]{display:inline-flex;font-size:11px}
  #quickResults #quickParts.densePrint .printSpec{display:none}
 }
 </style></head>
-<body><aside id="phoneTrial" class="notice" hidden>Teste de celular. Consulta local sem ofertas. Carrinho desativado.</aside><header><div class="brand">DIY<b>express</b> <span class="badge">4.0.2</span></div><div class="headerControls"><label class="languageLabel"><span>Idioma</span><select id="language" aria-label="Language"><option value="en">English</option><option value="pt-BR">Português (BR)</option><option value="es">Español</option></select></label><span id="connection" class="badge">SEM CONEXÃO</span> <button id="exit" hidden>Sair</button> <button id="expertToggle" type="button" aria-pressed="false">Modo avançado</button></div></header>
+<body><aside id="phoneTrial" class="notice" hidden>Teste de celular. Consulta local sem ofertas. Carrinho desativado.</aside><header><div class="brand">DIY<b>express</b> <span class="badge">4.0.2 R6</span></div><div class="headerControls"><label class="languageLabel"><span>Idioma</span><select id="language" aria-label="Language"><option value="en">English</option><option value="pt-BR">Português (BR)</option><option value="es">Español</option></select></label><span id="connection" class="badge">SEM CONEXÃO</span> <button id="exit" hidden>Sair</button> <button id="expertToggle" type="button" aria-pressed="false">Modo avançado</button></div></header>
 <main><div id="quickArea">
 <div class="quickHero" id="quickHero"><div><div class="eyebrow">BANCADA DE COMPONENTES • DIY AUDIO</div><h1>Monte seu <span>kit.</span></h1><p>Escolha um equipamento. Encontre as peças. Saiba quanto vai gastar.</p></div><div class="quickSignal" aria-hidden="true"><span class="eyebrow">SINAL / DIYEXPRESS</span><svg viewBox="0 0 300 80"><defs><pattern id="quickGrid" width="15" height="15" patternUnits="userSpaceOnUse"><path d="M15 0H0V15" fill="none" stroke="#493d59"/></pattern></defs><rect width="300" height="80" fill="url(#quickGrid)"/><path d="M0 40h28V14h28v52h28V14h28v52h28V40h20l12-26 15 52 15-52 15 52 15-26h68" fill="none" stroke="#fff36c" stroke-width="3" stroke-linejoin="round"/></svg><small>COMPONENTES → CIRCUITO → SOM</small></div></div>
 <section class="quickCard" id="quickForm">
@@ -183,7 +200,7 @@ header #connection[data-remote="true"]{display:inline-flex;font-size:11px}
 <p id="quickInputError" role="alert" hidden class="warn"></p>
 <details id="quickCustom"><summary>Meu próprio circuito</summary><div class="quickCustomGrid"><label>Nome do equipamento<input id="quickCustomName" maxlength="75" placeholder="Ex.: Pedal de delay"></label><label>Lista de materiais<textarea id="quickCustomBom" rows="4" placeholder="type,value,qty&#10;R,10k,4&#10;C,100nF,2"></textarea></label><button id="quickCustomSave" type="button">Usar este circuito</button><label class="filePicker">Importar arquivo<input id="quickCustomFile" class="nativeFile" type="file" accept=".csv,.tsv,.xml,.kicadxml,.pythonbom,.txt,.cir,.sp,.spice,.net,.netlist,.json,.md"></label><p id="quickCustomNotice" role="status"></p></div></details>
 <p id="quickAssemblyHint" class="quickAssemblyNote"></p><div id="quickEquipmentProfile" class="equipmentProfile" aria-label="Perfil do circuito"></div></section>
-<section id="quickResults" class="quickCard" hidden><button type="button" id="quickEdit" class="quickBack">← Editar equipamento</button><div class="quickResultHeader"><div><span class="eyebrow">LISTA DE COMPRAS</span><h2 id="quickResultTitle"></h2><p id="quickAssemblyDescription" class="muted"></p><p id="quickProgress" class="muted"></p></div><div class="quickPrice"><small id="quickTotalLabel">Total estimado</small><strong id="quickTotal">Pendente</strong><small id="quickSubtotal"></small><small id="quickBudgetStatus"></small></div></div><details id="quickAdjustBudget" class="adjustBudget"><summary>Ajustar orçamento da cotação</summary><div><label>Orçamento máximo (R$)<input id="quickResultBudget" type="number" min="0" max="10000000000" step=".01" inputmode="decimal" placeholder="Sem limite"></label><button id="quickApplyBudget" type="button">Recalcular com as ofertas lidas</button><button id="quickResetOverrides" type="button">Restaurar escolhas automáticas</button></div><p id="quickAdjustNote" role="status"></p></details>
+<section id="quickResults" class="quickCard" hidden><nav id="quoteSteps"><button type="button" id="quickEdit" data-original class="quickBack">1 · Cotar</button><button type="button" class="quickBack" data-original id="compareStep"></button><button type="button" class="quickBack" data-original id="reviewStep"></button></nav><div class="quickResultHeader"><div><span class="eyebrow">LISTA DE COMPRAS</span><h2 id="quickResultTitle"></h2><p id="quickAssemblyDescription" class="muted"></p><p id="quickProgress" class="muted"></p></div><div class="quickPrice"><small id="quickTotalLabel">Total estimado</small><strong id="quickTotal">Pendente</strong><small id="quickSubtotal"></small><small id="quickBudgetStatus"></small></div></div><details id="quickAdjustBudget" class="adjustBudget"><summary>Ajustar orçamento da cotação</summary><div><label>Orçamento máximo (R$)<input id="quickResultBudget" type="number" min="0" max="10000000000" step=".01" inputmode="decimal" placeholder="Sem limite"></label><button id="quickApplyBudget" type="button">Recalcular com as ofertas lidas</button><button id="quickResetOverrides" type="button">Restaurar escolhas automáticas</button></div><p id="quickAdjustNote" role="status"></p></details>
 <div id="quickProgressBox" hidden data-state="idle">
 <div class="quickMeterHead"><b id="quickPhase">Preparando a busca…</b><small id="quickMeterCount"></small></div>
 <progress id="quickMeter" aria-label="Progresso real da busca" max="1"></progress>
@@ -200,7 +217,7 @@ header #connection[data-remote="true"]{display:inline-flex;font-size:11px}
  <p id="directLinkError" role="alert"></p></details>
 </div>
 </div><p id="quickOfflineStatus" class="notice" role="status" hidden></p><div id="quickPrintMeta" class="quickPrintMeta"></div>
-<section id="quoteDelivery" data-original hidden></section><section id="quickCompatibility" aria-label="Compatibilidade do conjunto"></section><details id="cartReview" data-original hidden></details><div id="quickParts" class="quickParts"></div><div class="quickBottom"><small>Confira a variante e o valor entregue antes de comprar.</small><details id="quickExportMenu"><summary>Exportar</summary><div><button id="quickDownload" type="button">CSV</button><button id="quickPrint" type="button">PDF / Imprimir</button><button id="quickDiagnostics" type="button">Diagnóstico</button><button id="quickInvenTree" type="button">Exportar para InvenTree</button></div></details></div></section>
+<details id="reviewQueue" class="quoteFold" data-original hidden></details><section id="quoteDelivery" data-original hidden></section><details class="quoteFold" id="quoteHistory" data-original hidden></details><section id="quickCompatibility" aria-label="Compatibilidade do conjunto"></section><details id="cartReview" data-original hidden></details><div id="quickParts" class="quickParts"></div><div class="quickBottom"><small>Confira a variante e o valor entregue antes de comprar.</small><details id="quickExportMenu"><summary>Exportar</summary><div><button id="quickDownload" type="button">CSV</button><button id="quickPrint" type="button">PDF / Imprimir</button><button id="quickDiagnostics" type="button">Diagnóstico</button><button id="quickInvenTree" type="button">Exportar para InvenTree</button></div></details></div></section>
 </div><div id="expertArea" hidden><div class="hero"><div><div class="eyebrow">BANCADA DE COMPONENTES • ENTREGA MUNDIAL / R$</div><h1>Do circuito <span style="color:var(--lime)">à compra.</span></h1><p>Uma montagem, uma lista de peças, um orçamento. Encontre o que falta, sem comprar no escuro.</p></div><div class="scope"><div class="eyebrow">SINAL / DIYEXPRESS</div><svg viewBox="0 0 300 94" role="img" aria-label="Ilustração de uma forma de onda em osciloscópio"><defs><pattern id="grid" width="15" height="15" patternUnits="userSpaceOnUse"><path d="M15 0H0V15" fill="none" stroke="#493d59"/></pattern></defs><rect width="300" height="94" fill="url(#grid)"/><path d="M0 48h28V19h28v56h28V19h28v56h28V48h20l12-30 15 59 15-59 15 59 15-29h68" fill="none" stroke="#fff36c" stroke-width="3" stroke-linejoin="round"/></svg><small>COMPONENTES → CIRCUITO → SOM</small></div></div>
 <nav class="nav" aria-label="Etapas"><button data-step="1" aria-current="step"><span class="num">1</span> Montagem</button><button data-step="2"><span class="num">2</span> Cotação</button><button data-step="3"><span class="num">3</span> Carrinho</button></nav>
 <section id="step1"><div class="panel"><h2>O que você quer construir?</h2><p class="muted">Escolha uma montagem pronta ou importe sua própria lista. Saiba exatamente quais peças e quantidades faltam.</p><div class="modeSwitch" aria-label="Modo da bancada"><button id="equipmentMode" type="button" aria-pressed="true"><b>01 / Equipamento</b><small>Uma unidade de um circuito específico.</small></button><button id="workbenchMode" type="button" aria-pressed="false"><b>02 / Bancada</b><small>Várias montagens e kits compartilhados.</small></button></div>
@@ -1306,7 +1323,7 @@ document.addEventListener('DOMContentLoaded',()=>change(current));
   }
   // AliSearcher's original min-per-title lot parser, expanded to Portuguese and
   // all displayed alternatives. A title remains a lead; this does not verify quantity.
-  const regLotByDesc=/\b(?:(\d+)\s*[-–/]\s*)?(\d+)\s*(?:pcs?\b|pieces?\b|unidades?\b|peças?\b|pçs?\b|unit(?:s)?\b)/gi
+  const regLotByDesc=/\b(?:(\d+)\s*[-–/]\s*)?(\d+)\s*(?:pcs?\b|pces?\b|pieces?\b|piezas?\b|unidades?\b|peças?\b|pçs?\b|unit(?:s)?\b)/gi
   function packHint(text){
     const counts=[]
     for(const m of String(text).matchAll(regLotByDesc)){
@@ -1390,18 +1407,28 @@ document.addEventListener('DOMContentLoaded',()=>change(current));
       variant:latest.variant??null,variantKey:latest.variantKey??null,quantity:latest.quantity??null,firstCents:first[metric],lastCents:last[metric],
       minCents:Math.min(...values),maxCents:Math.max(...values),deltaCents:delta,changePercent:first[metric]>0?100*delta/first[metric]:null,firstDate:first.date,lastDate:last.date}
   }
+  // Use the same units for discovery, exact SKU selection and the BOM.
+  // RKM labels such as 4K7 and 1R5 mark the decimal point. Preserve case
+  // here, since the SI prefixes for mega and milli are not interchangeable.
+  function nominalValues(kind,value){
+    let text=String(value||'').replace(/[μµ]/g,'u').replace(/(\d\s*v)(?=\d)/gi,'$1 ')
+    if(kind==='R')text=text.replace(/(?<![\d.,A-Za-z])(\d{1,6})([rRkKM])(\d{1,5})(?=(?:ohms?|Ω)?(?![A-Za-z0-9]))/gi,'$1.$3$2')
+    const ambiguous=/\b\d+(?:[.,]\d+)?\s*(?:[/~–—-]|or|ou|a|to)\s*\d+(?:[.,]\d+)?\s*(?:[rkm]|meg|[km]?ohms?|Ω|[pnum]f|[num]h)(?![A-Za-z0-9])/i.test(text)
+    const re=kind==='R'?/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*(meg(?:ohms?|Ω)?|[kKmM](?:ohms?|Ω)?|ohms?|Ω|[rR])(?![A-Za-z0-9])/gi:kind==='C'?/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*([pnuµm]?f)(?![A-Za-z0-9])/gi:/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*([num]?h)(?![A-Za-z0-9])/gi
+    const values=[...text.matchAll(re)].map(x=>{
+      const unit=x[2],first=unit[0],mult=kind==='R'?(/^meg/i.test(unit)||first==='M'?1e6:/^k/i.test(unit)?1e3:first==='m'?1e-3:1):({p:1e-12,n:1e-9,u:1e-6,m:1e-3})[first.toLowerCase()]??1
+      return Number(x[1].replace(',','.'))*mult
+    })
+    return {values,ambiguous}
+  }
   function nominalMatch(code,value){
     const canonical={R10:'EXT_R_10EP3',R100:'EXT_R_100EP3',C10:'EXT_C_10EN9',C100:'EXT_C_100EN9',C1:'EXT_C_1EN6',E10:'EXT_C_10EN6'}
     const m=/^EXT_([RCL])_(\d+)E([PN])(\d+)$/.exec(canonical[code]||code)
     if(!m)return null
-    const target=Number(m[2])*10**(Number(m[4])*(m[3]==='N'?-1:1)),text=String(value||'').replace(/[μµ]/g,'u').replace(/(\d\s*v)(?=\d)/gi,'$1 ')
-    const re=m[1]==='R'?/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*(meg(?:ohms?|Ω)?|[kKmM](?:ohms?|Ω)?|ohms?|Ω|[rR])(?![A-Za-z0-9])/gi:m[1]==='C'?/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*([pnuµm]?f)(?![A-Za-z0-9])/gi:/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*([num]?h)(?![A-Za-z0-9])/gi
-    const values=[...text.matchAll(re)].map(x=>{
-      const unit=x[2],first=unit[0],mult=m[1]==='R'?(/^meg/i.test(unit)||first==='M'?1e6:/^k/i.test(unit)?1e3:first==='m'?1e-3:1):({p:1e-12,n:1e-9,u:1e-6,m:1e-3})[first.toLowerCase()]??1
-      return Number(x[1].replace(',','.'))*mult
-    })
+    const target=Number(m[2])*10**(Number(m[4])*(m[3]==='N'?-1:1))
+    const {values,ambiguous}=nominalValues(m[1],value)
     const equal=x=>Math.abs(x-target)<=Math.max(Math.abs(target)*1e-10,1e-20)
-    return {matched:values.some(equal),conflict:values.some(x=>!equal(x)),values,target}
+    return {matched:values.some(equal),conflict:ambiguous||values.some(x=>!equal(x)),values,target}
   }
   const pcbAccessory=/\b(?:suportes?|holders?|spacers?|espacadores?|standoffs?|parafusos?|optical|optica|plataforma|isolamento de vibracao)\b/
   const pcbContradiction=/\b(?:stripboard|veroboard|copper clad|blank copper|smd only|placa cobreada|tiras de cobre|solderless|breadboard|sem solda)\b/
@@ -1450,7 +1477,7 @@ document.addEventListener('DOMContentLoaded',()=>change(current));
   }
   function packOnly(value){
     const text=clean(value).trim()
-    return /^(?:pack of |pacote de |lote de )?\d{1,5}\s*(?:pcs?|pieces?|pecas?|unidades?|units?)$/.test(text)
+    return /^(?:pack of |pacote de |lote de )?\d{1,5}\s*(?:pcs?|pces?|pieces?|pecas?|piezas?|unidades?|units?)$/.test(text)
   }
   function qualifiedPackOnly(code,value){
     const axes=String(value||'').split(/\s*\/\s*/).filter(Boolean)
@@ -1460,7 +1487,15 @@ document.addEventListener('DOMContentLoaded',()=>change(current));
   function selectedMinimum(code,value,title){
     if(!listingFamily(code,title))return false
     const text=clean(value)
-    if(code==='PCB'){const d=dimensions(value);return d.length===1&&d[0][0]>=70&&d[0][1]>=90&&/^\d+(?:[.,]\d+)?\s*(?:mm|cm)?\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:mm|cm)$/.test(text)}
+    if(code==='PCB'){
+      // The marketplace may expose two axes (size and units per pack).
+      // Accept only one dimension and at most one independent piece count.
+      const axes=text.split(/\s*\/\s*/)
+      const sizes=axes.filter(x=>!packOnly(x))
+      if(axes.length>2||sizes.length!==1||!/^\d+(?:[.,]\d+)?\s*(?:mm|cm)?\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:mm|cm)$/.test(sizes[0]))return false
+      const d=dimensions(sizes[0])
+      return d.length===1&&d[0][0]>=70&&d[0][1]>=90
+    }
     if(code==='WIRE'){
       const lengths=[...text.matchAll(/\b(\d+(?:[.,]\d+)?)\s*(cm|meters?|metres?|metros?|m)\b/g)].map(m=>Number(m[1].replace(',','.'))/(m[2]==='cm'?100:1))
       const gauges=[...text.matchAll(/\b(\d+)\s*awg\b/g)].map(x=>Number(x[1]))
@@ -1589,7 +1624,7 @@ document.addEventListener('DOMContentLoaded',()=>change(current));
       .sort((a,b)=>b.sourcing.score-a.sourcing.score||(a.sourcing.unitUsefulCents??Infinity)-(b.sourcing.unitUsefulCents??Infinity)||a.index-b.index)
       .map(x=>({...x.row,sourcing:x.sourcing}))
   }
-  return Object.freeze({recognise,rankOffers,normalizePartNumber,packHint,priceTrend,qualityEvidence,compatibility,nominalMatch,linearPot,unsuitableMaterial,listingFamily,exactPart,packOnly,qualifiedPackOnly,packAxis,selectedMinimum,dimensions})
+  return Object.freeze({recognise,rankOffers,normalizePartNumber,packHint,priceTrend,qualityEvidence,compatibility,nominalMatch,nominalValues,linearPot,unsuitableMaterial,listingFamily,exactPart,packOnly,qualifiedPackOnly,packAxis,selectedMinimum,dimensions})
 })
 </script><script>/* Local import gateway for public AliExpress offer metadata. No provider API, credentials or checkout. */
 ;(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.PatchProviders=factory()})(typeof globalThis!=='undefined'?globalThis:this,function(){
@@ -2362,6 +2397,20 @@ function provisionalPack(code,row,o,missing){
 }
 // Quote rows already contain destination-scoped evidence. Sum like charges
 // only when every missing part has a current, eligible, single-pack reading.
+function feeCents(x,fee){
+ if(!x||x.packs!==1||x.requiresPackReview||x.deliveryConflict)return null
+ const amount=x[fee+'Cents']
+ const reduction=fee==='shipping'&&x.shippingDiscountApplied===true?x.shippingDiscountCents:0
+ return validMoney(amount)&&validMoney(reduction)&&reduction<=amount?amount-reduction:null
+}
+function itemized(x){
+ const shipping=feeCents(x,'shipping'),tax=feeCents(x,'tax')
+ // An explicit total above the sum may include additional charges. It
+ // cannot establish a saving against an otherwise itemized alternative.
+ return shipping!=null&&tax!=null&&x.costCents===x.merchandiseCents+shipping+tax
+}
+// A current explicit delivered total is usable even without the fee split.
+const costed=x=>!!x&&(!x.deliveryPending||itemized(x))
 function deliveryBreakdown(lines){
  const required=lines.filter(line=>line.missing>0)
  const charges={lines:required.length}
@@ -2369,10 +2418,9 @@ function deliveryBreakdown(lines){
   const key=fee+'Cents'
   let sum=0,count=0
   for(const {choice:x} of required){
-   if(!x||x.packs!==1||x.requiresPackReview||x.deliveryConflict||!validMoney(x[key]))continue
-   const reduction=fee==='shipping'&&x.shippingDiscountApplied===true?x.shippingDiscountCents:0
-   if(!validMoney(reduction)||reduction>x[key])continue
-   sum+=x[key]-reduction
+   const amount=feeCents(x,fee)
+   if(amount==null)continue
+   sum+=amount
    count++
   }
   charges[fee+'Lines']=count
@@ -2384,6 +2432,10 @@ function simulateOrder(q,{shipping=q.delivery?.shippingCents,tax=q.delivery?.tax
  // Order-level entries replace any per-listing fees, never add them twice.
  const base=q.merchandiseSubtotalCents
  if(!q.missingTypes||q.pricedTypes!==q.missingTypes||![base,shipping,tax,discount,extra].every(validMoney))return null
+ // The store may have shown additional charges not broken out by fee.
+ // Do not silently remove those charges when reusing the defaults.
+ if(shipping===q.delivery?.shippingCents&&tax===q.delivery?.taxCents&&
+    q.totalCents!=null&&base+shipping+tax!==q.totalCents)return null
  const storeTotal=base+shipping+tax-discount
  return validMoney(storeTotal)&&validMoney(storeTotal+extra)?storeTotal+extra:null
 }
@@ -2399,7 +2451,7 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
   const validPin=pin&&typeof pin==='object'&&typeof pin.id==='string'&&validId(pin.id)&&(pin.variant===null||typeof pin.variant==='string')
   const requestedPartBudget=partBudgets&&typeof partBudgets==='object'&&!Array.isArray(partBudgets)&&Object.hasOwn(partBudgets,code)?partBudgets[code]:null
   const partCap=Number.isSafeInteger(requestedPartBudget)&&requestedPartBudget>=0?requestedPartBudget:Infinity
-  const line={code,pageChampions:[],partBudgetCents:partCap===Infinity?null:partCap,preferredApplied:false,preferredUnavailable:!!preferredRequested,label:labels[code]||code,term,required,owned,missing,leads:[],choice:null,backup:null,backupReason:null,budgetExcluded:false,alternatives:[],recommendation:null,comparisonBasis:null,diagnostics:{leads:0,semVariante:0,semQuantidade:0,semPreco:0,moedaIncompativel:0,variantesAmbiguas:0,incompatibilidade:0,importadas:0,loteExcessivo:0,qualidadeInsuficiente:0,estoqueInsuficiente:0}}
+  const line={code,pageChampions:[],partBudgetCents:partCap===Infinity?null:partCap,preferredApplied:false,preferredUnavailable:!!preferredRequested,label:labels[code]||code,term,required,owned,missing,leads:[],choice:null,backup:null,backupReason:null,budgetExcluded:false,alternatives:[],recommendation:null,comparisonBasis:null,diagnostics:{leads:0,semVariante:0,semQuantidade:0,semPreco:0,moedaIncompativel:0,variantesAmbiguas:0,incompatibilidade:0,importadas:0,loteExcessivo:0,qualidadeInsuficiente:0,estoqueInsuficiente:0,destinoDivergente:0,entregaDivergente:0,fretePendente:0,impostosPendentes:0}}
   lines.push(line);if(!missing)continue
   missingTypes++
   const options=[],other=region=>!!country&&!!region&&country!==region
@@ -2422,7 +2474,9 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
    if(lead)line.diagnostics.leads++;if(lead)line.leads.push({...row,leadReason:'Anúncio relacionado; variante, quantidade ou preço ainda não conferidos.',matchingOptions:[...new Set(optionLabels.filter(v=>matches(code,v,term,known)||S.selectedMinimum(code,v,title)||code==='P'&&S.linearPot(v,title)||code==='WIRE'&&/^22\s*awg$/i.test(v)))].slice(0,12),qualityEvidence:S.qualityEvidence(row),compatibility:leadCompatibility(code,row,title,requirements[code]||{})})
    if(lead&&(!Array.isArray(row.offers)||!row.offers.length))line.diagnostics.semVariante++
    for(const o of (Array.isArray(row.offers)?row.offers:[])){
-    const region=o.country||row.country;if(other(region))continue;let quantity=safe(o.quantity??o.packQty),quantityEvidence=quantity?'selected-variant':null
+    const region=o.country||row.country
+    if(other(region)){if(lead)line.diagnostics.destinoDivergente++;continue}
+    let quantity=safe(o.quantity??o.packQty),quantityEvidence=quantity?'selected-variant':null
     // Cached legacy collector observations and display-only prices are leads only.
     // Separate one-sale-unit estimates from offers with an observed pack count.
     const strict=(Number.isInteger(row.collectorRevision)&&row.collectorRevision>=2&&o.source==='vitrine AliExpress')||o.priceEvidence==='display'
@@ -2433,6 +2487,8 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
      if(o.currency!=='BRL'){if(lead)line.diagnostics.moedaIncompativel++;continue}
      if(!priced(o.priceCents)||o.priceBasis==='unit'){if(lead)line.diagnostics.semPreco++;continue}
      if(o.priceEvidence!=='variant'&&o.priceEvidence!=='manual'){if(lead)line.diagnostics.semVariante++;continue}
+     const pack=S.packHint(o.variant)
+     if(o.quantityConflict||o.quantitySource==='selected-label'&&pack&&(pack.ambiguous||pack.min!==quantity)){if(lead)line.diagnostics.variantesAmbiguas++;continue}
      if(!quantity||!['selected-label','explicit-product-pack','manual'].includes(o.quantitySource)){if(lead)line.diagnostics.semQuantidade++;continue}
      if(!priced(o.packPriceCents)||o.packPriceCents!==o.priceCents){if(lead)line.diagnostics.semPreco++;continue}
      if(o.quantitySource==='explicit-product-pack')quantityEvidence='explicit-product-pack';
@@ -2467,11 +2523,18 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
     const packs=Math.ceil(missing/quantity),imported=row.imported===true||String(o.source||'').includes('importação não conferida'),verified=!imported&&['selected-variant','explicit-product-pack'].includes(quantityEvidence)&&currentDelivery(o,region,packs)
     // Count each known component only once, for the current one-pack destination.
     // Do not infer a delivered quote from partial shipping or tax information.
-    const partial=o.priceCents+(verified?safe(o.shippingCents)+safe(o.taxCents):0)
-    const totalCents=verified&&priced(o.totalCents)&&o.totalCents>=partial?o.totalCents:null
+    // Row-level charges can belong to a different SKU. Override all of
+    // them, even if this specific observation omitted one or both fields.
+    const shippingCents=verified&&validMoney(o.shippingCents)?o.shippingCents:null
+    const taxCents=verified&&validMoney(o.taxCents)?o.taxCents:null
+    const partial=o.priceCents+safe(shippingCents)+safe(taxCents)
+    const deliveryConflict=verified&&(o.deliveryConflict===true||o.totalCents!=null&&(!priced(o.totalCents)||o.totalCents<partial)||
+      o.shippingCents!=null&&shippingCents==null||o.taxCents!=null&&taxCents==null)
+    const totalCents=verified&&!deliveryConflict&&priced(o.totalCents)?o.totalCents:null
     const unit=totalCents??partial
     if(!Number.isSafeInteger(unit*packs)||unit*packs>1e12)continue
-    options.push({...row,...o,...(!verified?{shippingCents:null,taxCents:null,deliveredCents:null,subtotalCents:null}:{}),totalCents,id:String(row.id),title,selectedVariantImage:variantImage(row,o),image:variantImage(row,o)||row.image,quantity,packs,costCents:unit*packs,surplus:packs*quantity-missing,deliveryPending:totalCents==null,merchandiseCents:o.priceCents*packs,confirmed:false,requiresPackReview:['listing-title','selected-minimum'].includes(quantityEvidence),confidence:imported?'importado':'vitrine',eligible:!imported&&!excessive,requiresBulkReview:excessive,nominalMatched:matched,quantityEvidence,titleContext:lead,descriptionContext:fixedTitle&&matched,contextualPack:contextualPack||fixed||selectedUnit})
+    options.push({...row,...o,shippingCents,taxCents,shippingDiscountCents:null,shippingDiscountApplied:false,
+     deliveredCents:null,subtotalCents:verified?o.subtotalCents??null:null,deliveryConflict,totalCents,id:String(row.id),title,selectedVariantImage:variantImage(row,o),image:variantImage(row,o)||row.image,quantity,packs,costCents:unit*packs,surplus:packs*quantity-missing,deliveryPending:totalCents==null,merchandiseCents:o.priceCents*packs,confirmed:false,requiresPackReview:['listing-title','selected-minimum'].includes(quantityEvidence),confidence:imported?'importado':'vitrine',eligible:!imported&&!excessive,requiresBulkReview:excessive,nominalMatched:matched,quantityEvidence,titleContext:lead,descriptionContext:fixedTitle&&matched,contextualPack:contextualPack||fixed||selectedUnit})
    }
   }
   const enriched=options.map(x=>{
@@ -2496,16 +2559,19 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
   if(partCap!==Infinity&&enriched.some(x=>x.otherwiseEligible&&x.overPartBudget)&&!enriched.some(x=>x.eligible)){line.budgetExcluded=true;line.recommendation='Orçamento insuficiente para incluir esta peça; confira alternativas.'}
   const available=enriched.filter(x=>x.compatibility.status!=='incompatível'&&!x.requiresBulkReview&&!x.requiresQualityReview&&!x.requiresStockReview&&!x.overPartBudget)
   const trusted=available.filter(x=>x.eligible)
+  line.diagnostics.fretePendente=trusted.filter(x=>feeCents(x,'shipping')==null).length
+  line.diagnostics.impostosPendentes=trusted.filter(x=>feeCents(x,'tax')==null).length
+  line.diagnostics.entregaDivergente=enriched.filter(x=>x.deliveryConflict).length
   const proven=trusted.filter(x=>!x.requiresPackReview)
   const pool=proven.length?proven:trusted.length?trusted:available
   const landed=pool.filter(x=>!x.deliveryPending).sort((a,b)=>a.costCents-b.costCents)
   const allLanded=pool.length>0&&landed.length===pool.length
   const provenCheaper=landed.length&&pool.every(x=>!x.deliveryPending?x.costCents>=landed[0].costCents:x.merchandiseCents>=landed[0].costCents)
   const basis=allLanded||provenCheaper?'entregue':'mercadoria'
-  const comparable=x=>basis==='entregue'&&!x.deliveryPending?x.costCents:x.merchandiseCents
+  const comparable=x=>costed(x)?x.costCents:x.merchandiseCents
   const minCost=Math.min(...pool.map(comparable))
   const utility=x=>x.qualityEvidence.score+(x.availability.status==='observed-sufficient'?4:0)+(x.compatibility.status==='compatível nominal'?12:0)-(x.contextualPack?3:0)-35*Math.log(Math.max(1,comparable(x)/Math.max(1,minCost)))-6*Math.log1p(x.surplus/Math.max(1,missing))-(basis==='entregue'&&x.deliveryPending?20:0)
-  const cmp=(a,b)=>utility(b)-utility(a)||comparable(a)-comparable(b)||Number(b.confirmed)-Number(a.confirmed)||Number(a.deliveryPending)-Number(b.deliveryPending)||a.surplus-b.surplus
+  const cmp=(a,b)=>Number(costed(b))-Number(costed(a))||utility(b)-utility(a)||comparable(a)-comparable(b)||Number(b.confirmed)-Number(a.confirmed)||Number(a.deliveryPending)-Number(b.deliveryPending)||a.surplus-b.surplus
   line.comparisonBasis=basis
   line.alternatives=enriched.slice().sort((a,b)=>Number(b.compatibility.status!=='incompatível')-Number(a.compatibility.status!=='incompatível')||Number(b.eligible)-Number(a.eligible)||cmp(a,b)).map(x=>({...x,comparisonBasis:x.deliveryPending?'mercadoria':'entregue',unitUsefulCents:Math.round((x.deliveryPending?x.merchandiseCents:x.costCents)/missing),reason:x.overPartBudget?'Acima do limite desta peça; confira alternativas.':x.requiresStockReview?'Quantidade disponível observada insuficiente para os pacotes necessários.':x.requiresBulkReview?'Lote excessivo para esta montagem; confira manualmente antes de incluir.':x.requiresQualityReview?'Avaliações observadas insuficientes para recomendar automaticamente; confira manualmente.':x.compatibility.status==='incompatível'?'Conflito: '+x.compatibility.conflicts.join('; '):x.confidence==='importado'?'Preço informado no arquivo, ainda não conferido.':x.deliveryPending?'Preço de mercadoria; entrega pendente.':'Entrega informada para a variante e destino atuais.'}))
   const ordered=pool.slice().sort(cmp)
@@ -2513,12 +2579,13 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
   // means the comparison display is based only on merchandise.
   const byCost=(a,b)=>a.costCents-b.costCents||cmp(a,b)
   const cheapest=ordered.slice().sort(byCost)[0]
+  const costedMinimum=ordered.filter(costed).sort(byCost)[0]
   const champions=[]
   for(const page of [1,2,3]){
    const candidates=ordered.filter(x=>x.searchPage===page&&x.eligible)
    if(!candidates.length)continue
    const quality=candidates.filter(x=>x.qualityEvidence.source&&x.qualityEvidence.score>0).sort((a,b)=>b.qualityEvidence.score-a.qualityEvidence.score||cmp(a,b))[0]
-   const cost=candidates.slice().sort(byCost)[0]
+   const cost=candidates.slice().sort((a,b)=>Number(costed(b))-Number(costed(a))||byCost(a,b))[0]
    const summary=x=>({id:x.id,variant:x.variant,packs:x.packs,costCents:x.costCents,deliveryPending:x.deliveryPending})
    line.pageChampions.push({page,quality:quality?summary(quality):null,cost:summary(cost)})
    if(quality)champions.push(quality)
@@ -2527,16 +2594,16 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
   const pinned=validPin?ordered.find(x=>x.eligible&&String(x.id)===pin.id&&(x.variant??null)===pin.variant):null
   // Include a requested exact SKU even if it would fall outside the ordinary shortlist.
   // A requested preference is never used to relax the compatibility, source or spend gates.
-  line.pool=[...new Set([...ordered.slice(0,12),...champions,...(cheapest?[cheapest]:[]),...(pinned?[pinned]:[])])].map(x=>({...x,utility:utility(x),preferred:x===pinned}))
+  line.pool=[...new Set([...ordered.slice(0,12),...champions,...(costedMinimum?[costedMinimum]:[]),...(cheapest?[cheapest]:[]),...(pinned?[pinned]:[])])].map(x=>({...x,utility:utility(x),preferred:x===pinned}))
   line.pruned=ordered.length>line.pool.length
   unverifiedImports+=enriched.filter(x=>x.confidence==='importado').length
   line.leads=line.leads.sort((a,b)=>Number(b.compatibility.status!=='incompatível')-Number(a.compatibility.status!=='incompatível')||Number(b.status==='read'&&priced(b.priceCents))-Number(a.status==='read'&&priced(a.priceCents))||Number(!!b.matchingOptions?.length)-Number(!!a.matchingOptions?.length)||b.compatibility.matched.length-a.compatibility.matched.length||b.qualityEvidence.score-a.qualityEvidence.score||(priced(a.priceCents)?a.priceCents:Infinity)-(priced(b.priceCents)?b.priceCents:Infinity)||String(a.id).localeCompare(String(b.id))).slice(0,8)
  }
  // Bounded deterministic whole-BOM beam. No assumed seller shipping discounts.
  const active=lines.filter(x=>x.missing),hasCap=Number.isSafeInteger(budgetCents)&&budgetCents>=0,reserve=safe(reserveCents),limit=hasCap?Math.max(0,budgetCents-reserve):Infinity
- const initial={choices:[],used:new Set(),sellers:new Set(),cost:0,score:0,covered:0,pins:0}
+ const initial={choices:[],used:new Set(),sellers:new Set(),cost:0,score:0,covered:0,pins:0,costed:0}
  let exact=!active.some(x=>x.pruned),minimumCompleteExact=exact,beam=[initial],minBeam=[initial]
- const compare=(a,b)=>b.covered-a.covered||b.pins-a.pins||b.score-a.score||a.cost-b.cost
+ const compare=(a,b)=>b.covered-a.covered||b.pins-a.pins||b.costed-a.costed||b.score-a.score||a.cost-b.cost
  const costCompare=(a,b)=>b.covered-a.covered||a.cost-b.cost||b.score-a.score
  const keyOfChoice=x=>x&&validId(x.id)?String(x.id)+'|'+String(x.variant).toLowerCase():null
  function extend(states,line,max,sorter){
@@ -2548,7 +2615,7 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
    const seller=x&&typeof x.seller==='string'&&x.seller.trim()&&x.confidence!=='importado'&&(x.confirmed||x.source==='vitrine AliExpress'||x.qualityEvidence?.source)?x.seller.trim():null
    const same=seller&&state.sellers.has(seller),sellers=new Set(state.sellers),used=new Set(state.used)
    if(seller)sellers.add(seller);if(key)used.add(key)
-   next.push({choices:[...state.choices,x],used,sellers,cost,score:state.score+(x?x.utility+(same?2:0):0),covered:state.covered+Number(!!x),pins:state.pins+Number(x?.preferred===true)})
+   next.push({choices:[...state.choices,x],used,sellers,cost,score:state.score+(x?x.utility+(same?2:0):0),covered:state.covered+Number(!!x),pins:state.pins+Number(x?.preferred===true),costed:state.costed+Number(costed(x))})
   }
   next.sort(sorter);return {states:next.slice(0,128),pruned:next.length>128}
  }
@@ -2570,8 +2637,9 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
  const selected=ranked[0]||initial,minComplete=minBeam.find(x=>x.covered===active.length)
  // Each line backup is a single substitution. Expose one independently
  // budgeted complete alternative, never sum unrelated backup estimates.
- const alternative=ranked.find(s=>s.covered===active.length&&s.choices.every(x=>x.eligible&&validId(x.id))&&
+ const alternative=ranked.filter(s=>s.covered===active.length&&s.choices.every(x=>x.eligible&&validId(x.id))&&
   s.choices.some((x,i)=>keyOfChoice(x)!==keyOfChoice(selected.choices[i])))
+  .sort((a,b)=>b.costed-a.costed||(a.costed===active.length?a.cost-b.cost:0)||compare(a,b))[0]
  active.forEach((line,i)=>{
   const choice=selected.choices[i]||null;line.choice=choice
   line.preferredApplied=choice?.preferred===true;if(line.preferredApplied)line.preferredUnavailable=false
@@ -2597,7 +2665,11 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
  const compatibilitySummary={compatibleTypes:active.filter(l=>l.choice?.compatibility.status==='compatível nominal').length,provisionalTypes:active.filter(l=>l.choice?.compatibility.status==='provisório').length,incompatibleAlternatives:active.reduce((n,l)=>n+l.alternatives.filter(x=>x.compatibility.status==='incompatível').length,0),complete:pricedTypes===missingTypes,physicalValidation:false}
  const portfolio={alternative:alternative?{
   costCents:alternative.cost,deliveryPending:alternative.covered>1||alternative.choices.some(x=>x.deliveryPending),
-  items:alternative.choices.map((x,i)=>({code:active[i].code,id:x.id,variant:x.variant,packs:x.packs,costCents:x.costCents}))
+  merchandiseCents:alternative.choices.reduce((sum,x)=>sum+x.merchandiseCents,0),
+  sellerCount:alternative.sellers.size,
+  delivery:deliveryBreakdown(alternative.choices.map(choice=>({missing:1,choice}))),
+  estimatedDifferenceCents:selected.choices.every(itemized)&&alternative.choices.every(itemized)?alternative.cost-selected.cost:null,
+  items:alternative.choices.map((x,i)=>({code:active[i].code,id:x.id,variant:x.variant,packs:x.packs,costCents:x.costCents,seller:x.seller||null}))
  }:null,score:Math.round(selected.score*10)/10,qualityEvidenceTypes:active.filter(l=>l.choice?.qualityEvidence.source).length,sellerCount:selected.sellers.size,exact,withinBudget:hasCap?selected.cost+reserve<=budgetCents:null,minimumCompleteCents:minComplete?.cost??null,minimumCompleteExact:!!minComplete&&minimumCompleteExact,reason:'Cobertura do BOM, compatibilidade nominal, evidência de qualidade e custo; agrupamento de vendedor não presume frete combinado.'}
  return {lines,delivery:deliveryBreakdown(lines),compatibilitySummary,portfolio,packReviewTypes:active.filter(l=>l.choice?.requiresPackReview).length,missingTypes,pricedTypes,subtotalCents,merchandiseSubtotalCents,totalCents:pricedTypes===missingTypes?subtotalCents:null,landedLineSubtotalCents:pricedTypes===missingTypes&&!deliveryPending?subtotalCents:null,verifiedDeliveredTotalCents:pricedTypes===missingTypes&&!deliveryPending&&missingTypes<=1?subtotalCents:null,comparisonBasis:lines.some(x=>x.comparisonBasis==='mercadoria')?'mercadoria':'entregue',unverifiedImports,deliveryPending:deliveryPending||pricedTypes<missingTypes||missingTypes>1}
 }
@@ -2624,7 +2696,7 @@ $('cep').oninput=()=>{formatPostalInput($('cep'),value('country'));$('cepUse').c
 const descriptions=[['≈','FX passivos','Filtre, misture e corte o sinal sem bateria.','Requer fonte de linha e monitor.'],['∿','Drone','Tons contínuos, sirenes e texturas CMOS.','Alimentação de 3 AAA e monitor de linha.'],['▥','Ritmo','Cliques e pulsos de tom, clock e sequência de oito passos.','Alimentação de 3 AAA; saída de linha.'],['⟲','Bancada','Nove experiências, desmontando e reutilizando peças.','Uma base reconfigurável; não são nove placas.'],['⊕','Trio ao vivo','Drone + gate rítmico + mixer passivo simultâneos.','Três montagens e cabos para interligar.']];
 function localRead(k){if(phoneTrialMode)return null;try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 let persistQueue=Promise.resolve(),stateRevision=null,writes=0,editSequence=0,writeConflict=false;
-function persist(){const data={quickStarted:quickStarted&&!expert,preferredOffers,partBudgets,country:value('country'),buildAssembly,lots,importedRows,customProjects,customLabels,customInfo,customPartRows,priceLedger,stock:stock(),quickBudget:value('quickBudget'),cap:value('cap'),reserve:value('reserve'),extra:value('extra'),externalOk:$('externalOk').checked,singleMode,chosen,mode:value('mode'),selected};const snapshot=JSON.stringify(data);if(!phoneTrialMode){try{localStorage.setItem('diyexpress.v3',snapshot)}catch{}}if(!session)return Promise.resolve(true);
+function persist(){const data={quickStarted:quickStarted&&!expert,preferredOffers,partBudgets,country:value('country'),buildAssembly,lots,importedRows,customProjects,customLabels,customInfo,customPartRows,priceLedger,quoteHistory,stock:stock(),quickBudget:value('quickBudget'),cap:value('cap'),reserve:value('reserve'),extra:value('extra'),externalOk:$('externalOk').checked,singleMode,chosen,mode:value('mode'),selected};const snapshot=JSON.stringify(data);if(!phoneTrialMode){try{localStorage.setItem('diyexpress.v3',snapshot)}catch{}}if(!session)return Promise.resolve(true);
  writes++;editSequence++;
  persistQueue=persistQueue.then(async()=>{
   if(writeConflict)return false;
@@ -2751,7 +2823,7 @@ function queryFor(code){return (customInfo[chosen]?.suggestions||[]).find(x=>x.c
 function matchTermFor(code){return (customInfo[chosen]?.suggestions||[]).find(x=>x.code===code)?.term?.slice(0,100)||allLabels()[code]||code}
 function searchLink(term){let a=el('a','Buscar no AliExpress ↗');a.href=DIYSearchURL.searchUrl(term);a.target='_blank';a.rel='noopener noreferrer';return a}
 function offerLink(id,text='Abrir anúncio ↗'){if(!/^\d{7,20}$/.test(String(id||'')))return null;let a=el('a',text);a.href='https://pt.aliexpress.com/item/'+id+'.html';a.target='_blank';a.rel='noopener noreferrer';return a}
-let deliveryRequest=null,deliveryContext=null;const manualDelivery=new WeakMap();
+let deliveryRequest=null,deliveryContext=null,quoteHistory=[];const manualDelivery=new WeakMap();
 function deliveryKey(){try{const d=optionalCep();return JSON.stringify([d.country,d.postalCode||''])}catch{return null}}
 function manualLotsForDestination(){const key=deliveryKey();return key?lots.filter(x=>manualDelivery.get(x)===key):[]}
 function quoteText(en,pt,es){return DIYI18n.language==='pt-BR'?pt:DIYI18n.language==='es'?es:en}
@@ -2812,12 +2884,18 @@ function optionalCep(){const country=value('country')||'BR';if(!$('cepUse').chec
 let latestServerState='idle';async function command(action,data={}){if(latestServerState==='blocked'&&['start','resume','retry','refresh'].includes(action)&&data.confirmAccessRestored!==true){
  if(!window.confirm(DIYI18n.t('O acesso à loja já foi liberado? Só retome se você verificou que o AliExpress voltou a permitir acesso.'))){quickLaunching=false;quickActive=false;updateQuickControls();return}
  data={...data,confirmAccessRestored:true}
-}if(['start','retry','refresh'].includes(action)||action==='resume'&&data.confirmAccessRestored===true){deliveryRequest={key:deliveryKey(),after:Date.now()};deliveryContext=null}if(!session){notifySearch('Modo offline: abra start DIYexpress.cmd para pesquisar com Chrome. Você ainda pode conferir anúncios manualmente.');return}try{await api('command',{action,...data,...(['start','resume','retry','refresh'].includes(action)?optionalCep():{})});quickLaunching=false;await poll()}catch(e){quickLaunching=false;quickActive=false;updateQuickControls();if(quickStarted)renderSearchProgress({state:'error',error:e.message});notifySearch(e.message)}}
+}if(['start','retry','refresh'].includes(action)||action==='resume'&&data.confirmAccessRestored===true){deliveryRequest={key:deliveryKey(),after:Date.now(),runId:null};deliveryContext=null}if(!session){notifySearch('Modo offline: abra start DIYexpress.cmd para pesquisar com Chrome. Você ainda pode conferir anúncios manualmente.');return}try{
+ const pending=deliveryRequest
+ const accepted=await api('command',{action,...data,...(['start','resume','retry','refresh'].includes(action)?optionalCep():{})})
+ // Only bind the initiating form to its own accepted command. The device
+ // clock can be ahead of the PC, and another tab may start a newer job.
+ if(pending&&deliveryRequest===pending&&accepted.runId&&!pending.runId)pending.runId=accepted.runId
+ quickLaunching=false;await poll()}catch(e){quickLaunching=false;quickActive=false;updateQuickControls();if(quickStarted)renderSearchProgress({state:'error',error:e.message});notifySearch(e.message)}}
 $('crawl').onclick=()=>{const missing=refreshNeed();if(singleMode||quickStarted&&!expert){const terms=Object.keys(missing).map(k=>queryFor(k)).slice(0,40);if(!terms.length)return notifySearch('Seu estoque cobre a montagem.');return command('start',{terms,refresh:true})}const groups=[...new Set(Object.keys(missing).map(k=>groupByPart[k]).filter(Boolean))],terms=Object.keys(missing).filter(k=>!groupByPart[k]).map(k=>Object.values(customInfo).flatMap(i=>i.suggestions||[]).find(x=>x.code===k)?.term||allLabels()[k]||k);if(!groups.length&&!terms.length){notifySearch('Seu estoque cobre a meta. Não há faltas para pesquisar.');return}command('start',{groups,terms:terms.map(x=>String(x).slice(0,100)).slice(0,40)})};
 $('refresh').onclick=()=>{const ids=[...new Set(rows.filter(x=>x.date&&/^\d{7,20}$/.test(x.id)).map(x=>x.id))].slice(0,50);if(!ids.length)return notifySearch('Ainda não há ofertas lidas para atualizar.');command('refresh',{ids})};$('freeSearch').onclick=()=>{if(!value('filter').trim())return notifySearch('Digite o que deseja encontrar.');command('start',{term:value('filter').trim()})};for(const id of ['pause','resume','retry','cancel'])$(id).onclick=()=>command(id);
 let remoteSession=false,remoteOffline=false,pollSeq=0,lastCatalogRevision=null,sharedRunKey=null;
 async function adoptSharedQuote(s,seq){
- const key=s.metrics?.startedAt,changed=s.stateRevision&&s.stateRevision!==stateRevision;
+ const started=s.metrics?.startedAt,key=s.runId||started,changed=s.stateRevision&&s.stateRevision!==stateRevision;
  const tracking=!!key&&['running','paused','verification','cancelling','blocked','complete','cancelled','error'].includes(s.state);
  const newRun=tracking&&key!==sharedRunKey;
  if(!changed&&!newRun||writes||quickLaunching)return;
@@ -2840,8 +2918,8 @@ async function adoptSharedQuote(s,seq){
   return
  }
  // A paired observer can use this run's verified totals without receiving the postal code.
- if(newRun&&!deliveryRequest&&s.locale?.country===data.country&&Number.isFinite(Date.parse(key))){
-  deliveryRequest={key:deliveryKey(),after:Date.parse(key)}
+ if(newRun&&!deliveryRequest&&s.locale?.country===data.country&&Number.isFinite(Date.parse(started))){
+  deliveryRequest={key:deliveryKey(),after:Date.parse(started),runId:s.runId}
  }
  quickKits=!singleMode;updateQuickChoices();$('quickEquipment').value=chosen;updateQuickCount();
  $('quickResultBudget').value=value('quickBudget');step=2;quickStarted=true;
@@ -2852,7 +2930,7 @@ async function poll(){if(!session)return;const seq=++pollSeq;try{
   const fresh=await api('session');if(seq!==pollSeq)return;
   if(session!==fresh.token){session=fresh.token;lastCatalogRevision=null;sharedRunKey=null;deliveryRequest=null;deliveryContext=null}
  }
- let s=await api('status');if(seq!==pollSeq)return;latestServerState=s.state||'idle';if(remoteOffline){remoteOffline=false;$('connection').textContent=remoteSession?'REMOTO • CONECTADO':'LOCAL • CONECTADO';$('searchNotice').hidden=true;}$('progressWrap').hidden=false;$('progress').max=Math.max(1,s.total||0);if(s.progress?.totalFinal===false&&['running','paused','verification','cancelling'].includes(s.state))$('progress').removeAttribute('value');else $('progress').value=s.completed??s.done??0;const states={idle:'Aguardando',running:'Pesquisando',paused:'Pausado',verification:'Verificação humana',cancelling:'Cancelando',cancelled:'Cancelado',complete:'Concluído',error:'Erro',blocked:'Acesso bloqueado'},phases={idle:'Pronto',search:'Busca de anúncios',products:'Detalhes das ofertas'};$('status').textContent=(states[s.state]||s.state||'')+' • '+(phases[s.phase]||s.phase||'')+' • '+(s.done||0)+'/'+(s.total||0)+' • falhas: '+(Array.isArray(s.failed)?s.failed.length:s.failed||0)+(s.error?' • '+s.error:'')+(s.current?' • '+(typeof s.current==='string'?s.current:JSON.stringify(s.current)):'');const m=s.metrics||{},locale=s.locale||{};await adoptSharedQuote(s,seq);if(seq!==pollSeq)return;const previousDelivery=JSON.stringify(deliveryContext),target=deliveryRequest?.key?JSON.parse(deliveryRequest.key):null;deliveryContext=target&&deliveryRequest.key===deliveryKey()&&locale.country===target[0]&&locale.destinationVerified===true&&locale.countryVerified===true&&(!target[1]||locale.postal==='applied')&&Date.parse(m.startedAt)>=deliveryRequest.after&&s.state!=='blocked'&&s.state!=='error'&&s.state!=='verification'?{country:locale.country,since:m.startedAt}:null;$('crawlMetrics').textContent='País solicitado: '+(locale.country||value('country'))+' · '+(locale.countryVerified?'confirmado':'solicitado')+' · BRL '+(locale.currencyObserved?'observado':'solicitado')+' • Consultas: '+(m.requests||0)+' • Sucesso: '+(m.successes||0)+' • Falhas: '+(m.failures||0)+' • Fotos: '+(m.photos||0)+' • Código postal: '+({not_provided:'não informado',pending:'pendente',applied:'aplicado',not_applied:'não aplicado'}[locale.postal||locale.cep]||'não informado');let active=['running','paused','verification','cancelling'].includes(s.state);$('refresh').disabled=active;$('crawl').disabled=active;$('freeSearch').disabled=active;$('pause').disabled=s.state!=='running';$('resume').disabled=!['paused','verification','blocked'].includes(s.state);$('cancel').disabled=!active;$('quoteRefresh').disabled=active;if(!quickLaunching){const wasActive=quickActive;quickActive=active;updateQuickControls();if(quickStarted||s.state==='verification')renderSearchProgress(s);if(wasActive&&!active&&quickStarted)renderQuickResults()}if(singleMode)$('quoteCrawler').textContent=$('status').textContent+' · '+$('crawlMetrics').textContent+(s.state==='verification'?' · '+(attentionText[s.attention?.kind]||attentionText.verification):'');if(previousDelivery!==JSON.stringify(deliveryContext)){if(expert)renderDirectQuote();else renderQuickResults()}if((step===1||step===2)&&(s.catalogRevision===undefined||s.catalogRevision!==lastCatalogRevision)){const fresh=await api('catalog');if(seq!==pollSeq)return;lastCatalogRevision=s.catalogRevision;if(JSON.stringify(fresh)!==JSON.stringify(rows)){rows=fresh;setGroups();if(expert){renderProducts();renderDirectQuote()}else renderQuickResults()}}}catch(e){if(seq!==pollSeq)return;if(remoteSession&&[401,403].includes(e.status)){session='';location.reload();return}
+ let s=await api('status');if(seq!==pollSeq)return;latestServerState=s.state||'idle';if(remoteOffline){remoteOffline=false;$('connection').textContent=remoteSession?'REMOTO • CONECTADO':'LOCAL • CONECTADO';$('searchNotice').hidden=true;}$('progressWrap').hidden=false;$('progress').max=Math.max(1,s.total||0);if(s.progress?.totalFinal===false&&['running','paused','verification','cancelling'].includes(s.state))$('progress').removeAttribute('value');else $('progress').value=s.completed??s.done??0;const states={idle:'Aguardando',running:'Pesquisando',paused:'Pausado',verification:'Verificação humana',cancelling:'Cancelando',cancelled:'Cancelado',complete:'Concluído',error:'Erro',blocked:'Acesso bloqueado'},phases={idle:'Pronto',search:'Busca de anúncios',products:'Detalhes das ofertas'};$('status').textContent=(states[s.state]||s.state||'')+' • '+(phases[s.phase]||s.phase||'')+' • '+(s.done||0)+'/'+(s.total||0)+' • falhas: '+(Array.isArray(s.failed)?s.failed.length:s.failed||0)+(s.error?' • '+s.error:'')+(s.current?' • '+(typeof s.current==='string'?s.current:JSON.stringify(s.current)):'');const m=s.metrics||{},locale=s.locale||{};await adoptSharedQuote(s,seq);if(seq!==pollSeq)return;const previousDelivery=JSON.stringify(deliveryContext),target=deliveryRequest?.key?JSON.parse(deliveryRequest.key):null;deliveryContext=target&&deliveryRequest.key===deliveryKey()&&locale.country===target[0]&&locale.destinationVerified===true&&locale.countryVerified===true&&(!target[1]||locale.postal==='applied')&&Number.isFinite(Date.parse(m.startedAt))&&(s.runId?s.runId===deliveryRequest.runId:Date.parse(m.startedAt)>=deliveryRequest.after)&&s.state!=='blocked'&&s.state!=='error'&&s.state!=='verification'?{country:locale.country,since:m.startedAt}:null;$('crawlMetrics').textContent='País solicitado: '+(locale.country||value('country'))+' · '+(locale.countryVerified?'confirmado':'solicitado')+' · BRL '+(locale.currencyObserved?'observado':'solicitado')+' • Consultas: '+(m.requests||0)+' • Sucesso: '+(m.successes||0)+' • Falhas: '+(m.failures||0)+' • Fotos: '+(m.photos||0)+' • Código postal: '+({not_provided:'não informado',pending:'pendente',applied:'aplicado',not_applied:'não aplicado'}[locale.postal||locale.cep]||'não informado');let active=['running','paused','verification','cancelling'].includes(s.state);$('refresh').disabled=active;$('crawl').disabled=active;$('freeSearch').disabled=active;$('pause').disabled=s.state!=='running';$('resume').disabled=!['paused','verification','blocked'].includes(s.state);$('cancel').disabled=!active;$('quoteRefresh').disabled=active;if(!quickLaunching){const wasActive=quickActive;quickActive=active;updateQuickControls();if(quickStarted||s.state==='verification')renderSearchProgress(s);if(wasActive&&!active&&quickStarted)renderQuickResults()}if(singleMode)$('quoteCrawler').textContent=$('status').textContent+' · '+$('crawlMetrics').textContent+(s.state==='verification'?' · '+(attentionText[s.attention?.kind]||attentionText.verification):'');if(previousDelivery!==JSON.stringify(deliveryContext)){if(expert)renderDirectQuote();else renderQuickResults()}if((step===1||step===2)&&(s.catalogRevision===undefined||s.catalogRevision!==lastCatalogRevision)){const fresh=await api('catalog');if(seq!==pollSeq)return;lastCatalogRevision=s.catalogRevision;if(JSON.stringify(fresh)!==JSON.stringify(rows)){rows=fresh;setGroups();if(expert){renderProducts();renderDirectQuote()}else renderQuickResults()}}}catch(e){if(seq!==pollSeq)return;if(remoteSession&&[401,403].includes(e.status)){session='';location.reload();return}
  remoteOffline=true;$('connection').textContent='RECONECTANDO';
  notifySearch('Conexão com o host interrompida. Tentando recuperar somente o status.')
 }}
@@ -2936,7 +3014,11 @@ function renderSearchProgress(s){
  else {$('quickAttentionMessage').dataset.kind='';$('quickAttentionMessage').textContent=''}
  $('quickResume').hidden=!['paused','verification','blocked'].includes(state);$('quickResume').textContent=state==='blocked'?'Retomar depois da liberação':'Retomar';$('quickCancel').hidden=!active;
  if(showAction&&quickStarted&&!expert)$('quickResume').scrollIntoView({block:'nearest'})
- if(quickStarted){let text=needsAction?'':(statesQuick[state]||state);if(state==='complete'){try{if(directData().totalCents===null)text='Busca finalizada — cotação incompleta'}catch{}}
+ if(quickStarted){let text=needsAction?'':(statesQuick[state]||state);if(state==='complete'){try{const completeQuote=directData()
+  if(completeQuote.totalCents===null)text='Busca finalizada — cotação incompleta'
+  else if(completeQuote.packReviewTypes)text=quoteText('Check provisional pack sizes.','Confira as quantidades provisórias por pacote.','Comprueba las cantidades provisionales por paquete.')
+  else if(completeQuote.deliveryPending)text=quoteText('Review shipping and taxes at checkout.','Confira frete e impostos no checkout.','Revisa el envío y los impuestos en el pedido.')
+  else text=quoteText('All required parts priced.','Todas as peças necessárias têm preço.','Todas las piezas necesarias tienen precio.')}catch{}}
  if(state==='complete'&&failureCount)text='Pesquisa concluída com falhas. Alguns valores podem faltar.';
  if(['blocked','error','cancelled'].includes(state))text+=' · A busca não foi concluída. Confira os links abaixo.';
  if(state==='complete'&&!s.locale?.countryVerified)text+=' · País não confirmado; frete pode mudar.';
@@ -2994,6 +3076,7 @@ function quickImport(txt,name){quickKits=false;const previous=chosen;importCircu
 $('quickCustomSave').onclick=()=>{try{const n=value('quickCustomName').trim();if(!n||/[<>]/.test(n)||n.includes('/')||n.includes(String.fromCharCode(92)))throw Error('Informe um nome válido.');quickImport(value('quickCustomBom'),n+'.csv')}catch(e){$('quickCustomNotice').textContent=e.message}}
 $('quickCustomFile').onchange=async()=>{try{const f=$('quickCustomFile').files[0];if(!f)return;if(f.size>1000000)throw Error('Limite do arquivo: 1 MB.');quickImport(await f.text(),f.name)}catch(e){$('quickCustomNotice').textContent=e.message}$('quickCustomFile').value=''}
 function updateQuickControls(){
+ if(quickActive){$('reviewQueue').hidden=true;$('reviewStep').disabled=true;$('quoteHistory').hidden=true}
  for(const id of ['quickKit','quickEquipment','quickCountry','quickPostal','quickBudget','quickQuote','quickEdit'])$(id).disabled=quickActive;syncAssemblyControls();
 }
 $('quickQuote').onclick=async()=>{
@@ -3017,8 +3100,18 @@ async function exportDiagnostics(){
  let run=lastQuickSearch||{},statusSource=lastQuickSearch?'cached':'offline';if(session)try{run=await api('status');statusSource='live'}catch{}
  const q=directData(),known=Object.hasOwn(O.projects,chosen),nums=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>/^[A-Za-z]+$/.test(k)&&Number.isSafeInteger(v)&&v>=0)),cleanText=v=>typeof v==='string'?v.replace(/\b\d{5}-?\d{3}\b/g,'[redacted]').replace(/\b[^\s@]+@[^\s@]+\.[^\s@]+\b/g,'[redacted]').replace(/https?:\/\/[^\s]+/gi,'[link omitted]').slice(0,300):null;
  const summarize=x=>{if(!x||x.confirmed||x.imported||!/^\d{7,20}$/.test(String(x.id||'')))return null;return {id:String(x.id),title:cleanText(x.name||x.title),description:cleanText(x.description),variant:cleanText(x.variant),options:Array.isArray(x.options)?x.options.slice(0,35).map(cleanText):[],requiresPackReview:x.requiresPackReview===true,quantityEvidence:cleanText(x.quantityEvidence),pack:!x.requiresPackReview&&Number.isSafeInteger(x.quantity)?x.quantity:null,packPriceCents:Number.isSafeInteger(x.packPriceCents)?x.packPriceCents:null,unitPriceCents:Number.isFinite(x.unitPriceCents)?x.unitPriceCents:null,priceEvidence:cleanText(x.priceEvidence),quantitySource:cleanText(x.quantitySource),priceCents:Number.isSafeInteger(x.priceCents)?x.priceCents:null,costCents:Number.isSafeInteger(x.costCents)?x.costCents:null,photo:safeImageUrl(x)||null,source:x.status==='read'?'read':'listing',page:Number.isInteger(x.searchPage)?x.searchPage:null,targetStatus:cleanText(x.targetEvidence?.status),date:cleanText(x.date),quality:x.qualityEvidence?{rating:x.qualityEvidence.rating,reviewCount:x.qualityEvidence.reviewCount,soldCount:x.qualityEvidence.soldCount,orderCount:x.qualityEvidence.orderCount,sellerPositivePercent:x.qualityEvidence.sellerPositivePercent}:null,stockStatus:x.availability?.status||'unknown',reader:nums(x.extractionEvidence),ocrPriceEvidence:x.ocrPriceEvidence?{state:cleanText(x.ocrPriceEvidence.state),priceCents:Number.isSafeInteger(x.ocrPriceEvidence.priceCents)?x.ocrPriceEvidence.priceCents:null,confidence:Number.isFinite(x.ocrPriceEvidence.confidence)?x.ocrPriceEvidence.confidence:null}:null,compatibility:cleanText(x.compatibility?.status),bulkReview:x.requiresBulkReview===true,qualityReview:x.requiresQualityReview===true,observedOffers:(Array.isArray(x.offers)?x.offers:[]).filter(o=>o.source==='vitrine AliExpress').slice(0,12).map(o=>({variant:cleanText(o.variant),pack:Number.isSafeInteger(o.quantity)?o.quantity:null,packPriceCents:Number.isSafeInteger(o.packPriceCents)?o.packPriceCents:null,unitPriceCents:Number.isFinite(o.unitPriceCents)?o.unitPriceCents:null,priceEvidence:cleanText(o.priceEvidence),quantitySource:cleanText(o.quantitySource),priceCents:Number.isSafeInteger(o.priceCents)?o.priceCents:null,currency:cleanText(o.currency),targetStatus:cleanText(o.targetEvidence?.status),variantPhoto:safeImageUrl({image:o.selectedVariantImage})||null})),targetResults:(Array.isArray(x.targetResults)?x.targetResults:[]).slice(0,20).map(t=>({status:cleanText(t.status),variant:cleanText(t.selectedVariant),signature:cleanText(t.signature)}))}}
- const report={schema:'diyexpress-diagnostic-v1',version:'4.0.2',generatedAt:new Date().toISOString(),equipment:known?chosen:'custom',assembly:activeAssembly(),country:value('country'),budgetCents:value('quickBudget')===''?null:brl(value('quickBudget')),coverage:{required:q.missingTypes,priced:q.pricedTypes,packReviewTypes:q.packReviewTypes,subtotalCents:q.pricedTypes||!q.missingTypes?q.merchandiseSubtotalCents:null,deliveryPending:q.deliveryPending,delivery:q.delivery},search:{state:run.state||'offline',phase:run.phase||'idle',statusSource,errorCode:typeof run.errorCode==='string'&&/^[a-z_]{1,60}$/.test(run.errorCode)?run.errorCode:null,metrics:nums(run.metrics),progress:{...nums(run.progress),queries:nums(run.progress?.queries),products:nums(run.progress?.products)},destinationVerified:run.locale?.destinationVerified===true,postalRequested:['pending','applied','not_applied'].includes(run.locale?.postal),postalState:['not_provided','pending','applied','not_applied'].includes(run.locale?.postal)?run.locale.postal:null,localeDiagnostic:run.locale?.diagnostic?{...Object.fromEntries(['afterChallenge','headerFound','panelFound','countryMatched','postalControlFound','postalInputFound','currencyControlFound','currencyMatched','saveClicked','verified'].map(k=>[k,run.locale.diagnostic[k]===true])),strategy:['visible-panel','visible-summary','legacy'].includes(run.locale.diagnostic.strategy)?run.locale.diagnostic.strategy:null,postalSuggestion:['not_checked','not_required','none','unique','ambiguous','direct'].includes(run.locale.diagnostic.postalSuggestion)?run.locale.diagnostic.postalSuggestion:null}:null,countryVerified:run.locale?.countryVerified===true,currencyObserved:run.locale?.currencyObserved===true,browserDiagnostic:run.browserDiagnostic?{transport:run.browserDiagnostic.transport,stage:run.browserDiagnostic.stage,code:run.browserDiagnostic.code,attempts:(run.browserDiagnostic.attempts||[]).slice(0,4).map(a=>({transport:a.transport,code:a.code}))}:null},parts:q.lines.map(l=>({code:l.code,required:l.required,missing:l.missing,budgetExcluded:l.budgetExcluded===true,diagnostics:nums(l.diagnostics),primary:summarize(l.choice),backup:summarize(l.backup),leads:(l.leads||[]).slice(0,8).map(summarize).filter(Boolean)}))};
+ const report={schema:'diyexpress-diagnostic-v1',version:'4.0.2',generatedAt:new Date().toISOString(),equipment:known?chosen:'custom',assembly:activeAssembly(),country:value('country'),budgetCents:value('quickBudget')===''?null:brl(value('quickBudget')),coverage:{required:q.missingTypes,priced:q.pricedTypes,packReviewTypes:q.packReviewTypes,subtotalCents:q.pricedTypes||!q.missingTypes?q.merchandiseSubtotalCents:null,deliveryPending:q.deliveryPending,delivery:q.delivery},search:{state:run.state||'offline',phase:run.phase||'idle',statusSource,errorCode:typeof run.errorCode==='string'&&/^[a-z_]{1,60}$/.test(run.errorCode)?run.errorCode:null,metrics:nums(run.metrics),progress:{...nums(run.progress),queries:nums(run.progress?.queries),products:nums(run.progress?.products)},destinationVerified:run.locale?.destinationVerified===true,postalRequested:['pending','applied','not_applied'].includes(run.locale?.postal),postalState:['not_provided','pending','applied','not_applied'].includes(run.locale?.postal)?run.locale.postal:null,localeDiagnostic:run.locale?.diagnostic?{...Object.fromEntries(['afterChallenge','savedPanelVerified','lateSummaryVerified','headerFound','panelFound','countryMatched','postalControlFound','postalInputFound','currencyControlFound','currencyMatched','saveClicked','verified'].map(k=>[k,run.locale.diagnostic[k]===true])),strategy:['visible-panel','visible-summary','legacy'].includes(run.locale.diagnostic.strategy)?run.locale.diagnostic.strategy:null,postalSuggestion:['not_checked','not_required','none','unique','ambiguous','direct'].includes(run.locale.diagnostic.postalSuggestion)?run.locale.diagnostic.postalSuggestion:null}:null,countryVerified:run.locale?.countryVerified===true,currencyObserved:run.locale?.currencyObserved===true,browserDiagnostic:run.browserDiagnostic?{transport:run.browserDiagnostic.transport,stage:run.browserDiagnostic.stage,code:run.browserDiagnostic.code,attempts:(run.browserDiagnostic.attempts||[]).slice(0,4).map(a=>({transport:a.transport,code:a.code}))}:null},parts:q.lines.map(l=>({code:l.code,required:l.required,missing:l.missing,budgetExcluded:l.budgetExcluded===true,diagnostics:nums(l.diagnostics),primary:summarize(l.choice),backup:summarize(l.backup),leads:(l.leads||[]).slice(0,8).map(summarize).filter(Boolean)}))};
  report.readerRevision=3
+ report.windowsRevision='R6'
+ report.coverage.actionCounts=DIYQuoteReview.counts(q)
+ for(const [i,part] of report.parts.entries()){
+  const line=q.lines[i]
+  part.review=DIYQuoteReview.reason(line)
+  if(part.primary){
+   part.primary.shippingCents=Number.isSafeInteger(line.choice.shippingCents)?line.choice.shippingCents:null
+   part.primary.taxCents=Number.isSafeInteger(line.choice.taxCents)?line.choice.taxCents:null
+  }
+ }
  report.search.lastGrid=nums(run.grid)
  if(session){
   try{report.search.reader=await api('diagnostics')}catch{report.search.reader={source:'unavailable'}}
@@ -3053,10 +3146,11 @@ function addProjectCompatibility(q){
  if(f.alternative){
   const basket=el('details');basket.id='quickBasket';
   basket.append(el('summary','Conjunto alternativo · '+money(f.alternative.costCents+brl(value('extra')))));
+  compareBasketFees(basket,f.alternative);
   if(f.alternative.deliveryPending)basket.append(el('small','Entrega pendente'));
   for(const item of f.alternative.items){
    const row=el('p',allLabels()[item.code]||item.code);
-   row.append(original('span',' · '+item.variant),el('span',' · '+item.packs+' pacote(s) · '+money(item.costCents)));
+   row.append(original('span',' · '+item.variant+(item.seller?' · '+item.seller:'')),el('span',' · '+item.packs+' pacote(s) · '+money(item.costCents)));
    basket.append(row)
   }
   const use=el('button','Usar conjunto alternativo');use.type='button';use.disabled=quickActive;
@@ -3134,7 +3228,7 @@ function alternativePanel(line,pick){
   .sort((a,b)=>Number(b.eligible)-Number(a.eligible)||a.costCents-b.costCents);
  if(!candidates.length){d.append(el('p','Sem outra oferta elegível; use o link de pesquisa para ampliar.'));return d}
  for(const x of candidates){const row=el('div',undefined,'alternateRow'),a=offerLink(x.id);row.append(original('span',x.variant),el('b',money(x.costCents)),el('small',statusText(x.compatibility)),el('small',qualityText(x.qualityEvidence)));if(a)row.append(a);
-  if(pick&&pick.costCents!==x.costCents&&pick.deliveryPending===x.deliveryPending)row.append(el('small',x.costCents<pick.costCents?'Mais barata':'Mais cara'));
+  if(pick&&pick.costCents!==x.costCents&&!pick.deliveryPending&&!x.deliveryPending)row.append(el('small',x.costCents<pick.costCents?'Mais barata':'Mais cara'));
   if(x.requiresPackReview)row.append(el('small',packWarning(),'warn'));
   if(x.deliveryPending)row.append(el('small','Entrega pendente'));
   if(x.overPartBudget)row.append(el('small','Acima do teto desta peça','warn'));else if(x.requiresBulkReview)row.append(el('small','Lote excessivo; confira manualmente.','warn'));else if(x.requiresQualityReview)row.append(el('small','Qualidade insuficiente; confira manualmente.','warn'));else if(x.eligible&&x.availability?.status!=='observed-insufficient'){const b=el('button','Usar esta oferta');b.type='button';b.disabled=quickActive;b.onclick=()=>switchOffer(line,x);row.append(b)}d.append(row)}
@@ -3188,15 +3282,211 @@ function diagnosticsText(line){
  if(d.leads)parts.push('Anúncios encontrados: '+d.leads);if(d.semVariante)parts.push(d.semVariante+' sem variante');if(d.semQuantidade)parts.push(d.semQuantidade+' sem quantidade');if(d.semPreco)parts.push(d.semPreco+' sem preço');if(d.moedaIncompativel)parts.push(d.moedaIncompativel+' moeda não confirmada');if(d.incompatibilidade)parts.push(d.incompatibilidade+' conflitos');if(d.loteExcessivo)parts.push(d.loteExcessivo+' lotes excessivos para esta montagem');if(d.qualidadeInsuficiente)parts.push(d.qualidadeInsuficiente+' qualidade insuficiente para recomendação');if(d.estoqueInsuficiente)parts.push(d.estoqueInsuficiente+' estoque observado insuficiente');
  return parts.join(' · ')||'Não foram encontrados anúncios relevantes.'
 }
+// Shared with the host. Keep only catalog counts and BRL cents, never a
+// postal code, coupon, order, store URL or an arbitrary customer-entered name.
+;(function(root,factory){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./optimizer.js'))
+ else root.DIYQuoteReview=factory(root.PatchOptimizer)
+})(typeof globalThis!=='undefined'?globalThis:this,function(O){
+'use strict'
+const amount=n=>Number.isSafeInteger(n)&&n>=0&&n<=O.MAX_CENTS
+function history(rows){
+ if(!Array.isArray(rows))return []
+ const result=[]
+ for(const r of rows.slice(0,20)){
+  if(!r||typeof r.equipment!=='string'||(!Object.hasOwn(O.projects,r.equipment)&&!Object.hasOwn(O.presets,r.equipment)))continue
+  if(!['pcb','breadboard'].includes(r.assembly)||typeof r.country!=='string'||!/^[A-Z]{2}$/.test(r.country)||
+     !Number.isSafeInteger(r.at)||r.at<1||r.at>8640000000000000||!Array.isArray(r.parts)||!r.parts.length||r.parts.length>120)continue
+  const parts=[]
+  for(const pair of r.parts){
+   if(!Array.isArray(pair)||typeof pair[0]!=='string'||!Object.hasOwn(O.labels,pair[0])||
+      !Number.isSafeInteger(pair[1])||pair[1]<1||pair[1]>1000000)break
+   parts.push([pair[0],pair[1]])
+  }
+  if(parts.length!==r.parts.length||new Set(parts.map(([code])=>code)).size!==parts.length)continue
+  if(!Number.isInteger(r.priced)||r.priced<1||r.priced>parts.length||!amount(r.goods))continue
+  const complete=r.priced===parts.length&&r.provisional===false
+  result.push({at:r.at,equipment:r.equipment,assembly:r.assembly,country:r.country,parts,priced:r.priced,
+   goods:r.goods,provisional:!complete,shipping:complete&&amount(r.shipping)?r.shipping:null,tax:complete&&amount(r.tax)?r.tax:null})
+ }
+ return result
+}
+function reason(line){
+ if(!line.missing)return 'stock'
+ const x=line.choice,d=line.diagnostics||{}
+ if(line.budgetExcluded)return 'budget'
+ if(!x){
+  if(d.incompatibilidade)return 'spec'
+  if(d.estoqueInsuficiente)return 'availability'
+  if(d.moedaIncompativel)return 'currency'
+  if(d.semVariante||d.variantesAmbiguas)return 'sku'
+  if(d.semQuantidade||d.loteExcessivo)return 'pack'
+  return 'price'
+ }
+ if(x.requiresPackReview)return 'pack'
+ if(x.deliveryConflict)return 'conflict'
+ if(x.packs!==1)return 'packs'
+ if(!amount(x.shippingCents)&&!amount(x.taxCents))return 'fees'
+ if(!amount(x.shippingCents))return 'shipping'
+ if(!amount(x.taxCents))return 'tax'
+ return 'quoted'
+}
+function counts(q){
+ const summary={}
+ for(const l of q.lines){const key=reason(l);summary[key]=(summary[key]||0)+1}
+ return summary
+}
+function comparable(a,b){
+ return !!a&&!!b&&!a.provisional&&!b.provisional&&a.equipment===b.equipment&&a.assembly===b.assembly&&
+  a.country===b.country&&JSON.stringify(a.parts)===JSON.stringify(b.parts)
+}
+return Object.freeze({history,reason,counts,comparable})
+})
+
+// Navigation stays in the quote. Only explicit actions can start another
+// search or open the PC-assisted checkout.
+function reviewHint(line){
+ const tr=quoteText
+ return ({
+  budget:tr('Check the part or project limit','Confira o limite da peça ou do projeto','Revisa el límite de la pieza o del proyecto'),
+  spec:tr('Check the specification','Confira a especificação','Comprueba la especificación'),
+  availability:tr('Check stock','Confira o estoque','Comprueba el stock'),
+  currency:tr('Confirm BRL','Confirme BRL','Confirma BRL'),
+  sku:tr('Select the exact variant','Selecione a variante exata','Selecciona la variante exacta'),
+  pack:tr('Confirm pack size','Confirme o tamanho do pacote','Verifica el tamaño del paquete'),
+  price:tr('Find a priced offer','Encontre uma oferta com preço','Busca una oferta con precio'),
+  conflict:tr('Conflicting totals','Totais divergentes','Totales diferentes'),
+  packs:tr('Check delivery for multiple packs','Confira a entrega de vários pacotes','Revisa el envío de varios paquetes'),
+  fees:tr('Check shipping and taxes','Confira frete e impostos','Comprueba envío e impuestos'),
+  shipping:tr('Check shipping','Confira o frete','Comprueba el envío'),
+  tax:tr('Check taxes','Confira os impostos','Comprueba los impuestos')
+ })[DIYQuoteReview.reason(line)]||''
+}
+function revealReview(node){
+ if(!node)return
+ if(node.tagName==='DETAILS')node.open=true
+ node.scrollIntoView({block:'start'})
+ const target=node.matches('button,summary')?node:node.querySelector('summary,button,a')
+ target?.focus({preventScroll:true})
+}
+function historyRecord(q){
+ if(!q.pricedTypes||phoneTrialMode||Object.hasOwn(customProjects,chosen))return null
+ return DIYQuoteReview.history([{
+  at:Date.now(),equipment:chosen,assembly:activeAssembly(),country:value('country'),
+  parts:q.lines.filter(l=>l.missing).map(l=>[l.code,l.missing]).sort(([a],[b])=>a.localeCompare(b,'en')),
+  priced:q.pricedTypes,goods:q.merchandiseSubtotalCents,provisional:q.packReviewTypes>0,
+  shipping:q.delivery.shippingCents,tax:q.delivery.taxCents
+ }])[0]||null
+}
+function renderQuoteHistory(q){
+ const tr=quoteText,node=$('quoteHistory'),record=historyRecord(q)
+ node.hidden=phoneTrialMode||(!record&&!quoteHistory.length)
+ if(node.hidden)return
+ const title=tr('Quote history','Histórico de cotações','Historial de cotizaciones')
+ node.replaceChildren(el('summary',title+' · '+quoteHistory.length))
+ const save=el('button',tr('Save estimate','Salvar estimativa','Guardar estimación'),'quickBack')
+ save.type='button';save.id='saveEstimate';save.disabled=quickActive||quickLaunching||!record
+ const result=el('small')
+ result.setAttribute('role','status')
+ save.onclick=async()=>{
+  if(quickActive||quickLaunching||!record)return
+  save.disabled=true
+  const prior=quoteHistory
+  quoteHistory=[{...record,at:Date.now()},...prior].slice(0,20)
+  if(!await persist()){
+   quoteHistory=prior;save.disabled=false
+   result.textContent=tr('Could not save','Não foi possível salvar','No se pudo guardar')
+   return
+  }
+  renderQuoteHistory(directData())
+ }
+ node.append(el('p',tr('Last 20 saved estimates. Changes compare merchandise only for the same build and missing quantities.',
+  'Últimas 20 estimativas salvas. A variação compara só mercadorias para a mesma montagem e quantidades faltantes.',
+  'Últimas 20 estimaciones. El cambio compara solo mercancía para el mismo montaje y cantidades faltantes.')),save,result)
+ const cost=n=>Number.isSafeInteger(n)?money(n):tr('Pending','Pendente','Pendiente')
+ for(const [i,r] of quoteHistory.entries()){
+  const row=el('div',undefined,'historyRow')
+  const older=quoteHistory.slice(i+1).find(prev=>DIYQuoteReview.comparable(r,prev))
+  const delta=older?r.goods-older.goods:null
+  const stamp=new Date(r.at).toLocaleString(DIYI18n.language,{dateStyle:'short',timeStyle:'short'})
+  row.append(el('b',DIYI18n.t(equipmentDisplayName(r.equipment))+' · '+r.country+' · '+r.assembly.toUpperCase()),el('small',stamp))
+  const goods=tr('Items','Mercadorias','Mercancías')+' '+r.priced+'/'+r.parts.length+' · '+cost(r.goods)
+  row.append(el('span',goods+(r.provisional?' · '+tr('Provisional','Provisório','Provisional'):'')+
+   (delta==null?'':' · Δ '+(delta<0?'−':delta>0?'+':'')+money(Math.abs(delta)))))
+  row.append(el('small',tr('Shipping','Frete','Envío')+' '+cost(r.shipping)+' · '+tr('Taxes','Impostos','Impuestos')+' '+cost(r.tax)))
+  node.append(row)
+ }
+}
+function renderQuoteGuide(q){
+ const tr=quoteText,queue=$('reviewQueue')
+ const lines=q.lines.filter(l=>l.missing)
+ const issues=lines.filter(l=>reviewHint(l)).sort((a,b)=>Number(!!a.choice)-Number(!!b.choice))
+ $('quickEdit').textContent='1 · '+tr('Quote','Cotar','Cotizar')
+ $('quickEdit').title=tr('Change equipment','Editar equipamento','Cambiar equipo')
+ $('compareStep').textContent='2 · '+tr('Compare','Comparar','Comparar')
+ $('reviewStep').textContent='3 · '+tr('Review','Revisar','Revisar')
+ $('compareStep').disabled=!lines.length
+ $('reviewStep').disabled=quickActive||!lines.length
+ $('compareStep').onclick=()=>revealReview($('quickBasket')||$('quickParts').querySelector('.alternativesPicker')||$('quickParts'))
+ $('reviewStep').onclick=()=>{
+  const unresolved=issues.find(l=>!l.choice||l.choice.requiresPackReview)
+  if(unresolved){revealReview(queue);return}
+  const panel=$('cartReview')
+  revealReview(panel.hidden?$('quoteDelivery').querySelector('details'):panel)
+ }
+ queue.hidden=!issues.length||quickActive
+ queue.replaceChildren(el('summary',tr('Parts to review','Peças a conferir','Piezas por revisar')+' · '+issues.length+'/'+lines.length))
+ const needsOffers=issues.filter(l=>!l.choice&&!l.budgetExcluded)
+ const canSearch=!!session&&!phoneTrialMode&&!quickActive&&!quickLaunching&&latestServerState==='complete'
+ if(canSearch&&needsOffers.length){
+  const requested=lastQuickSearch?.locale?.postal
+  const needsCode=['pending','not_applied','applied'].includes(requested)&&!$('cepUse').checked
+  const more=el('button',needsCode?tr('Enter postal code again','Informar CEP novamente','Volver a introducir código postal'):
+    tr('Refresh quote with alternative searches','Refazer cotação com buscas alternativas','Actualizar cotización con búsquedas alternativas'))
+  more.type='button';more.id='alternativeSearch'
+  more.onclick=async()=>{
+   if(quickActive||quickLaunching||latestServerState!=='complete')return
+   if(needsCode){showQuickForm();$('quickPostal').focus();return}
+   // Refresh the whole destination in a single run. Keep exact queries for
+   // covered parts. Broaden searches only for unresolved specifications.
+   const terms=[...new Set([...needsOffers.map(l=>matchTermFor(l.code)),...lines.map(l=>queryFor(l.code))].map(t=>t.trim().slice(0,100)).filter(Boolean))]
+   if(terms.length>40){more.disabled=true;return}
+   quickLaunching=quickActive=true;updateQuickControls();more.disabled=true
+   renderSearchProgress({state:'running',phase:'idle',progress:{totalFinal:false}})
+   $('quickProgressBox').scrollIntoView({block:'start'})
+   await command('start',{terms,refresh:true})
+  }
+  if(lines.length+needsOffers.length<=40)queue.append(more)
+ }
+ for(const line of issues){
+  const jump=el('button',undefined,'issueLink')
+  jump.type='button'
+  jump.append(el('b',DIYI18n.t(line.label)),el('span',reviewHint(line)+' →'))
+  jump.onclick=()=>revealReview([...$('quickParts').children].find(c=>c.dataset.code===line.code))
+  queue.append(jump)
+ }
+ renderQuoteHistory(q)
+}
+function compareBasketFees(basket,alt){
+ if(!alt.delivery)return
+ const tr=quoteText,fee=n=>Number.isSafeInteger(n)?money(n):tr('Pending','Pendente','Pendiente')
+ const labels=tr('Sellers|Items|Shipping|Taxes','Vendedores|Mercadorias|Frete|Impostos','Vendedores|Mercancías|Envío|Impuestos').split('|')
+ const values=[alt.sellerCount,fee(alt.merchandiseCents),fee(alt.delivery.shippingCents),fee(alt.delivery.taxCents)]
+ basket.append(original('p',labels.map((k,i)=>k+' '+values[i]).join(' · ')))
+ const delta=alt.estimatedDifferenceCents
+ if(Number.isSafeInteger(delta))basket.append(original('p',tr('Change in estimated cost','Variação no custo estimado','Cambio estimado')+' · '+(delta>0?'+':delta<0?'−':'')+money(Math.abs(delta))))
+ else basket.append(original('small',tr('Compare combined shipping at checkout.','Compare o frete combinado no checkout.','Compara el envío combinado en el pedido.')))
+}
+
 // Inline dashboard module. No coupon, account or checkout data in persisted state.
 // Current-page state only. User estimates never feed the quote, CSV or crawler.
 let checkoutReading=null
 function quoteIdentity(q){
- return JSON.stringify([chosen,activeAssembly(),value('country'),deliveryRequest?.after,deliveryContext?.since,
+ return JSON.stringify([chosen,activeAssembly(),value('country'),deliveryRequest?.after,deliveryRequest?.runId,deliveryContext?.since,
   value('quickBudget'),value('extra'),DIYI18n.language,q.delivery,q.lines.map(l=>[l.code,l.missing,l.choice?.id,l.choice?.variant,l.choice?.packs,l.choice?.costCents])])
 }
 function reviewedOrder(q){
- return !expert&&!remoteSession&&checkoutReading?.key===quoteIdentity(q)?checkoutReading.summary:null
+ return session&&!expert&&!remoteSession&&checkoutReading?.key===quoteIdentity(q)?checkoutReading.summary:null
 }
 function renderDelivery(q){
  const box=$('quoteDelivery'),d=q.delivery,tr=quoteText
@@ -3204,6 +3494,10 @@ function renderDelivery(q){
  if(box.hidden)return
  const key=quoteIdentity(q),s=reviewedOrder(q)
  if(key===box.quoteKey&&box.reading===s)return
+ // Keep local scenarios while the shopper checks the same basket.
+ const sameQuote=key===box.quoteKey
+ const draft=sameQuote?new Map([...box.querySelectorAll('input')].map(input=>[input.id,input.value])):null
+ const keepOpen=sameQuote&&box.querySelector('details')?.open
  box.quoteKey=key;box.reading=s
  const pending=tr('Pending','Pendente','Pendiente')
  const cash=n=>Number.isSafeInteger(n)?money(n):pending
@@ -3224,6 +3518,14 @@ function renderDelivery(q){
   const read=el('p',tr('Last checkout reading','Última leitura do checkout','Última lectura del pedido')+' · '+cash(s.total))
   read.id='checkoutReading'
   read.append(el('small',shipping+' '+cash(s.shipping)+' · '+tax+' '+cash(s.tax)+' · '+tr('Discount','Desconto','Descuento')+' '+cash(s.discount)))
+  if(Number.isSafeInteger(d.shippingCents)&&Number.isSafeInteger(s.shipping)){
+   const delta=s.shipping-d.shippingCents
+   const comparison=el('small',tr('Shipping vs. quotes','Frete em relação à cotação','Envío frente a la cotización')+
+    ' · '+(delta<0?'−':delta>0?'+':'')+cash(Math.abs(delta)))
+   comparison.id='cartShippingDelta'
+   read.append(comparison)
+  }
+  if(Number.isSafeInteger(s.remaining))read.append(el('small',(s.remaining<0?tr('Over budget','Acima do teto','Exceso'):tr('Remaining','Sobra','Saldo'))+' · '+cash(Math.abs(s.remaining))))
   box.append(read)
  }
  box.append(el('small',tr('Counts show parts with values. Check combined shipping and taxes at checkout.','Contagem de peças com valor disponível. Confira o frete combinado e os impostos no checkout.','Recuento de piezas con importe. Comprueba el envío combinado y los impuestos al pagar.')))
@@ -3233,6 +3535,7 @@ function renderDelivery(q){
  const input=(label,id,fallback)=>{
   const wrap=el('label',label),i=el('input')
   i.id=id;i.type='text';i.inputMode='decimal';i.autocomplete='off';i.placeholder=cash(fallback);i.maxLength=14
+  if(draft?.has(id))i.value=draft.get(id)
   wrap.append(i);fields.append(wrap)
   return ()=>i.value.trim()?brl(i.value):fallback
  }
@@ -3247,7 +3550,7 @@ function renderDelivery(q){
   }catch{out.textContent=tr('Check BRL values','Confira os valores em reais','Comprueba los valores en BRL')}
  }
  fields.oninput=update;update()
- details.append(fields,out)
+ details.open=!!keepOpen;details.append(fields,out)
  if(q.packReviewTypes)details.append(el('small',tr('Provisional pack sizes','Quantidades provisórias por pacote','Cantidades provisionales por paquete')))
  box.append(details)
 }
@@ -3258,24 +3561,31 @@ function renderCartReview(q){
  const tr=(en,pt,es)=>({'pt-BR':pt,es}[DIYI18n.language]||en)
  const budget=opt('quickBudget')??null,extra=brl(value('extra'))
  const cart=q.totalCents==null&&q.portfolio.minimumCompleteCents!=null?directData(true):q
- const items=cart.lines.filter(l=>l.missing).map(({choice:x})=>x&&!x.requiresPackReview&&({id:String(x.id),variant:x.variant,packs:x.packs,price:x.priceCents}))
- const complete=items.length&&items.every(x=>x&&/^\d{7,20}$/.test(x.id)&&x.variant&&x.price>0)
- const key=JSON.stringify([quoteIdentity(q),items])
+ const parts=cart.lines.filter(l=>l.missing)
+ const items=parts.map(({choice:x})=>x&&!x.requiresPackReview&&({id:String(x.id),variant:x.variant,packs:x.packs,price:x.priceCents}))
+ const usable=x=>x&&/^\d{7,20}$/.test(x.id)&&typeof x.variant==='string'&&x.variant.trim()&&x.variant.length<=120&&!/[\p{Cc}\p{Cf}]/u.test(x.variant)&&Number.isSafeInteger(x.packs)&&x.packs>0&&x.packs<=1000&&Number.isSafeInteger(x.price)&&x.price>0&&x.price*x.packs<=O.MAX_CENTS
+ const complete=items.length&&items.length<=120&&items.every(usable)&&items.reduce((sum,x)=>sum+x.packs*x.price,0)<=O.MAX_CENTS
+ const identity=quoteIdentity(q)
+ const key=JSON.stringify([identity,items])
  if(box.cartKey===key)return
  const prior=box.querySelector('textarea')?.value||''
  checkoutReading=null
- box.cartKey=key
+ box.cartKey=key;box.refreshPlan=null
  box.replaceChildren(el('summary',tr('Cart, coupons & final budget','Carrinho, cupons e orçamento final','Carrito, cupones y presupuesto final')))
  const note=text=>box.append(el('p',text))
  const output=el('output')
  output.id='cartStatus'
+ output.setAttribute('aria-live','polite')
  const group=()=>{const g=el('div',undefined,'actions');box.append(g);return g}
  const button=(g,id,text,fn)=>{
-  const b=el('button',text);b.id=id;b.type='button';b.onclick=fn;g.append(b)
+  const b=el('button',text);b.id=id;b.type='button';b.onclick=fn;g.append(b);return b
  }
  const pending=tr('Pending','Pendente','Pendiente')
  const cash=n=>Number.isSafeInteger(n)?money(n):pending
  const msg={
+  plan:tr('Check the exact offers and pack quantities before opening a session.','Confira as ofertas exatas e os pacotes antes de abrir a sessão.','Comprueba las ofertas y cantidades antes de iniciar la sesión.'),
+  unstable:tr('The amounts changed. Wait for a stable review and read again.','Os valores mudaram. Aguarde a atualização do pedido e leia novamente.','Los importes cambiaron. Espera a que el pedido se estabilice y vuelve a leer.'),
+  basket:tr('A visible checkout item differs from the plan. Check products, variants and pack counts.','Um item do checkout difere do plano. Confira produtos, variantes e pacotes.','Un artículo del pedido difiere del plan. Revisa productos, variantes y paquetes.'),
   changed:tr('Quote changed. Close the session and check the new items.','Cotação alterada. Feche a sessão e confira os novos itens.','Cotización modificada. Cierra la sesión y revisa los artículos.'),
   mismatch:tr('Different subtotal. Check the selected items, variants and quantities.','Subtotal diferente. Confira itens selecionados, variantes e quantidades.','Subtotal diferente. Comprueba los artículos, variantes y cantidades.'),
   login:tr('Sign in manually in Chrome. Check existing cart items first.','Entre manualmente no Chrome. Confira o que já está no carrinho.','Inicia sesión en Chrome. Revisa primero el carrito.'),
@@ -3298,30 +3608,45 @@ function renderCartReview(q){
   applied:tr('Applied','Aplicado','Aplicado'),rejected:tr('Rejected','Recusado','Rechazado')
  }
  const list=el('select')
+ const checked=new Set(),attempted=new Set()
+ let selectedPage=-1,updatePlan=()=>{}
  list.setAttribute('aria-label',tr('Planned packs','Pacotes planejados','Paquetes previstos'))
  async function run(action){
+  if(box.busy||box.cartKey!==key||quoteIdentity(q)!==identity)return
   if(action==='test'){try{if(!DIYCouponRules.parseCodes(codes.value).length)throw Error()}catch{output.textContent=msg.codes;return}}
   const index=list.selectedIndex
-  const confirmText=action==='add'?tr('Add this exact pack once?','Adicionar este pacote uma vez?','¿Añadir este paquete una vez?')+' '+list.selectedOptions[0]?.textContent:
+  if(action==='add'&&(cart!==q||index!==selectedPage||checked.has(index)||attempted.has(index)||items[index]?.packs!==1))return
+  const confirmText=action==='add'?tr('Is this pack missing from your real cart? Add it once?','Este pacote está faltando no carrinho real? Adicionar uma vez?','¿Falta este paquete en tu carrito real? ¿Añadirlo una vez?')+' '+list.selectedOptions[0]?.textContent:
     tr('Have you checked the exact items, quantities and destination in Chrome? No purchase will be submitted.','Conferiu os itens, as quantidades e o destino no Chrome? Nenhum pedido será enviado.','¿Verificaste artículos, cantidades y destino en Chrome? No se enviará el pedido.')
   if(['add','review','read','test'].includes(action)&&!confirm(confirmText))return
-  if(box.busy)return
   box.busy=true
+  selectedPage=-1
+  updatePlan()
   checkoutReading=null;renderDelivery(q)
   output.textContent=msg.busy
   try{
    const response=await api('checkout',{action,index,expected:items[index],confirmed:true,cap:budget,extra,items:action==='close'?undefined:items,text:action==='test'?codes.value:undefined})
    const {state,current:s,attempts=[]}=response
-   if(box.cartKey!==key)return
+   if(box.cartKey!==key||quoteIdentity(q)!==identity||remoteSession)return
+   if(state==='select')selectedPage=index
+   if(['login','closed','changed','basket','mismatch'].includes(state))checked.clear()
+   if(['login','closed'].includes(state))attempted.clear()
+   if(action==='add'&&(response.dispatched===true||state==='sent'))attempted.add(index)
    const lines=[]
    if(s){
     if(state==='mismatch')lines.push(msg.mismatch)
     if(state==='summary'&&s.budget!=='pending'&&Number.isSafeInteger(s.cost)&&q.pricedTypes===q.missingTypes&&s.subtotal===q.merchandiseSubtotalCents){
-     checkoutReading={key:quoteIdentity(q),summary:s}
+     checkoutReading={key:identity,summary:s}
      renderDelivery(q)
     }
+    const rowKeys=['subtotal','shipping','tax','discount','total']
     const labels=tr('Subtotal|Shipping|Tax|Discount|Checkout total','Subtotal|Frete|Impostos|Desconto|Total no checkout','Subtotal|Envío|Impuestos|Descuento|Total del pedido').split('|')
-    ;['subtotal','shipping','tax','discount','total'].forEach((k,i)=>lines.push(labels[i]+' · '+cash(s[k])))
+    rowKeys.forEach((k,i)=>lines.push(labels[i]+' · '+cash(s[k])))
+    if(s.budget==='pending'&&state==='summary'){
+     const missing=['subtotal','shipping','tax','total'].filter(k=>!Number.isSafeInteger(s[k]))
+     lines.push(missing.length?pending+' · '+missing.map(k=>labels[rowKeys.indexOf(k)]).join(', '):
+      tr('Check that the visible charges add up to the total.','Confira se a soma das cobranças corresponde ao total.','Comprueba si los cargos suman el total.'))
+    }
     if(extra)lines.push(tr('Extras','Extras','Extras')+' · '+cash(extra))
     lines.push(msg[s.budget]+' · '+cash(s.cost)+(budget==null?'':' / '+cash(budget)))
    }else lines.push(msg[state]||msg.pending)
@@ -3331,23 +3656,66 @@ function renderCartReview(q){
    const best=attempts.filter(a=>a.status==='applied'&&comparable(a)&&Number.isSafeInteger(a.summary?.total)).sort((a,b)=>a.summary.total-b.summary.total)[0]
    if(best)lines.push(tr('Lowest observed with a coupon. Check which code is active','Menor valor observado com cupom. Confira o código ativo','Menor total observado con cupón. Verifica el código activo')+' · '+best.code+' · '+cash(best.summary.total))
    output.textContent=lines.join('\n')
-  }catch(e){output.textContent=e.message||msg.pending}finally{box.busy=false}
+  }catch(e){
+   if(action==='add')attempted.add(index)
+   output.textContent=e.message||msg.pending
+  }finally{box.busy=false;box.refreshPlan?.()}
  }
  note(tr('1. Sign in yourself. No order or payment is submitted.','1. Faça login manualmente. Nenhum pedido ou pagamento será enviado.','1. Inicia sesión manualmente. No se enviará ningún pedido ni pago.'))
  note(tr('“Confirm addition” changes your real AliExpress cart. Select the exact variant in Chrome first. Review the order and address before reading the total.','“Confirmar inclusão” altera seu carrinho real do AliExpress. Selecione antes a variante exata no Chrome. Confira o pedido e o endereço antes de ler o total.','“Confirmar adición” modifica el carrito real de AliExpress. Elige primero la variante exacta en Chrome. Comprueba el pedido y la dirección antes de leer el total.'))
  if(cart!==q)note(tr('Pre-discount estimate exceeds the cap. Review only.','Estimativa antes do cupom acima do teto. Apenas revisão.','La estimación sin cupón supera el límite. Solo revisión.'))
  if(cart.packReviewTypes)note(tr('Review pack quantities on each marked part before opening the cart.','Confira a quantidade de cada pacote marcado antes de abrir o carrinho.','Revisa las cantidades de cada paquete marcado antes de abrir el carrito.'))
  if(complete){
-  const parts=cart.lines.filter(l=>l.missing)
-  for(const [i,x] of items.entries())list.append(el('option',DIYI18n.t(parts[i].label)+' · '+x.packs+' × '+x.variant+' · '+cash(x.price)+' · '+x.id))
-  box.append(list)
   const first=group()
   button(first,'cartOpen',tr('Open & sign in','Abrir e entrar','Abrir e iniciar sesión'),()=>run('open'))
-  button(first,'cartItem',tr('Open item','Abrir item','Abrir artículo'),()=>run('item'))
-  button(first,'cartAdd',tr('Confirm addition','Confirmar inclusão','Confirmar adición'),()=>run('add'))
-  button(first,'cartShow',tr('View cart','Ver carrinho','Ver carrito'),()=>run('cart'))
-  button(first,'cartReviewOrder',tr('Review order','Revisar pedido','Revisar pedido'),()=>run('review'))
- }else note(tr('Complete the quote with exact listings to open the cart.','Complete a cotação com anúncios exatos para abrir o carrinho.','Completa la cotización con anuncios exactos para abrir el carrito.'))
+  const status=el('p'),hint=el('small')
+  status.id='cartPlanStatus';status.setAttribute('aria-live','polite')
+  list.id='cartPlan'
+  const names=items.map((x,i)=>DIYI18n.t(parts[i].label)+' · '+x.packs+' × '+x.variant+' · '+cash(x.price*x.packs)+' · '+x.id)
+  for(const name of names)list.append(el('option',name))
+  box.append(status,list,hint)
+  const edits=group()
+  button(edits,'cartItem',tr('Open item','Abrir item','Abrir artículo'),()=>run('item'))
+  const add=button(edits,'cartAdd',tr('Confirm addition','Confirmar inclusão','Confirmar adición'),()=>run('add'))
+  const mark=button(edits,'cartChecked','',()=>{
+   const i=list.selectedIndex
+   if(checked.has(i))checked.delete(i)
+   else checked.add(i)
+   updatePlan()
+  })
+  const next=button(edits,'cartNext',tr('Next unchecked item','Próxima pendência','Siguiente artículo pendiente'),()=>{
+   for(let offset=1;offset<items.length;offset++){
+    const i=(list.selectedIndex+offset)%items.length
+    if(!checked.has(i)){list.selectedIndex=i;updatePlan();break}
+   }
+  })
+  updatePlan=()=>{
+   const i=list.selectedIndex
+   list.disabled=box.busy===true
+   for(const [j,name] of names.entries())list.options[j].textContent=(checked.has(j)?'✓ ':'')+name
+   status.textContent=tr('Checked by you','Conferidos por você','Verificados por ti')+' · '+checked.size+' / '+items.length+
+    ' · '+tr('Items','Mercadorias','Mercancía')+' '+cash(cart.merchandiseSubtotalCents)
+   mark.textContent=checked.has(i)?tr('Mark pending','Marcar pendente','Marcar pendiente'):tr('I checked this in my cart','Conferi no carrinho','Verifiqué en mi carrito')
+   mark.setAttribute('aria-pressed',String(checked.has(i)))
+   next.disabled=box.busy===true||items.every((_,j)=>j===i||checked.has(j))
+   mark.disabled=box.busy===true
+   add.disabled=cart!==q||box.busy===true||i!==selectedPage||checked.has(i)||attempted.has(i)||items[i].packs!==1
+   hint.textContent=attempted.has(i)?tr('Addition attempted. Check the cart before continuing.','Inclusão solicitada. Confira o carrinho antes de seguir.','Adición solicitada. Revisa el carrito antes de continuar.'):
+    items[i].packs!==1?tr('Check multiple packs manually in Chrome.','Confira vários pacotes manualmente no Chrome.','Comprueba varios paquetes manualmente en Chrome.'):
+    tr('Open the item first. Mark it checked only after verifying it in Chrome.','Abra o item primeiro. Marque como conferido somente após verificar no Chrome.','Abre el artículo primero. Márcalo tras verificarlo en Chrome.')
+  }
+  list.onchange=updatePlan
+  box.refreshPlan=updatePlan
+  updatePlan()
+  const review=group()
+  button(review,'cartShow',tr('View cart','Ver carrinho','Ver carrito'),()=>run('cart'))
+  button(review,'cartReviewOrder',tr('Review order','Revisar pedido','Revisar pedido'),()=>run('review'))
+  button(review,'cartRead',tr('Read final total','Ler total final','Leer total final'),()=>run('read'))
+ }else{
+  note(tr('Complete the quote with exact listings to open the cart.','Complete a cotação com anúncios exatos para abrir o carrinho.','Completa la cotización con anuncios exactos para abrir el carrito.'))
+  const pendingParts=parts.filter((_,i)=>!usable(items[i])).map(l=>DIYI18n.t(l.label))
+  if(pendingParts.length)note(pending+' · '+pendingParts.join(', '))
+ }
  note(tr('2. Optional coupons. Copy the prompt to your AI, then paste the reply below. One code per line.','2. Cupons opcionais. Copie o prompt para sua IA e cole a resposta abaixo. Um código por linha.','2. Cupones opcionales. Copia el prompt a tu IA y pega la respuesta. Un código por línea.'))
  const codes=el('textarea');codes.id='couponCodes';codes.rows=3;codes.value=prior;codes.maxLength=DIYCouponRules.MAX_TEXT_LENGTH+1;codes.autocomplete='off'
  codes.placeholder=tr('One code per line','Um código por linha','Un código por línea')
@@ -3367,7 +3735,6 @@ function renderCartReview(q){
  const last=group()
  if(complete){
   button(last,'couponTest',tr('Test list','Testar lista','Probar lista'),()=>run('test'))
-  button(last,'cartRead',tr('Read final total','Ler total final','Leer total final'),()=>run('read'))
  }
  button(last,'cartClose',tr('Close session','Fechar sessão','Cerrar sesión'),()=>run('close'))
  box.append(output)
@@ -3459,14 +3826,17 @@ function renderQuickResults(){
  if(!pick){const evidence=evidencePanel(l,lead,pick);if(evidence)card.append(evidence)}else if(lead?.description||lead?.specifications?.length||lead?.options?.length){const evidence=evidencePanel(l,lead,pick);if(evidence)card.append(evidence)}
  const photo=observedPhoto(pick),visualRecord=photo&&visualReviews.get(JSON.stringify([l.code,photo.listingId,photo.variantKey,photo.observedDate]));if(visualRecord){const p=el('p','Evidência visual local (provisória)','partSpec');info.append(p,original('p',[...visualRecord.markings,visualRecord.triage].filter(Boolean).join(' · '),'partSpec'))}
  const inspect=el('button','Inspecionar foto','quickReviewPrice');inspect.type='button';inspect.onclick=()=>openVisual(l,pick||null);card.append(inspect);card.append(alternativePanel(l,pick));
- card.printLine=printQuoteLine(l,lead,link);
+ card.dataset.code=l.code;card.printLine=printQuoteLine(l,lead,link);
  if(printMedia.matches)card.append(card.printLine);
  $('quickParts').append(card)
  }
+ renderQuoteGuide(q);
+ // Adopt the terminal status and the freshly fetched catalog together.
+ if(lastQuickSearch?.state==='complete'&&!quickLaunching)renderSearchProgress(lastQuickSearch);
  if(!lines.some(l=>l.missing))$('quickParts').append(el('p','Não é necessário pesquisar: estoque suficiente.','good'));
  }catch(e){$('quickStatus').textContent=e.message}
 }
-function restore(saved){if(saved){partBudgets=saved.partBudgets||{};preferredOffers=saved.preferredOffers||{};buildAssembly=saved.buildAssembly==='breadboard'?'breadboard':'pcb';if(countryCodes.includes(saved.country))$('country').value=saved.country;customProjects=saved.customProjects||{};customLabels=saved.customLabels||{};customInfo=saved.customInfo||{};customPartRows=saved.customPartRows||{};priceLedger=saved.priceLedger||{};rebuildFields();importedRows=Array.isArray(saved.importedRows)?saved.importedRows:[];lots=Array.isArray(saved.lots)?saved.lots:[];for(const id of ['cap','reserve','extra','quickBudget'])if(saved[id]!=null)$(id).value=saved[id];$('externalOk').checked=!!saved.externalOk;for(const i of $('stock').querySelectorAll('input'))i.value=saved.stock?.[i.dataset.part]||0;if(O.presets[saved.chosen]||Object.hasOwn(projectBook(),saved.chosen))chosen=saved.chosen;singleMode=typeof saved.singleMode==='boolean'?saved.singleMode:!O.presets[chosen];selected=Array.isArray(saved.selected)?saved.selected.filter(n=>Object.hasOwn(projectBook(),n)):(O.presets[chosen]||[chosen]);if(singleMode){if(!Object.hasOwn(projectBook(),chosen))chosen='Filtro';selected=[chosen]} $('mode').value=!singleMode&&saved.mode==='simultaneous'?'simultaneous':'serial';drawSounds();drawChecks();refreshNeed();drawLots()}}let saved=localRead('diyexpress.v3')||localRead('diyexpress.v2');selectSingle(chosen,false);restore(saved);updateQuickChoices();if(saved&&singleMode){$('quickEquipment').value=chosen;updateQuickCount()}setGroups();drawLots();renderProducts();renderDirectQuote();
+function restore(saved){if(saved){partBudgets=saved.partBudgets||{};preferredOffers=saved.preferredOffers||{};buildAssembly=saved.buildAssembly==='breadboard'?'breadboard':'pcb';if(countryCodes.includes(saved.country))$('country').value=saved.country;customProjects=saved.customProjects||{};customLabels=saved.customLabels||{};customInfo=saved.customInfo||{};customPartRows=saved.customPartRows||{};priceLedger=saved.priceLedger||{};quoteHistory=DIYQuoteReview.history(saved.quoteHistory);rebuildFields();importedRows=Array.isArray(saved.importedRows)?saved.importedRows:[];lots=Array.isArray(saved.lots)?saved.lots:[];for(const id of ['cap','reserve','extra','quickBudget'])if(saved[id]!=null)$(id).value=saved[id];$('externalOk').checked=!!saved.externalOk;for(const i of $('stock').querySelectorAll('input'))i.value=saved.stock?.[i.dataset.part]||0;if(O.presets[saved.chosen]||Object.hasOwn(projectBook(),saved.chosen))chosen=saved.chosen;singleMode=typeof saved.singleMode==='boolean'?saved.singleMode:!O.presets[chosen];selected=Array.isArray(saved.selected)?saved.selected.filter(n=>Object.hasOwn(projectBook(),n)):(O.presets[chosen]||[chosen]);if(singleMode){if(!Object.hasOwn(projectBook(),chosen))chosen='Filtro';selected=[chosen]} $('mode').value=!singleMode&&saved.mode==='simultaneous'?'simultaneous':'serial';drawSounds();drawChecks();refreshNeed();drawLots()}}let saved=localRead('diyexpress.v3')||localRead('diyexpress.v2');selectSingle(chosen,false);restore(saved);updateQuickChoices();if(saved&&singleMode){$('quickEquipment').value=chosen;updateQuickCount()}setGroups();drawLots();renderProducts();renderDirectQuote();
 if(phoneTrialMode){
  $('phoneTrial').hidden=false;
  document.addEventListener('click',event=>{
