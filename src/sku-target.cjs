@@ -1,11 +1,14 @@
 'use strict'
-const {listingFamily,linearPot,unsuitableMaterial}=require('./sourcing.js')
+const {listingFamily,linearPot,unsuitableMaterial,nominalValues}=require('./sourcing.js')
 const {parseQuantity,safeImage}=require('./offer-data.cjs')
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[µμ]/g,'u').replace(/ω/gi,'ohm').toLowerCase()
-function nominals(text,kind){const s=normalize(text),out=[]
- const re=kind==='resistor'?/\b(\d+(?:[.,]\d+)?)\s*(meg|[rkm])\s*(?:ohms?)?\b|\b(\d+)\s*ohms?\b/gi:kind==='inductor'?/\b(\d+(?:[.,]\d+)?)\s*(uh|mh|h)\b/gi:/\b(\d+(?:[.,]\d+)?)\s*(pf|nf|uf|mf)\b/gi
- for(const m of s.matchAll(re)){let value=Number((m[1]||m[3]).replace(',','.'));const unit=m[2]||'';value*=kind==='resistor'?({r:1,k:1000,m:1000000,meg:1000000}[unit]||1):(kind==='inductor'?({uh:1,mh:1000,h:1000000}[unit]||1):({pf:1,nf:1000,uf:1000000,mf:1000000000}[unit]||1));if(Number.isFinite(value))out.push(value)}
- return [...new Set(out)]
+function nominals(text,family){
+ const kind={resistor:'R',inductor:'L',capacitor:'C'}[family]
+ const {values,ambiguous}=nominalValues(kind,text)
+ if(ambiguous)return []
+ // Search signatures are expressed in ohms, microhenries and picofarads.
+ const scale=kind==='R'?1:kind==='L'?1e6:1e12
+ return [...new Set(values.filter(Number.isFinite).map(v=>Number((v*scale).toPrecision(14))))]
 }
 function dimensions(s){const m=normalize(s).match(/\b(\d{1,3})\s*(mm|cm)?\s*[x×]\s*(\d{1,3})\s*(mm|cm)\b/);if(!m)return null;const mm=(n,u)=>Number(n)*(u==='cm'?10:1);return [mm(m[1],m[2]||m[4]),mm(m[3],m[4])].sort((a,b)=>a-b).join('x')}
 function measure(text,kind){
@@ -13,10 +16,31 @@ function measure(text,kind){
  const v=[...normalize(text).matchAll(re)].map(m=>Number(m[1].replace(',','.'))/(m[2]==='cm'?100:1))
  return v.length===1?v[0]:null
 }
+// Only exact, typed electrical ratings. A second axis with a color,
+// package or unknown descriptor must remain a manual selection.
+function ratingValue(label,family){
+ const s=normalize(label).trim()
+ if(family==='capacitor'){
+  const m=/^(\d+(?:[.,]\d+)?)\s*v(?:dc)?$/.exec(s)
+  return m?Number(m[1].replace(',','.')):null
+ }
+ if(family==='resistor'){
+  const m=/^(\d+(?:[.,]\d+)?)(?:\s*\/\s*(\d+))?\s*(mw|w)$/.exec(s)
+  if(!m||Number(m[2])===0)return null
+  return Number(m[1].replace(',','.'))/Number(m[2]||1)/(m[3]==='mw'?1000:1)
+ }
+ return null
+}
+function requestedRating(term,family){
+ if(!['capacitor','resistor'].includes(family))return null
+ const ratings=normalize(term).match(/(?<![\d.,/])\b\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?\s*(?:mw|w|v(?:dc)?)\b/g)||[]
+ const values=ratings.map(label=>ratingValue(label,family)).filter(v=>v>0)
+ return values.length===1?values[0]:null
+}
 function parseTarget(term){
  const text=normalize(term)
  let family=/resistor|resistencia/.test(text)?'resistor':/capacitor|condensador/.test(text)?'capacitor':/inductor|indutor|choke|bobina/.test(text)?'inductor':/jumper|dupont/.test(text)?'jumper':/protoboard|breadboard|perfboard|isolated pad|placa perfurada/.test(text)?'board':/jack|conector.*6\.35|female.*socket/.test(text)?'jack':/potenciomet|potentiomet|wh148|\bb100k\b/.test(text)?'potentiometer':/diod|diode|1n4148/.test(text)?'diode':/battery holder|suporte.*pilha|porta.?pilha/.test(text)?'holder':/\baaa\b.*(?:batter|pilha|alcalin)|(?:batter|pilha|alcalin).*\baaa\b/.test(text)?'battery':/solder wire|rosin flux|fio de solda|estanho.*solda/.test(text)?'solder':/hookup wire|solid core|\d\s*awg\b|fio.*isolad|fio rigido/.test(text)?'wire':/\b(?:cd\d{4,5}|lm\d+|ne\d+|tl\d+)\w*/.test(text)?'chip':null
- const values=['resistor','capacitor','inductor'].includes(family)?nominals(text,family):[]
+ const values=['resistor','capacitor','inductor'].includes(family)?nominals(term,family):[]
  const model=text.match(/\b(?:cd\d{4,5}[a-z]*|lm\d+[a-z]*|ne\d+[a-z]*|tl\d+[a-z]*|1n4148)\b/)?.[0]||null
  const board=text.match(/\b(170|400|830)[ -]*(?:points?|pontos?|holes?|furos?)\b/)?.[1]||null
  const pair=(v=>{const m=v.match(/\b(male|female|macho|femea|m|f)\s*(?:to|para|[-/])?\s*(male|female|macho|femea|m|f)\b/);return m?[m[1],m[2]].map(x=>['male','macho','m'].includes(x)?'m':'f').sort().join(''):null})(text)
@@ -29,8 +53,9 @@ function parseTarget(term){
  const gauge=family==='wire'?Number(text.match(/\b(\d{1,2})\s*awg\b/)?.[1])||null:null
  const length=family==='wire'?measure(text,'length'):null
  const mass=family==='solder'?measure(text,'mass'):null
- const signature=family&&(required!=null||model||board||polarity||pair||dims||potCode||gauge||mass)?[family,required,model,board,polarity,mono,pair,dims,potCode,throughHole,...(family==='wire'?[gauge,length]:family==='solder'?[mass]:[])].join('|'):null
- return {gauge,length,mass,term:String(term||'').slice(0,100),family,required,model,board,polarity,mono,pair,dims,potCode,throughHole,signature:signature||null}
+ const requested=requestedRating(term,family)
+ const signature=family&&(required!=null||model||board||polarity||pair||dims||potCode||gauge||mass)?[family,required,model,board,polarity,mono,pair,dims,potCode,throughHole,...(requested?[requested]:[]),...(family==='wire'?[gauge,length]:family==='solder'?[mass]:[])].join('|'):null
+ return {gauge,length,mass,requested,term:String(term||'').slice(0,100),family,required,model,board,polarity,mono,pair,dims,potCode,throughHole,signature:signature||null}
 }
 function matchesTarget(t,label){
  const s=normalize(label)
@@ -38,7 +63,7 @@ function matchesTarget(t,label){
  // Explicit bare alternate numbers after a marked dimension/nominal are not a SKU.
  // Do not reject normal fractions (1/4W) or independent typed dimensions (22AWG-1m).
  if(/\b\d+(?:[.,]\d+)?\s*(?:awg|g|grams?|gramas?|[rkm]|[pnum]f|[um]h|ohms?|mm|cm)\s*[/~–—-]\s*\d+(?:[.,]\d+)?\s*$/.test(s))return false
- if(t.required!=null){const nums=nominals(s,t.family);return nums.length===1&&nums[0]===t.required}
+ if(t.required!=null){const nums=nominals(label,t.family);return nums.length===1&&nums[0]===t.required}
  if(t.gauge){const gs=[...s.matchAll(/\b(\d{1,2})\s*awg\b/g)].map(m=>Number(m[1]));const length=measure(s,'length');return gs.length===1&&gs[0]===t.gauge&&!(t.length&&length!=null&&length<t.length)&&!/\b(?:stranded|multifilar|bare wire|fio nu)\b/.test(s)}
  if(t.mass)return measure(s,'mass')===t.mass
  if(t.potCode){const codes=[...new Set(s.match(/\b[abc]\d+(?:k|m)\b/g)||[])];return codes.length===1&&codes[0]===t.potCode}
@@ -78,7 +103,7 @@ function discoveryScore(t,row={}){
  const count=parseQuantity(s);if(count!=null&&count>100)score-=Math.min(55,Math.log10(count/100)*35)
  const words=[...new Set(term.split(/[^a-z0-9]+/).filter(x=>x.length>=3))]
  score+=Math.min(20,words.reduce((n,w)=>n+Number(new RegExp('(?:^|[^a-z0-9])'+w+'(?:$|[^a-z0-9])').test(s)),0)*2)
- if(t?.required!=null){const values=nominals(s,t.family);score+=values.includes(t.required)?(values.length===1?130:75):values.length?-60:0}
+ if(t?.required!=null){const values=nominals(row.title||row.name,t.family);score+=values.includes(t.required)?(values.length===1?130:75):values.length?-60:0}
  if(t?.model)score+=matchesTarget(t,s)?120:0
  if(t?.potCode)score+=matchesTarget(t,s)?120:0
  if(t?.board||t?.dims||t?.pair||t?.polarity||t?.gauge||t?.mass)score+=matchesTarget(t,s)?80:0
@@ -148,13 +173,13 @@ async function clickSku(page,current,axis,choice){
 }
 function exactTitle(t,title){
  const s=normalize(title)
- if(!relevantTitle(t,s)||!FAMILY[t.family]?.test(s)||!matchesTarget(t,s))return false
+ if(!relevantTitle(t,s)||!FAMILY[t.family]?.test(s)||!matchesTarget(t,title))return false
  if(t.family==='wire'&&(!/\b(?:solid core|solid wire|fio rigido|fio solido)\b/.test(s)||!/\b(?:insulated|isolado|isolamento)\b/.test(s)||!measure(s,'length')||measure(s,'length')<(t.length||1)))return false
  if(t.family==='solder'&&!/\b(?:flux core|rosin core|resin core|nucleo de resina|com fluxo)\b/.test(s))return false
  if(t.family==='jack'&&(/\b(?:trs|stereo|estereo|male|macho|masculino)\b/.test(s)||!/\b(?:6[.,]35\s*(?:mm)?|6[.,]5\s*(?:mm)?|p10|1\/4)\b/.test(s)))return false
  return true
 }
-function onlyPack(label){return /^(?:(?:pack of|package of|pacote de|lote de)\s+)?\d{1,5}\s*(?:pcs?|pieces?|pecas?|pcs?|unidades?|units?)$/i.test(normalize(label).trim())?parseQuantity(label):null}
+function onlyPack(label){return /^(?:(?:pack of|package of|pacote de|lote de)\s+)?\d{1,5}\s*(?:pcs?|pces?|pieces?|pecas?|piezas?|unidades?|units?)$/i.test(normalize(label).trim())?parseQuantity(label):null}
 function selectedSkuEvidence(snapshot){
  const groups=snapshot?.groups||[]
  if(snapshot?.overflow||!groups.length)return null
@@ -195,6 +220,30 @@ function materialPlan(target,snap,title){
  }
  if(wire?!(axes.has('gauge')&&axes.has('length')):!(axes.has('mass')&&axes.has('diameter')))return null
  return {choices,order}
+}
+function ratingPlan(target,snap,title){
+ if(!target.required||!target.requested||!selectedSkuEvidence(snap)||
+    !relevantTitle(target,title)||!FAMILY[target.family]?.test(normalize(title)))return null
+ const axes=new Map()
+ for(const [i,group] of snap.groups.entries()){
+  const available=group.filter(x=>!x.disabled)
+  let kind,options
+  if(group.every(x=>ratingValue(x.label,target.family)>0)){
+   kind='rating';options=available.filter(x=>ratingValue(x.label,target.family)===target.requested)
+  }else if(group.every(x=>onlyPack(x.label)!=null)){
+   const min=Math.min(...available.map(x=>onlyPack(x.label)))
+   kind='pack';options=available.filter(x=>onlyPack(x.label)===min)
+  }else{
+   kind='nominal';options=available.filter(x=>matchesTarget(target,x.label))
+   if(options.some(x=>requestedRating(x.label,target.family)))return null
+  }
+  if(axes.has(kind)||options.length!==1)return null
+  axes.set(kind,{i,label:options[0].label})
+ }
+ if(!axes.has('nominal')||!axes.has('rating'))return null
+ if(axes.has('pack')&&parseQuantity(axes.get('nominal').label)!=null)return null
+ const ordered=['nominal','rating','pack'].filter(k=>axes.has(k)).map(k=>axes.get(k))
+ return {choices:new Map(ordered.map(x=>[x.i,x.label])),order:ordered.map(x=>x.i)}
 }
 // Support an independent exact nominal/model axis and a distinct explicit pack
 // axis. Unknown or unobserved axes must never be guessed, nor purchased.
@@ -253,6 +302,10 @@ async function chooseSku(page,target,guard,{title=''}={}){
    const plan=materialPlan(target,snap,title)
    if(plan)return applyAxisPlan(page,guard,snap,evidence,plan.choices,plan.order,'exact-material-axes')
   }
+ }
+ if(target.requested&&[2,3].includes(visible.length)){
+  const plan=ratingPlan(target,snap,title)
+  if(plan)return applyAxisPlan(page,guard,snap,evidence,plan.choices,plan.order,'exact-nominal-rating')
  }
  if(visible.length===2)return chooseIndependentPackSku(page,target,guard,snap,evidence)
  if(visible.length!==1)return {...evidence,status:visible.length?'multi_axis':'not_found'}

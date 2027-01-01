@@ -39,7 +39,7 @@ function matches(url,id){
   }catch{return false}
 }
 const manual=()=>{throw Object.assign(Error('manual'),{checkout:'manual'})}
-async function verifiedAdd(page,item,check){
+async function verifiedAdd(page,item,check,beforeDispatch){
  const validate=async()=>{
   await check()
   if(!matches(page.url(),item.id)||item.packs!==1||!exactVariant(item.variant)||!Number.isSafeInteger(item.price)||item.price<1||item.price>MAX_CENTS)manual()
@@ -70,14 +70,21 @@ async function verifiedAdd(page,item,check){
  const button=page.getByRole('button',{name:/^(?:Add to cart|Adicionar ao carrinho|Añadir al carrito|Agregar al carrito)$/i}).filter({visible:true})
  if(await button.count()!==1)manual()
  const handle=await button.elementHandle({timeout:1000})
- await validate()
- if(!await handle.evaluate(e=>e.isConnected&&e.tagName==='BUTTON'&&!e.disabled&&
-    e.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&
-    !Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&
-      (child.closest('[hidden],[aria-hidden="true"],[inert]')||child.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})!==true))&&
-    !e.closest('form,a,[aria-disabled="true"],[hidden],[aria-hidden="true"],[inert]')&&!e.hasAttribute('form')&&!e.hasAttribute('formaction')&&e.type!=='reset'&&
-    /^(?:Add to cart|Adicionar ao carrinho|Añadir al carrito|Agregar al carrito)$/i.test(e.innerText.trim())))manual()
- await handle.click({timeout:3000})
+ if(!handle)manual()
+ try{
+  await validate()
+  if(await button.count()!==1)manual()
+  if(!await handle.evaluate(e=>e.isConnected&&e.tagName==='BUTTON'&&!e.disabled&&
+     e.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&
+     !Array.from(e.querySelectorAll('*')).some(child=>(child.innerText||child.textContent||'').trim()&&
+       (child.closest('[hidden],[aria-hidden="true"],[inert]')||child.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})!==true))&&
+     !e.closest('form,a,[aria-disabled="true"],[hidden],[aria-hidden="true"],[inert]')&&!e.hasAttribute('form')&&!e.hasAttribute('formaction')&&e.type!=='reset'&&
+     /^(?:Add to cart|Adicionar ao carrinho|Añadir al carrito|Agregar al carrito)$/i.test(e.innerText.trim())))manual()
+  // Reserve only once every preflight has passed. Never assume a timed
+  // out or interrupted click was ignored by the store.
+  beforeDispatch?.()
+  await handle.click({timeout:3000})
+ }finally{await handle.dispose?.().catch(()=>{})}
 }
 async function add(page,x){
   if(!exactVariant(x.variant))throw Error('This plan lacks an exact structured variant. Review manually or re-export the checked offer.')

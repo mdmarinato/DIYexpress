@@ -146,3 +146,51 @@ test('a stale basket cannot be reused or treated as a reviewed quote even when s
  assert.equal(await page.evaluate(()=>window.paid),undefined)
  await host.close()
 })
+
+test('same-price substitutions in a visible checkout line stop budget and coupon checks without leaking the row',{skip:!chrome},async t=>{
+ const browser=await require('playwright-core').chromium.launch({executablePath:chrome})
+ t.after(()=>browser.close())
+ const page=await browser.newPage()
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:'<main>Local fixture</main>'}))
+ const host=createCheckout({launch:async()=>({context:page.context(),close:async()=>page.close()})})
+ const items=[{id:'123456789',variant:'10K 10pcs',packs:1,price:1200},{id:'987654321',variant:'2K 5pcs',packs:2,price:300}]
+ assert.equal((await host.run({action:'open',items})).state,'login')
+ await page.goto('https://pt.aliexpress.com/p/trade/confirm.html')
+ const plan={items,confirmed:true,cap:2000,extra:0}
+ const order='<aside class="summary"><p>Subtotal R$ 18,00</p><p>Frete R$ 1,00</p><p>Impostos R$ 1,00</p><p>Total R$ 20,00</p></aside>'
+ const line=(id,variant,packs)=>'<article data-role="checkout-item" data-product-id="'+id+'"><span data-role="variant">'+variant+'</span><span data-role="quantity">'+packs+'</span></article>'
+ const first=line('123456789','10K 10pcs',1),second=line('987654321','2K 5pcs',2)
+ for(const row of ['',line('987654321','2K 5pcs','1–2'),line('88888888','2K 5pcs',2),line('987654321','wrong-value',2),line('987654321','2K 5pcs',1),second+second]){
+  await page.setContent(order+first+row+'<div><input placeholder="Promo code"><button type="button">Apply</button></div>')
+  const result=await host.run({...plan,action:'read'})
+  assert.equal(result.state,'basket')
+  assert.equal(result.current,null)
+  assert.doesNotMatch(JSON.stringify(result),/wrong-value|88888888/)
+  assert.equal((await host.run({...plan,action:'test',text:'TEST'})).state,'basket')
+  assert.equal(await page.inputValue('input'),'')
+ }
+ await page.setContent(order+second+first+'<div hidden>'+line('88888888','wrong-value',3)+'</div><aside class="recommendations">'+line('88888888','wrong-value',4)+'</aside>')
+ assert.equal((await host.run({...plan,action:'read'})).current.cost,2000)
+ await page.setContent(order+first+second.replace('data-product-id="987654321"','').replace('<span data-role="variant">','<a href="/item/987654321.html">5 pcs</a><span data-role="variant">'))
+ assert.equal((await host.run({...plan,action:'read'})).current.cost,2000)
+ await host.close()
+})
+
+test('an unsuccessful preflight allows a new explicit confirmation, dispatched add clicks are never repeated',{skip:!chrome},async t=>{
+ const browser=await require('playwright-core').chromium.launch({executablePath:chrome})
+ t.after(()=>browser.close())
+ const page=await browser.newPage(),item={id:'123456789',variant:'10K 10pcs',packs:1,price:1200}
+ const html='<div class="sku-item--list"><div class="sku-item--item sku-item--selected">10K 10pcs</div></div><div class="price--current">R$ 12,00</div><input type="number" value="2"><button onclick="window.adds=(window.adds||0)+1">Adicionar ao carrinho</button>'
+ await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:html}))
+ const host=createCheckout({launch:async()=>({context:page.context(),close:async()=>page.close()})})
+ const command={confirmed:true,index:0,expected:item,items:[item]}
+ await host.run({...command,action:'open'})
+ await host.run({...command,action:'item'})
+ assert.equal((await host.run({...command,action:'add'})).state,'manual')
+ await page.locator('input').fill('1')
+ assert.equal((await host.run({...command,action:'add',confirmed:false})).state,'manual')
+ assert.equal((await host.run({...command,action:'add'})).state,'sent')
+ assert.equal((await host.run({...command,action:'add'})).state,'manual')
+ assert.equal(await page.evaluate(()=>window.adds),1)
+ await host.close()
+})

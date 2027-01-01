@@ -2,9 +2,15 @@
 
 The desktop dashboard opens a temporary Chrome session for review. The paired gateway cannot start it or send checkout commands. Finish the search first. A store block must be resolved before continuing. Never send account details, verification screenshots or payment information to a code finder.
 
+## Review the quote
+
+Enter the postal code when starting the quote. Complete any CAPTCHA manually on the PC and resume once the page has returned. If the store cannot confirm a unique destination, check it in the shipping panel before using a delivered estimate. Stop on a refusal.
+
+Review each unresolved line. Confirm the exact variant, pack size and quantity before comparing sellers. Saved estimates on this PC cover up to 20 snapshots. Compare the same part list, quantities, assembly and country. Check the delivery address separately because snapshots omit postal codes. Listing estimates cannot establish combined shipping.
+
 ## Simulate a quote locally
 
-On Windows R5 and paired phones, **Simulate checkout locally** uses merchandise plus shipping, taxes and extras, less a discount. Amounts are in BRL for the whole order. Enter zero only for a known zero charge. Blank shipping and tax reuse current estimates where every part has evidence. A missing charge or missing part price leaves the simulation pending. The estimate can include provisional quantities. Combined shipping can differ from the sum of individual listings. Edits stay on the page, are excluded from the export and never contact the store.
+On Windows R6 and paired phones, **Simulate checkout locally** uses merchandise plus shipping, taxes and extras, less a discount. Amounts are in BRL for the whole order. Enter zero only for a known zero charge. Blank shipping and tax reuse current estimates where every part has evidence. A missing charge or missing part price leaves the simulation pending. The estimate can include provisional quantities. Combined shipping can differ from the sum of individual listings. Edits stay on the page, are excluded from the export and never contact the store.
 
 **Cart, coupons & final budget** opens a separate assisted workflow on the PC. An addition changes your actual AliExpress cart. Closing the session cannot undo a change. Skip this workflow for a read-only test.
 
@@ -36,7 +42,7 @@ Testing can change the active discount. It does not remove an existing coupon. I
 
 ## Check the final amount
 
-Select **Read final total** after checking the basket and destination. In R5, a change to the planned items requires a new review session. A subtotal that differs from the quoted packs prevents a decision and coupon testing. Matching subtotals alone cannot identify the items. A reconciled result is shown separately as **Last checkout reading** and included in CSV for the current quote until you close the session, start another action or change the quote. The active BRL order total must reconcile with merchandise plus shipping and tax less the discount shown by the store. A missing discount row can only reconcile if no savings are needed to explain the total. Conditional or installment text in the enclosing visible row (including nested blocks) leaves that amount unresolved; do not treat a promotion such as “free shipping over BRL 50” as an unconditional zero. Missing shipping or tax, a changing total, another currency or inconsistent amounts leave the decision pending. The comparison adds any separately configured extras once. The store's discount is never subtracted twice.
+Select **Read final total** after checking the basket and destination. In R6, a change to the planned items requires a new review session. A subtotal that differs from the quoted packs prevents a decision and coupon testing. When the page exposes structured item, SKU or quantity data, R6 checks the visible lines for conflicts even if the subtotal matches. Verify any missing details yourself. The summary must be stable across readings. R6 recognizes separate Brazilian import duty and ICMS and avoids adding them to an inclusive tax total. Check the difference between quoted and checkout shipping before deciding. A reconciled result is shown separately as **Last checkout reading** and included in CSV for the current quote until you close the session, start another action or change the quote. The active BRL order total must reconcile with merchandise plus shipping and tax less the discount shown by the store. A missing discount row can only reconcile if no savings are needed to explain the total. Conditional or installment text in the enclosing visible row (including nested blocks) leaves that amount unresolved; do not treat a promotion such as “free shipping over BRL 50” as an unconditional zero. Missing shipping or tax, a changing total, another currency or inconsistent amounts leave the decision pending. The comparison adds any separately configured extras once. The store's discount is never subtracted twice.
 
 For example, BRL 240 + 15 shipping + 5 tax − 10 applied discount = **BRL 250**. That fits a BRL 250 cap exactly. One additional cent exceeds it. This example uses simulated prices.
 

@@ -20,7 +20,9 @@ async function readSummary(page){
   const labels={
    subtotal:/^(?:(?:items?|products?|merchandise) )?subtotal(?: (?:dos? (?:produtos|itens)|de (?:los )?(?:productos|articulos)))?(?:\s*\(\d{1,4}\s*(?:items?|item|itens|produtos?|products?|articulos?)?\))?(?=\s|:|$)/,
    shipping:/^(?:shipping(?: cost| fee| fees| and handling)?|delivery fee|frete|custo (?:do|de) (?:frete|envio)|valor do frete|taxa de entrega|envio|gastos de envio|costo de envio)(?=\s|:|$)/,
-   tax:/^(?:tax(?:es)?|import tax(?:es)?|impostos?(?: de importacao)?|taxas? de importacao|impuestos?(?: de importacion)?|tributos?)(?=\s|:|$)/,
+   duty:/^(?:imposto de importacao(?: \(ii\))?|ii(?: \(imposto de importacao\))?|import duty)(?: \(\d{1,2}(?:[.,]\d{1,2})?%\))?(?=\s|:|$)/,
+   icms:/^(?:icms|imposto estadual \(icms\))(?: \(\d{1,2}(?:[.,]\d{1,2})?%\))?(?=\s|:|$)/,
+   tax:/^(?:tax(?:es)?|import tax(?:es)?|total de impostos|impostos \(ii \+ icms\)|impostos?(?: de importacao)?|taxas? de importacao|impuestos?(?: de importacion)?|tributos?)(?=\s|:|$)/,
    discount:/^(?:(?:total |order )?discounts?|descontos?(?: totais| total)?|descuentos?(?: totales| total)?)(?=\s|:|$)/,
    total:/^(?:grand total|order total|total amount|amount to pay|total payable|total \(brl\)|total(?: do pedido| del pedido| a pagar| geral| da compra)?)(?=\s|:|$)/
   }
@@ -104,7 +106,8 @@ async function readSummary(page){
     // Keep ambiguity local to the containing group; surrounding separate
     // rows still retain their own evidence.
     const repeated=labelOnly(text)
-    const clean=!text||headingText.test(text)||repeated&&rows.every(row=>row.key===repeated)
+    const taxGroup=repeated==='tax'&&rows.every(row=>['tax','icms','duty'].includes(row.key))
+    const clean=!text||headingText.test(text)||taxGroup||repeated&&rows.every(row=>row.key===repeated)
     return {text:'',rows:clean?rows:rows.map(row=>({key:row.key,value:null}))}
    }
    // A long unparsed fragment is ambiguity, not an empty string.
@@ -121,6 +124,16 @@ async function readSummary(page){
    return {text,rows:[]}
   }
   for(const {key,value} of scan(roots[0]).rows)record(key,value)
+  // Explicit Brazilian duty and ICMS rows describe one combined charge.
+  // Both must be present, including explicit zeros. An aggregate, if
+  // displayed alongside them, must reconcile to the cent.
+  if(seen.has('duty')||seen.has('icms')){
+   const duty=seen.get('duty'),icms=seen.get('icms')
+   const combined=Number.isSafeInteger(duty)&&Number.isSafeInteger(icms)?duty+icms:null
+   record('tax',combined!=null&&combined<=1e12?combined:null)
+   seen.delete('duty')
+   seen.delete('icms')
+  }
   return {...empty,...Object.fromEntries(seen)}
  })
 }

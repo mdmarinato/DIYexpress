@@ -121,6 +121,20 @@ function provisionalPack(code,row,o,missing){
 }
 // Quote rows already contain destination-scoped evidence. Sum like charges
 // only when every missing part has a current, eligible, single-pack reading.
+function feeCents(x,fee){
+ if(!x||x.packs!==1||x.requiresPackReview||x.deliveryConflict)return null
+ const amount=x[fee+'Cents']
+ const reduction=fee==='shipping'&&x.shippingDiscountApplied===true?x.shippingDiscountCents:0
+ return validMoney(amount)&&validMoney(reduction)&&reduction<=amount?amount-reduction:null
+}
+function itemized(x){
+ const shipping=feeCents(x,'shipping'),tax=feeCents(x,'tax')
+ // An explicit total above the sum may include additional charges. It
+ // cannot establish a saving against an otherwise itemized alternative.
+ return shipping!=null&&tax!=null&&x.costCents===x.merchandiseCents+shipping+tax
+}
+// A current explicit delivered total is usable even without the fee split.
+const costed=x=>!!x&&(!x.deliveryPending||itemized(x))
 function deliveryBreakdown(lines){
  const required=lines.filter(line=>line.missing>0)
  const charges={lines:required.length}
@@ -128,10 +142,9 @@ function deliveryBreakdown(lines){
   const key=fee+'Cents'
   let sum=0,count=0
   for(const {choice:x} of required){
-   if(!x||x.packs!==1||x.requiresPackReview||x.deliveryConflict||!validMoney(x[key]))continue
-   const reduction=fee==='shipping'&&x.shippingDiscountApplied===true?x.shippingDiscountCents:0
-   if(!validMoney(reduction)||reduction>x[key])continue
-   sum+=x[key]-reduction
+   const amount=feeCents(x,fee)
+   if(amount==null)continue
+   sum+=amount
    count++
   }
   charges[fee+'Lines']=count
@@ -143,6 +156,10 @@ function simulateOrder(q,{shipping=q.delivery?.shippingCents,tax=q.delivery?.tax
  // Order-level entries replace any per-listing fees, never add them twice.
  const base=q.merchandiseSubtotalCents
  if(!q.missingTypes||q.pricedTypes!==q.missingTypes||![base,shipping,tax,discount,extra].every(validMoney))return null
+ // The store may have shown additional charges not broken out by fee.
+ // Do not silently remove those charges when reusing the defaults.
+ if(shipping===q.delivery?.shippingCents&&tax===q.delivery?.taxCents&&
+    q.totalCents!=null&&base+shipping+tax!==q.totalCents)return null
  const storeTotal=base+shipping+tax-discount
  return validMoney(storeTotal)&&validMoney(storeTotal+extra)?storeTotal+extra:null
 }
@@ -158,7 +175,7 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
   const validPin=pin&&typeof pin==='object'&&typeof pin.id==='string'&&validId(pin.id)&&(pin.variant===null||typeof pin.variant==='string')
   const requestedPartBudget=partBudgets&&typeof partBudgets==='object'&&!Array.isArray(partBudgets)&&Object.hasOwn(partBudgets,code)?partBudgets[code]:null
   const partCap=Number.isSafeInteger(requestedPartBudget)&&requestedPartBudget>=0?requestedPartBudget:Infinity
-  const line={code,pageChampions:[],partBudgetCents:partCap===Infinity?null:partCap,preferredApplied:false,preferredUnavailable:!!preferredRequested,label:labels[code]||code,term,required,owned,missing,leads:[],choice:null,backup:null,backupReason:null,budgetExcluded:false,alternatives:[],recommendation:null,comparisonBasis:null,diagnostics:{leads:0,semVariante:0,semQuantidade:0,semPreco:0,moedaIncompativel:0,variantesAmbiguas:0,incompatibilidade:0,importadas:0,loteExcessivo:0,qualidadeInsuficiente:0,estoqueInsuficiente:0}}
+  const line={code,pageChampions:[],partBudgetCents:partCap===Infinity?null:partCap,preferredApplied:false,preferredUnavailable:!!preferredRequested,label:labels[code]||code,term,required,owned,missing,leads:[],choice:null,backup:null,backupReason:null,budgetExcluded:false,alternatives:[],recommendation:null,comparisonBasis:null,diagnostics:{leads:0,semVariante:0,semQuantidade:0,semPreco:0,moedaIncompativel:0,variantesAmbiguas:0,incompatibilidade:0,importadas:0,loteExcessivo:0,qualidadeInsuficiente:0,estoqueInsuficiente:0,destinoDivergente:0,entregaDivergente:0,fretePendente:0,impostosPendentes:0}}
   lines.push(line);if(!missing)continue
   missingTypes++
   const options=[],other=region=>!!country&&!!region&&country!==region
@@ -181,7 +198,9 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
    if(lead)line.diagnostics.leads++;if(lead)line.leads.push({...row,leadReason:'Anúncio relacionado; variante, quantidade ou preço ainda não conferidos.',matchingOptions:[...new Set(optionLabels.filter(v=>matches(code,v,term,known)||S.selectedMinimum(code,v,title)||code==='P'&&S.linearPot(v,title)||code==='WIRE'&&/^22\s*awg$/i.test(v)))].slice(0,12),qualityEvidence:S.qualityEvidence(row),compatibility:leadCompatibility(code,row,title,requirements[code]||{})})
    if(lead&&(!Array.isArray(row.offers)||!row.offers.length))line.diagnostics.semVariante++
    for(const o of (Array.isArray(row.offers)?row.offers:[])){
-    const region=o.country||row.country;if(other(region))continue;let quantity=safe(o.quantity??o.packQty),quantityEvidence=quantity?'selected-variant':null
+    const region=o.country||row.country
+    if(other(region)){if(lead)line.diagnostics.destinoDivergente++;continue}
+    let quantity=safe(o.quantity??o.packQty),quantityEvidence=quantity?'selected-variant':null
     // Cached legacy collector observations and display-only prices are leads only.
     // Separate one-sale-unit estimates from offers with an observed pack count.
     const strict=(Number.isInteger(row.collectorRevision)&&row.collectorRevision>=2&&o.source==='vitrine AliExpress')||o.priceEvidence==='display'
@@ -192,6 +211,8 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
      if(o.currency!=='BRL'){if(lead)line.diagnostics.moedaIncompativel++;continue}
      if(!priced(o.priceCents)||o.priceBasis==='unit'){if(lead)line.diagnostics.semPreco++;continue}
      if(o.priceEvidence!=='variant'&&o.priceEvidence!=='manual'){if(lead)line.diagnostics.semVariante++;continue}
+     const pack=S.packHint(o.variant)
+     if(o.quantityConflict||o.quantitySource==='selected-label'&&pack&&(pack.ambiguous||pack.min!==quantity)){if(lead)line.diagnostics.variantesAmbiguas++;continue}
      if(!quantity||!['selected-label','explicit-product-pack','manual'].includes(o.quantitySource)){if(lead)line.diagnostics.semQuantidade++;continue}
      if(!priced(o.packPriceCents)||o.packPriceCents!==o.priceCents){if(lead)line.diagnostics.semPreco++;continue}
      if(o.quantitySource==='explicit-product-pack')quantityEvidence='explicit-product-pack';
@@ -226,11 +247,18 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
     const packs=Math.ceil(missing/quantity),imported=row.imported===true||String(o.source||'').includes('importação não conferida'),verified=!imported&&['selected-variant','explicit-product-pack'].includes(quantityEvidence)&&currentDelivery(o,region,packs)
     // Count each known component only once, for the current one-pack destination.
     // Do not infer a delivered quote from partial shipping or tax information.
-    const partial=o.priceCents+(verified?safe(o.shippingCents)+safe(o.taxCents):0)
-    const totalCents=verified&&priced(o.totalCents)&&o.totalCents>=partial?o.totalCents:null
+    // Row-level charges can belong to a different SKU. Override all of
+    // them, even if this specific observation omitted one or both fields.
+    const shippingCents=verified&&validMoney(o.shippingCents)?o.shippingCents:null
+    const taxCents=verified&&validMoney(o.taxCents)?o.taxCents:null
+    const partial=o.priceCents+safe(shippingCents)+safe(taxCents)
+    const deliveryConflict=verified&&(o.deliveryConflict===true||o.totalCents!=null&&(!priced(o.totalCents)||o.totalCents<partial)||
+      o.shippingCents!=null&&shippingCents==null||o.taxCents!=null&&taxCents==null)
+    const totalCents=verified&&!deliveryConflict&&priced(o.totalCents)?o.totalCents:null
     const unit=totalCents??partial
     if(!Number.isSafeInteger(unit*packs)||unit*packs>1e12)continue
-    options.push({...row,...o,...(!verified?{shippingCents:null,taxCents:null,deliveredCents:null,subtotalCents:null}:{}),totalCents,id:String(row.id),title,selectedVariantImage:variantImage(row,o),image:variantImage(row,o)||row.image,quantity,packs,costCents:unit*packs,surplus:packs*quantity-missing,deliveryPending:totalCents==null,merchandiseCents:o.priceCents*packs,confirmed:false,requiresPackReview:['listing-title','selected-minimum'].includes(quantityEvidence),confidence:imported?'importado':'vitrine',eligible:!imported&&!excessive,requiresBulkReview:excessive,nominalMatched:matched,quantityEvidence,titleContext:lead,descriptionContext:fixedTitle&&matched,contextualPack:contextualPack||fixed||selectedUnit})
+    options.push({...row,...o,shippingCents,taxCents,shippingDiscountCents:null,shippingDiscountApplied:false,
+     deliveredCents:null,subtotalCents:verified?o.subtotalCents??null:null,deliveryConflict,totalCents,id:String(row.id),title,selectedVariantImage:variantImage(row,o),image:variantImage(row,o)||row.image,quantity,packs,costCents:unit*packs,surplus:packs*quantity-missing,deliveryPending:totalCents==null,merchandiseCents:o.priceCents*packs,confirmed:false,requiresPackReview:['listing-title','selected-minimum'].includes(quantityEvidence),confidence:imported?'importado':'vitrine',eligible:!imported&&!excessive,requiresBulkReview:excessive,nominalMatched:matched,quantityEvidence,titleContext:lead,descriptionContext:fixedTitle&&matched,contextualPack:contextualPack||fixed||selectedUnit})
    }
   }
   const enriched=options.map(x=>{
@@ -255,16 +283,19 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
   if(partCap!==Infinity&&enriched.some(x=>x.otherwiseEligible&&x.overPartBudget)&&!enriched.some(x=>x.eligible)){line.budgetExcluded=true;line.recommendation='Orçamento insuficiente para incluir esta peça; confira alternativas.'}
   const available=enriched.filter(x=>x.compatibility.status!=='incompatível'&&!x.requiresBulkReview&&!x.requiresQualityReview&&!x.requiresStockReview&&!x.overPartBudget)
   const trusted=available.filter(x=>x.eligible)
+  line.diagnostics.fretePendente=trusted.filter(x=>feeCents(x,'shipping')==null).length
+  line.diagnostics.impostosPendentes=trusted.filter(x=>feeCents(x,'tax')==null).length
+  line.diagnostics.entregaDivergente=enriched.filter(x=>x.deliveryConflict).length
   const proven=trusted.filter(x=>!x.requiresPackReview)
   const pool=proven.length?proven:trusted.length?trusted:available
   const landed=pool.filter(x=>!x.deliveryPending).sort((a,b)=>a.costCents-b.costCents)
   const allLanded=pool.length>0&&landed.length===pool.length
   const provenCheaper=landed.length&&pool.every(x=>!x.deliveryPending?x.costCents>=landed[0].costCents:x.merchandiseCents>=landed[0].costCents)
   const basis=allLanded||provenCheaper?'entregue':'mercadoria'
-  const comparable=x=>basis==='entregue'&&!x.deliveryPending?x.costCents:x.merchandiseCents
+  const comparable=x=>costed(x)?x.costCents:x.merchandiseCents
   const minCost=Math.min(...pool.map(comparable))
   const utility=x=>x.qualityEvidence.score+(x.availability.status==='observed-sufficient'?4:0)+(x.compatibility.status==='compatível nominal'?12:0)-(x.contextualPack?3:0)-35*Math.log(Math.max(1,comparable(x)/Math.max(1,minCost)))-6*Math.log1p(x.surplus/Math.max(1,missing))-(basis==='entregue'&&x.deliveryPending?20:0)
-  const cmp=(a,b)=>utility(b)-utility(a)||comparable(a)-comparable(b)||Number(b.confirmed)-Number(a.confirmed)||Number(a.deliveryPending)-Number(b.deliveryPending)||a.surplus-b.surplus
+  const cmp=(a,b)=>Number(costed(b))-Number(costed(a))||utility(b)-utility(a)||comparable(a)-comparable(b)||Number(b.confirmed)-Number(a.confirmed)||Number(a.deliveryPending)-Number(b.deliveryPending)||a.surplus-b.surplus
   line.comparisonBasis=basis
   line.alternatives=enriched.slice().sort((a,b)=>Number(b.compatibility.status!=='incompatível')-Number(a.compatibility.status!=='incompatível')||Number(b.eligible)-Number(a.eligible)||cmp(a,b)).map(x=>({...x,comparisonBasis:x.deliveryPending?'mercadoria':'entregue',unitUsefulCents:Math.round((x.deliveryPending?x.merchandiseCents:x.costCents)/missing),reason:x.overPartBudget?'Acima do limite desta peça; confira alternativas.':x.requiresStockReview?'Quantidade disponível observada insuficiente para os pacotes necessários.':x.requiresBulkReview?'Lote excessivo para esta montagem; confira manualmente antes de incluir.':x.requiresQualityReview?'Avaliações observadas insuficientes para recomendar automaticamente; confira manualmente.':x.compatibility.status==='incompatível'?'Conflito: '+x.compatibility.conflicts.join('; '):x.confidence==='importado'?'Preço informado no arquivo, ainda não conferido.':x.deliveryPending?'Preço de mercadoria; entrega pendente.':'Entrega informada para a variante e destino atuais.'}))
   const ordered=pool.slice().sort(cmp)
@@ -272,12 +303,13 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
   // means the comparison display is based only on merchandise.
   const byCost=(a,b)=>a.costCents-b.costCents||cmp(a,b)
   const cheapest=ordered.slice().sort(byCost)[0]
+  const costedMinimum=ordered.filter(costed).sort(byCost)[0]
   const champions=[]
   for(const page of [1,2,3]){
    const candidates=ordered.filter(x=>x.searchPage===page&&x.eligible)
    if(!candidates.length)continue
    const quality=candidates.filter(x=>x.qualityEvidence.source&&x.qualityEvidence.score>0).sort((a,b)=>b.qualityEvidence.score-a.qualityEvidence.score||cmp(a,b))[0]
-   const cost=candidates.slice().sort(byCost)[0]
+   const cost=candidates.slice().sort((a,b)=>Number(costed(b))-Number(costed(a))||byCost(a,b))[0]
    const summary=x=>({id:x.id,variant:x.variant,packs:x.packs,costCents:x.costCents,deliveryPending:x.deliveryPending})
    line.pageChampions.push({page,quality:quality?summary(quality):null,cost:summary(cost)})
    if(quality)champions.push(quality)
@@ -286,16 +318,16 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
   const pinned=validPin?ordered.find(x=>x.eligible&&String(x.id)===pin.id&&(x.variant??null)===pin.variant):null
   // Include a requested exact SKU even if it would fall outside the ordinary shortlist.
   // A requested preference is never used to relax the compatibility, source or spend gates.
-  line.pool=[...new Set([...ordered.slice(0,12),...champions,...(cheapest?[cheapest]:[]),...(pinned?[pinned]:[])])].map(x=>({...x,utility:utility(x),preferred:x===pinned}))
+  line.pool=[...new Set([...ordered.slice(0,12),...champions,...(costedMinimum?[costedMinimum]:[]),...(cheapest?[cheapest]:[]),...(pinned?[pinned]:[])])].map(x=>({...x,utility:utility(x),preferred:x===pinned}))
   line.pruned=ordered.length>line.pool.length
   unverifiedImports+=enriched.filter(x=>x.confidence==='importado').length
   line.leads=line.leads.sort((a,b)=>Number(b.compatibility.status!=='incompatível')-Number(a.compatibility.status!=='incompatível')||Number(b.status==='read'&&priced(b.priceCents))-Number(a.status==='read'&&priced(a.priceCents))||Number(!!b.matchingOptions?.length)-Number(!!a.matchingOptions?.length)||b.compatibility.matched.length-a.compatibility.matched.length||b.qualityEvidence.score-a.qualityEvidence.score||(priced(a.priceCents)?a.priceCents:Infinity)-(priced(b.priceCents)?b.priceCents:Infinity)||String(a.id).localeCompare(String(b.id))).slice(0,8)
  }
  // Bounded deterministic whole-BOM beam. No assumed seller shipping discounts.
  const active=lines.filter(x=>x.missing),hasCap=Number.isSafeInteger(budgetCents)&&budgetCents>=0,reserve=safe(reserveCents),limit=hasCap?Math.max(0,budgetCents-reserve):Infinity
- const initial={choices:[],used:new Set(),sellers:new Set(),cost:0,score:0,covered:0,pins:0}
+ const initial={choices:[],used:new Set(),sellers:new Set(),cost:0,score:0,covered:0,pins:0,costed:0}
  let exact=!active.some(x=>x.pruned),minimumCompleteExact=exact,beam=[initial],minBeam=[initial]
- const compare=(a,b)=>b.covered-a.covered||b.pins-a.pins||b.score-a.score||a.cost-b.cost
+ const compare=(a,b)=>b.covered-a.covered||b.pins-a.pins||b.costed-a.costed||b.score-a.score||a.cost-b.cost
  const costCompare=(a,b)=>b.covered-a.covered||a.cost-b.cost||b.score-a.score
  const keyOfChoice=x=>x&&validId(x.id)?String(x.id)+'|'+String(x.variant).toLowerCase():null
  function extend(states,line,max,sorter){
@@ -307,7 +339,7 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
    const seller=x&&typeof x.seller==='string'&&x.seller.trim()&&x.confidence!=='importado'&&(x.confirmed||x.source==='vitrine AliExpress'||x.qualityEvidence?.source)?x.seller.trim():null
    const same=seller&&state.sellers.has(seller),sellers=new Set(state.sellers),used=new Set(state.used)
    if(seller)sellers.add(seller);if(key)used.add(key)
-   next.push({choices:[...state.choices,x],used,sellers,cost,score:state.score+(x?x.utility+(same?2:0):0),covered:state.covered+Number(!!x),pins:state.pins+Number(x?.preferred===true)})
+   next.push({choices:[...state.choices,x],used,sellers,cost,score:state.score+(x?x.utility+(same?2:0):0),covered:state.covered+Number(!!x),pins:state.pins+Number(x?.preferred===true),costed:state.costed+Number(costed(x))})
   }
   next.sort(sorter);return {states:next.slice(0,128),pruned:next.length>128}
  }
@@ -329,8 +361,9 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
  const selected=ranked[0]||initial,minComplete=minBeam.find(x=>x.covered===active.length)
  // Each line backup is a single substitution. Expose one independently
  // budgeted complete alternative, never sum unrelated backup estimates.
- const alternative=ranked.find(s=>s.covered===active.length&&s.choices.every(x=>x.eligible&&validId(x.id))&&
+ const alternative=ranked.filter(s=>s.covered===active.length&&s.choices.every(x=>x.eligible&&validId(x.id))&&
   s.choices.some((x,i)=>keyOfChoice(x)!==keyOfChoice(selected.choices[i])))
+  .sort((a,b)=>b.costed-a.costed||(a.costed===active.length?a.cost-b.cost:0)||compare(a,b))[0]
  active.forEach((line,i)=>{
   const choice=selected.choices[i]||null;line.choice=choice
   line.preferredApplied=choice?.preferred===true;if(line.preferredApplied)line.preferredUnavailable=false
@@ -356,7 +389,11 @@ function quoteEquipment({need={},stock={},rows=[],lots=[],labels={},terms={},cou
  const compatibilitySummary={compatibleTypes:active.filter(l=>l.choice?.compatibility.status==='compatível nominal').length,provisionalTypes:active.filter(l=>l.choice?.compatibility.status==='provisório').length,incompatibleAlternatives:active.reduce((n,l)=>n+l.alternatives.filter(x=>x.compatibility.status==='incompatível').length,0),complete:pricedTypes===missingTypes,physicalValidation:false}
  const portfolio={alternative:alternative?{
   costCents:alternative.cost,deliveryPending:alternative.covered>1||alternative.choices.some(x=>x.deliveryPending),
-  items:alternative.choices.map((x,i)=>({code:active[i].code,id:x.id,variant:x.variant,packs:x.packs,costCents:x.costCents}))
+  merchandiseCents:alternative.choices.reduce((sum,x)=>sum+x.merchandiseCents,0),
+  sellerCount:alternative.sellers.size,
+  delivery:deliveryBreakdown(alternative.choices.map(choice=>({missing:1,choice}))),
+  estimatedDifferenceCents:selected.choices.every(itemized)&&alternative.choices.every(itemized)?alternative.cost-selected.cost:null,
+  items:alternative.choices.map((x,i)=>({code:active[i].code,id:x.id,variant:x.variant,packs:x.packs,costCents:x.costCents,seller:x.seller||null}))
  }:null,score:Math.round(selected.score*10)/10,qualityEvidenceTypes:active.filter(l=>l.choice?.qualityEvidence.source).length,sellerCount:selected.sellers.size,exact,withinBudget:hasCap?selected.cost+reserve<=budgetCents:null,minimumCompleteCents:minComplete?.cost??null,minimumCompleteExact:!!minComplete&&minimumCompleteExact,reason:'Cobertura do BOM, compatibilidade nominal, evidência de qualidade e custo; agrupamento de vendedor não presume frete combinado.'}
  return {lines,delivery:deliveryBreakdown(lines),compatibilitySummary,portfolio,packReviewTypes:active.filter(l=>l.choice?.requiresPackReview).length,missingTypes,pricedTypes,subtotalCents,merchandiseSubtotalCents,totalCents:pricedTypes===missingTypes?subtotalCents:null,landedLineSubtotalCents:pricedTypes===missingTypes&&!deliveryPending?subtotalCents:null,verifiedDeliveredTotalCents:pricedTypes===missingTypes&&!deliveryPending&&missingTypes<=1?subtotalCents:null,comparisonBasis:lines.some(x=>x.comparisonBasis==='mercadoria')?'mercadoria':'entregue',unverifiedImports,deliveryPending:deliveryPending||pricedTypes<missingTypes||missingTypes>1}
 }

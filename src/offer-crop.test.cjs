@@ -115,3 +115,28 @@ test('real DOM: nested qualified and struck price crops are refused before OCR',
  assert.deepEqual(await readVisiblePriceCrop(page,{ocr,guard}),{state:'observed',priceCents:1290,confidence:95})
  assert.equal(calls,1)
 }))
+
+test('a slow font load can settle before the single guarded price crop',{skip:!chrome},()=>fixture('',async page=>{
+ let captures=0,loaded=0
+ await page.route('**/*',async route=>{
+  if(route.request().url()!=='https://fixture.invalid/delayed.woff')return route.abort()
+  loaded++
+  await new Promise(resolve=>setTimeout(resolve,2100))
+  await route.abort().catch(()=>{})
+ })
+ await page.setContent('<div data-role="product-current-price" style="font-family:delayed,sans-serif;width:130px;height:30px">R$ 12,90</div>')
+ const ocr={status:()=>({ocr:{ready:true}}),analyse:async()=>{captures++;return ocrResult('R$ 12,90')}}
+ let checks=0
+ const guard=async()=>{
+  if(++checks===2)await page.evaluate(()=>{
+   const font=new FontFace('delayed','url(https://fixture.invalid/delayed.woff)')
+   document.fonts.add(font)
+   font.load().catch(()=>{})
+  })
+ }
+ const r=await readVisiblePriceCrop(page,{ocr,guard})
+ assert.equal(loaded,1)
+ assert.deepEqual(r,{state:'observed',priceCents:1290,confidence:95})
+ assert.equal(captures,1)
+ assert.ok(checks>=4)
+}))

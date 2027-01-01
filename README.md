@@ -1,6 +1,6 @@
 # DIYexpress
 
-**[Download DIYexpress 4.0.2 R5 for Windows x64](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R5-Portable-x64.exe)** · [Verify SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R5-SHA256.txt) · [Release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2)
+**[Download DIYexpress 4.0.2 R6 for Windows x64](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R6-Portable-x64.exe)** · [Verify SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R6-SHA256.txt) · [Release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2)
 
 [![Build and tests](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mdmarinato/DIYexpress/actions/workflows/check.yml)
 [![Latest release](https://img.shields.io/github/v/release/mdmarinato/DIYexpress?label=version)](https://github.com/mdmarinato/DIYexpress/releases/latest)
@@ -17,11 +17,11 @@ Download the portable EXE above and open it. No installation or administrator ac
 
 | Download | Best for | Requirements | Checksum |
 | --- | --- | --- | --- |
-| [Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R5-Portable-x64.exe) | The same quote and phone features in a single file without installation. | Windows 10 or 11 x64. | [Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R5-SHA256.txt) |
-| [Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R5-Setup-x64.exe) | Optional. Desktop and Start menu shortcuts, in-place updates and uninstall. Start at sign-in is off by default. | Windows 10 or 11 x64, current user. | [Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R5-SHA256.txt) |
-| [Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip) | Original 4.0.2 package for optional tools and existing ZIP installations. R5 updates are in the EXEs. | Extract all files. Node.js 20+ and Chrome for collection. | [ZIP SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt) |
+| [Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R6-Portable-x64.exe) | The same quote and phone features in a single file without installation. | Windows 10 or 11 x64. | [Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R6-SHA256.txt) |
+| [Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R6-Setup-x64.exe) | Optional. Desktop and Start menu shortcuts, in-place updates and uninstall. Start at sign-in is off by default. | Windows 10 or 11 x64, current user. | [Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R6-SHA256.txt) |
+| [Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip) | Original 4.0.2 package for optional tools and existing ZIP installations. R6 updates are in the EXEs. | Extract all files. Node.js 20+ and Chrome for collection. | [ZIP SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/SHA256SUMS.txt) |
 
-Both Windows R5 downloads include Node.js and require Chrome or Edge for live quotes. They are unsigned. [Verify your download](docs/install.md#windows). The installer and portable share the same quote workspace, separate from ZIP installations. Assisted cart review is available on the PC only.
+Both Windows R6 downloads include Node.js and require Chrome or Edge for live quotes. They are unsigned. [Verify your download](docs/install.md#windows). The installer and portable share the same quote workspace, separate from ZIP installations. Assisted cart review is available on the PC only.
 
 </details>
 
@@ -34,14 +34,15 @@ Both Windows R5 downloads include Node.js and require Chrome or Edge for live qu
 - **Tests and diagnostics** contains offline trials and a separate public listing check.
 - **ZIP** — Extract the complete folder and run **start DIYexpress.cmd**. For an upgrade, [back up your existing installation](docs/install.md#upgrade-an-existing-installation-in-place) first.
 
-In either dashboard, choose a device or kit, assembly type, destination and optional BRL budget. Select **Find parts & quote**, review the exact variants and quantities, then export your list. Enter your postal code once. If AliExpress shows a CAPTCHA, solve it yourself on the PC. When the page returns, select **Resume** in DIYexpress. R5 looks for the shipping flag, fills the postal search and checks for one exact match. If asked, verify the destination in the store, save and resume once. Stop if access is denied. Unverified delivery costs stay pending.
+In either dashboard, choose a device or kit, assembly type, destination and optional BRL budget. Select **Find parts & quote**, review the exact variants and quantities, then export your list. Enter your postal code once. If AliExpress shows a CAPTCHA, solve it yourself on the PC. When the page returns, select **Resume** in DIYexpress. R6 looks for the shipping flag, fills the postal search and checks for one exact match. If asked, verify the destination in the store, save and resume once. Stop if access is denied. Unverified delivery costs stay pending.
 
-For a what-if calculation, use **Simulate checkout locally** on Windows R5 or a paired phone. Enter whole-order shipping, tax and discounts. Blank shipping and tax use the available estimates. Unavailable charges stay pending.
+For a what-if calculation, use **Simulate checkout locally** on Windows R6 or a paired phone. Enter whole-order shipping, tax and discounts. Blank shipping and tax use the available estimates. Unavailable charges stay pending.
 
 For [assisted checkout review](docs/checkout.md), open **Cart, coupons & final budget** on the PC after the quote finishes. Sign in manually. **Confirm addition** changes your real store cart. Check the exact items and delivery address, then select **Read final total**. DIYexpress never submits an order or payment.
 
 ## New in 4.0.2
 
+- [Windows R6](docs/release.md#windows-r6) checks saved postal selections, tracks costs by variant, shows what each part still needs and checks visible checkout lines. You can save up to 20 estimates and opt into verified portable downloads.
 - [Windows R5](docs/release.md#windows-r5) reuses the requested postal code after manual verification and separates item estimates, shipping, taxes and the last checkout reading.
 - [Windows R4](docs/release.md#windows-r4) fixes tray shutdown, reopens an existing session on a second launch and extends provisional pack review to circuit-specific resistor and capacitor values.
 - Windows R3 keeps listings visible before scrolling, separates unconfirmed listing prices in CSV, and adds per-query diagnostics. If the store page is unreadable, [check the report and use a direct listing](docs/release.md#windows-r3).

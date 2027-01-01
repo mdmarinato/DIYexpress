@@ -1,10 +1,19 @@
 # DIYexpress 4.0.2
 
-**[Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R5-Portable-x64.exe)** · **[Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R5-Setup-x64.exe)** · **[Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip)** · [4.0.2 release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2) · [Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R5-SHA256.txt) · [Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R5-SHA256.txt)
+**[Portable EXE](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R6-Portable-x64.exe)** · **[Windows installer](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2-R6-Setup-x64.exe)** · **[Full ZIP](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/DIYexpress-4.0.2.zip)** · [4.0.2 release notes](https://github.com/mdmarinato/DIYexpress/releases/tag/v4.0.2) · [Setup SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Setup-R6-SHA256.txt) · [Portable SHA-256](https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/Portable-R6-SHA256.txt)
 
 This release combines the quote, variant, coupon and gateway checkpoints since 4.0.1. It preserves the previous release downloads. Back up the installation before upgrading. Use a new folder for a clean trial.
 
 ## Standalone Windows launcher
+
+### Windows R6
+
+- Quit the previous launcher and open the new portable or install Setup. Enter the destination once. After a CAPTCHA, solve it on the PC and choose **Resume** when the store page returns. R6 can recognize the shipping flag, open the postal field beneath the search control, select an exact match and verify a saved selection even when the panel closes. Ambiguous matches need manual review. Stop on a refusal.
+- Review missing prices, variants, pack quantities, shipping and tax by part. Compare like-for-like costs. A different SKU cannot supply a missing charge. Delayed fees can update the current quote even if the phone clock differs from the PC. Conditional promotions do not establish free shipping. Use the optional alternate search for unpriced parts.
+- Save up to 20 estimates on the host. Check quantities and country before comparing. Postal codes, account details and coupons are excluded. A brief connection loss hides the QR code while the panel checks status again. Optional portable downloads are disabled by default and never launch a file. See [installation](install.md#windows-installer-and-portable).
+- [Simulate locally](checkout.md) to leave the store untouched. Assisted review on the PC checks visible items, quantities and variant identifiers where available. A dispatched addition is never automatically repeated. Check the destination, shipping, discounts and final total yourself. Import duty and ICMS can be read separately without counting an aggregate tax twice.
+- The optional price reader allows up to five seconds for fonts and layout to settle during a single guarded crop. A controlled slow font load reproduced the prior timeout. OCR remains a listing hint.
+- Controlled Chromium tests reproduce a delayed postal result, conflicting SKU charges, clock skew and checkout mismatches. A Portuguese trial covers the quick flow, simulated verification, fees and a mock checkout. Launcher tests cover reconnection and a rejected download with an invalid digest. These checks use synthetic data. They do not establish live availability, actual delivery costs, a particular store layout or physical phone behavior. No live account, cart edit, order or payment was used.
 
 ### Windows R5
 
@@ -34,7 +43,7 @@ Regression checks cover six controlled layouts, a virtualized grid, the 13-query
 
 ### Windows controls
 
-[Install or update on Windows](install.md#windows-installer-and-portable). Both EXEs use the same program and data folder. Setup adds shortcuts and an uninstaller. Startup at Windows sign-in is optional and unchecked. Quit any older tray host before launching R5.
+[Install or update on Windows](install.md#windows-installer-and-portable). Both EXEs use the same program and data folder. Setup adds shortcuts and an uninstaller. Startup at Windows sign-in is optional and unchecked. Quit any older tray host before launching R6.
 
 1. For PC only, select **Start on this PC → Open dashboard**. For mobile, sign in to Tailscale on the PC and each phone on the same private network. Select **Generate QR code** on the home screen or during a quote. This explicitly requests temporary HTTPS access through Tailscale Serve. If prompted, review the Serve permission on Tailscale and try the QR button again. Leave Funnel off. The launcher will not replace existing Serve configurations.
 2. Scan the QR on your iPhone or Android and tap **Connect**. Repeat with the second phone. Edit from one device at a time. The code hides after 60 seconds or when the tab is hidden. **Show QR code** reveals it again. The pairing page clears the URL fragment before submission. Keep the QR and scan history private. **Disconnect phones** invalidates the session without closing the PC dashboard. **Quit** ends both.

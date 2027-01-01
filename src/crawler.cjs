@@ -7,7 +7,7 @@ const categories=fs.readFileSync(path.join(__dirname,'search-queries.txt'),'utf8
 })
 const idRE=/^\d{7,20}$/,COLLECTOR_REVISION=9
 const {MAX_CENTS,clean,parsePrice,safeImage,imagesFrom,normalizeOffer,appendHistory,normalizeCep,normalizeCountry,normalizePostal,knownCountry,normalizeQuality,normalizeSpecifications,explicitPrice,quoteEvidence,priceBasis,packQuantityEvidence,reconcileDelivered}=require('./offer-data.cjs')
-const {applyDestination,hasDestinationPicker,observeMarket,destinationSummary,guard:storeGuard,observeResponse}=require('./market-locale.cjs')
+const {applyDestination,verifyDestination,hasDestinationPicker,observeMarket,destinationSummary,guard:storeGuard,observeResponse}=require('./market-locale.cjs')
 const {parseTarget,relevantTitle,discoveryScore,chooseSku,inspectSku,selectedSkuEvidence,exactTitle}=require('./sku-target.cjs')
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 function atomic(file,data){
@@ -35,7 +35,7 @@ function tidyProduct(x,group){
  const images=imagesFrom(x),date=clean(x.date,32)||new Date().toISOString(),price=explicitPrice(x.priceCandidates||x.price)
  const quality=normalizeQuality(x.quality,{source:x.quality?.source||'AliExpress visible listing',observedAt:x.quality?.observedAt||date});return {quality,searchPage:Number.isInteger(x.searchPage)&&x.searchPage>=1&&x.searchPage<=3?x.searchPage:1,id:String(x.id),title:clean(x.title||x.name,460),group:clean(group||x.group,100),image:images[0]||null,images,price,priceBasis:priceBasis(price),priceCents:parsePrice(price),date,country:knownCountry(x.country),countryVerified:x.countryVerified===true&&!!knownCountry(x.country)}
 }
-function summarizeExtraction(x){if(!x||typeof x!=='object')return null;return Object.fromEntries(['skuGroups','skuOptions','visibleQualityFields','visibleSpecifications','visibleDescription','visiblePriceFields','ambiguousPriceFields'].filter(k=>Number.isInteger(x[k])&&x[k]>=0).map(k=>[k,Math.min(1000,x[k])]))}
+function summarizeExtraction(x){if(!x||typeof x!=='object')return null;return Object.fromEntries(['skuGroups','skuOptions','visibleQualityFields','visibleSpecifications','visibleDescription','visiblePriceFields','ambiguousPriceFields','visibleShippingFields','visibleTaxFields','shippingUnresolved','taxUnresolved','deliveryUnverified'].filter(k=>Number.isInteger(x[k])&&x[k]>=0).map(k=>[k,Math.min(1000,x[k])]))}
 function sanitizeOcrPriceEvidence(value){
  if(!value||!['observed','unavailable','ambiguous','not_found','failed'].includes(value.state))return null
  const out={state:value.state}
@@ -344,7 +344,9 @@ function productSnapshot(){
     // Pricing fields are evidence only in their rendered context. Do not
     // prefer a title attribute or truncate away a visible qualification.
     const currentPriceSelector='[class*="price--current"],[class*="price-default--current"],[class*="product-price-value"],[class*="product-price--current"],[data-role="product-current-price"],[data-testid="product-price"],[class*="price-current"],[class*="product-price"] [class*="current"],[itemprop="price"]'
-    const feeText=(selector,context,label)=>{
+    const feeFields={}
+    let pendingFees=false
+    const feeText=(kind,selector,context,label)=>{
      const values=new Set(),qualifier=/^(?:over\b|above\b|from\b|a partir de\b|desde\b|acima\b|mais de\b|minimum\b|m[ií]nimo\b|para (?:compras|pedidos)\b|(?:en|por) (?:compras|pedidos)\b|(?:for|on) (?:orders?|purchases?)\b|superior(?:es)?\b|per\b|por\b|\/|each\b|cada\b|estimated\b|estimad[oa]s?\b|calculad[oa]s?\b|calculated\b|depending\b|dependendo\b|if\b|when\b|se\b|si\b|only\b|somente\b|apenas\b|solo\b|eligible\b|condicionad[oa]\b|(?:R\$|BRL)\s*\d)/i
      const adjacent=(el,dir)=>{
       for(let n=el[dir];n;n=n[dir]){
@@ -357,8 +359,12 @@ function productSnapshot(){
       }
       return ''
      }
-     for(const field of document.querySelectorAll(selector)){
-      if(!readable(field))continue
+     const fields=Array.from(document.querySelectorAll(selector)).filter(readable)
+     feeFields[kind]=fields.length
+     for(const field of fields){
+      if(field.closest('[aria-busy="true"]')||field.querySelector('[aria-busy="true"]')){pendingFees=true;return null}
+      if(field.closest('del,strike,s,[class*="coupon" i],[class*="discount" i]')||field.querySelector('del,strike,s')||
+         [field,...field.querySelectorAll('*')].some(e=>getComputedStyle(e).textDecorationLine.includes('line-through')))continue
       let scope=field
       // A broader, type-specific wrapper can contain the minimum-spend,
       // destination, installment or other qualifier outside the amount.
@@ -371,9 +377,9 @@ function productSnapshot(){
      }
      return values.size===1?[...values][0]:null
     }
-    const shippingText=feeText('[class*="shipping"] [class*="price"],[class*="delivery"] [class*="price"],[class*="shipping--info"],[class*="delivery--price"],[class*="shipping--content"],[class*="delivery--shipping"],[class*="shipping-cost" i],[class*="shipping-fee" i],[class*="shipping--price" i],[class*="shipping--title" i],[data-role="shipping-cost"],[data-role="shipping-fee"],[data-testid="shipping-cost"],[data-testid="shipping-fee"]','[class*="shipping" i],[class*="delivery" i],[data-role^="shipping-"],[data-testid^="shipping-"]',/^(?:frete|env[ií]o|entrega|shipping|delivery|free\s+(?:shipping|delivery)|(?:custo|costo|gastos|valor|taxa) (?:do|de) (?:frete|env[ií]o|entrega))\b/i)
-    const taxText=feeText('[class*="tax"] [class*="price"],[class*="tax--info"],[class*="tax--price"],[class*="import-tax"],[class*="tax--text"],[class*="tax-amount"],[class*="tax--amount"],[data-role="tax-amount"],[data-testid="import-tax"],[data-role="import-tax"],[data-testid="tax-amount"]','[class*="tax" i],[data-role*="tax"],[data-testid*="tax"]',/^(?:impostos?|impuestos?|tributos?|taxas?|(?:import )?tax(?:es)?)\b/i)
-    const totalText=feeText('[class*="total"] [class*="price"],[class*="total--price"],[class*="order-total"]','[class*="total" i]',/^total\s+/i)
+    const shippingText=feeText('visibleShippingFields','[class*="shipping"] [class*="price"],[class*="delivery"] [class*="price"],[class*="shipping--info"],[class*="delivery--price"],[class*="shipping--content"],[class*="delivery--shipping"],[class*="shipping-cost" i],[class*="shipping-fee" i],[class*="shipping--price" i],[class*="shipping--title" i],[data-role="shipping-cost"],[data-role="shipping-fee"],[data-testid="shipping-cost"],[data-testid="shipping-fee"],[data-role="shipping-price"],[data-testid="shipping-price"],[data-role="delivery-fee"],[data-testid="delivery-fee"],[class*="shipping--dynamicShipping"],[class*="dynamic-shipping--title"],[class*="delivery--fee" i]','[class*="shipping" i],[class*="delivery" i],[data-role^="shipping-"],[data-testid^="shipping-"]',/^(?:frete|env[ií]o|entrega|shipping|delivery|free\s+(?:shipping|delivery)|(?:custo|costo|gastos|valor|taxa) (?:do|de) (?:frete|env[ií]o|entrega))\b/i)
+    const taxText=feeText('visibleTaxFields','[class*="tax"] [class*="price"],[class*="tax--info"],[class*="tax--price"],[class*="import-tax"],[class*="tax--text"],[class*="tax-amount"],[class*="tax--amount"],[data-role="tax-amount"],[data-testid="import-tax"],[data-role="import-tax"],[data-testid="tax-amount"],[data-role="tax-price"],[data-testid="tax-price"],[data-role="tax-fee"],[data-testid="tax-fee"],[class*="tax--fee" i],[class*="tax-price" i],[class*="tax--title" i]','[class*="tax" i],[data-role*="tax"],[data-testid*="tax"]',/^(?:(?:total de )?(?:impostos?|impuestos?)|tributos?|taxas?|(?:import )?tax(?:es)?)\b/i)
+    const totalText=feeText('visibleTotalFields','[class*="total"] [class*="price"],[class*="total--price"],[class*="order-total"]','[class*="total" i]',/^total\s+/i)
     const metric=s=>Array.from(document.querySelectorAll(s)).filter(readable).flatMap(a=>[a.getAttribute('aria-label'),a.innerText]).filter(Boolean).slice(0,20)
     const quantityTexts=metric('[data-role="pack-quantity"],[data-role="product-pack-quantity"],[class*="pack--quantity"],[class*="product-pack-quantity"],[class*="sku--lot-size"],[class*="packageQuantity"],[class*="package-quantity"]')
     for(const field of document.querySelectorAll('[data-role="pack-quantity"],[data-role="product-pack-quantity"],[class*="sku--lot-size"],[class*="product-pack-quantity"]'))if(readable(field)){
@@ -400,7 +406,7 @@ function productSnapshot(){
      return ''
     }
     const scopedPrice=a=>{
-     if(!readable(a)||a.closest('s,del,strike,[class*="coupon" i],[class*="shipping" i],[class*="delivery" i],[class*="discount" i],[class*="tax--" i],[class*="total--" i],[class*="installment" i],[class*="original-price" i],[class*="cart--" i]')||getComputedStyle(a).textDecorationLine.includes('line-through'))return ''
+     if(!readable(a)||a.closest('s,del,strike,[class*="coupon" i],[class*="shipping" i],[class*="delivery" i],[class*="discount" i],[class*="tax-" i],[data-role^="shipping-"],[data-testid^="shipping-"],[data-role^="delivery-"],[data-testid^="delivery-"],[data-role*="tax"],[data-testid*="tax"],[class*="total--" i],[class*="installment" i],[class*="original-price" i],[class*="cart--" i]')||getComputedStyle(a).textDecorationLine.includes('line-through'))return ''
      let suffix=''
      let scope=null
      for(let parent=a.parentElement,depth=0;parent&&depth<4&&!['BODY','HTML','MAIN'].includes(parent.tagName);parent=parent.parentElement,depth++)if(parent.matches?.('[class*="price" i],[data-role*="price" i],[data-testid*="price" i]'))scope=parent
@@ -419,7 +425,7 @@ function productSnapshot(){
     }
     const priceFields=Array.from(document.querySelectorAll(currentPriceSelector)).map(scopedPrice)
     const ambiguousPriceFields=priceFields.filter(value=>value===false).length,priceAmbiguous=ambiguousPriceFields>0,prices=priceAmbiguous?[]:priceFields.filter(Boolean)
-    return {name:pick('h1',460)[0],description,stockTexts,quantityTexts,selectedMarkers,extractionEvidence:{visibleQualityFields:Object.values(quality).filter(a=>a.length).length,visibleSpecifications:specifications.length,visibleDescription:Number(!!description),visiblePriceFields:prices.length,ambiguousPriceFields},priceAmbiguous,priceCandidates:prices,options:pick('[class*="sku-item"] [title],[class*="sku-item"] img,[class*="sku-item--text"]'),shop:pick('[class*="store--name"],[class*="store-info--name"],[data-role="seller-name"]')[0],image,images:gallery,selectedVariant,shippingText,taxText,totalText,quality,specifications}
+    return {name:pick('h1',460)[0],description,stockTexts,quantityTexts,selectedMarkers,pendingFees,extractionEvidence:{...feeFields,visibleQualityFields:Object.values(quality).filter(a=>a.length).length,visibleSpecifications:specifications.length,visibleDescription:Number(!!description),visiblePriceFields:prices.length,ambiguousPriceFields},priceAmbiguous,priceCandidates:prices,options:pick('[class*="sku-item"] [title],[class*="sku-item"] img,[class*="sku-item--text"]'),shop:pick('[class*="store--name"],[class*="store-info--name"],[data-role="seller-name"]')[0],image,images:gallery,selectedVariant,shippingText,taxText,totalText,quality,specifications}
 }
 async function read(p,t,options={}){
  let navigationFailure=null
@@ -474,10 +480,17 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
   // A CAPTCHA may have interrupted navigation before any attempt to
   // set the requested postal code. A later manual destination prompt is
   // read-only and never starts another edit or overwrites a saved match.
-  if(resumeVerification&&!localeAttempted&&postal&&outcome.postal!=='applied'&&await hasDestinationPicker(p)){
-   readOnly=false
-   outcome=await applyDestination(p,{country:destination,postalCode:postal})
-   outcome.diagnostic.afterChallenge=true
+  if(resumeVerification&&postal&&outcome.postal!=='applied'&&await hasDestinationPicker(p)){
+   if(manualResume){
+    // Read a previously closed panel, without entering or submitting any input.
+    const saved=await verifyDestination(p,destination,postal)
+    if(saved.countryVerified&&saved.postal==='applied'&&saved.currencyObserved)
+     outcome={...saved,diagnostic:{strategy:'visible-summary',savedPanelVerified:true}}
+   }else if(!localeAttempted){
+    readOnly=false
+    outcome=await applyDestination(p,{country:destination,postalCode:postal})
+    outcome.diagnostic.afterChallenge=true
+   }
   }
   await guard(p)
   observation=readOnly?outcome:mergeMarketEvidence(await observeMarket(p,destination,postal),outcome,destination)
@@ -487,7 +500,20 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
   const prompt=!verified&&!localeAttempted
   onLocale?.(result,prompt?errorMessages.destination:null,{...outcome.diagnostic,strategy:outcome.diagnostic?.strategy||'visible-summary',verified})
   if(prompt)throw verificationError('destination')
- }else onMarket?.({...observation,destinationVerified:verified})
+ }else{
+  // The first post-confirmation header can show only a flag. If a later
+  // page explicitly reveals the exact destination, accept two fresh,
+  // consistent observations. Never upgrade previously saved prices.
+  if(postal&&!verified&&priorLocale.manualConfirmed&&observation.postal==='applied'){
+   const fresh=await destinationSummary(p,destination,postal,guard)
+   if(fresh.countryVerified&&fresh.currencyObserved&&fresh.postal==='applied'){
+    verified=true
+    observation=fresh
+   }
+  }
+  onMarket?.({...observation,destinationVerified:verified})
+  if(verified&&!priorLocale.destinationVerified)onLocale?.('applied',null,{strategy:'visible-summary',lateSummaryVerified:true,verified:true})
+ }
  const locationEvidence=()=>({country:destination,countryVerified:requested?verified:observation.countryVerified===true})
  if(!t.id)return readSearchPages(p,t,{locationEvidence,onGrid,onNavigation,onSearchPage,onSearchNavigate,continueSearch,originalUrl:url,resumeVerification,checkpoint});let targetEvidence=null,skuAttempted=false,lastSnapshot=null,stableSnapshots=0
  for(let i=0;i<26;i++){
@@ -538,7 +564,9 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
     // navigation, link click or network fetch is made during these checks.
     const snapshot=JSON.stringify([info.selectedVariant,info.priceEvidence,visiblePrice,info.shippingText,info.taxText,info.totalText,info.priceAmbiguous===true,info.extractionEvidence.ambiguousPriceFields||0,info.quantityTexts,info.stockTexts,info.selectedVariantImage])
     stableSnapshots=snapshot===lastSnapshot?stableSnapshots+1:1;lastSnapshot=snapshot
-    if(i<2||stableSnapshots<2)continue
+    // Do not turn a loading placeholder into free delivery. Give
+    // deferred fee rows time to appear for a requested postal destination.
+    if(i<2||stableSnapshots<2||postal&&verified&&(info.pendingFees?i<8:i<4&&(!info.shippingText||!info.taxText)))continue
     await guard(p)
     if(!visiblePrice&&!info.priceAmbiguous){
      const {readVisiblePriceCrop}=require('./offer-crop.cjs')
@@ -557,7 +585,14 @@ async function readObservedPage(p,t,{cep=null,country=null,postalCode=null,onLoc
     if(requested&&!verified)info.shippingText=info.taxText=info.totalText=null
     // Recheck item identity after asynchronous OCR and SKU changes.
     if((await guard(p)).pathname!=='/item/'+t.id+'.html')throw Error('Sem dados legíveis')
-    return tidyDetails({...info,collectorRevision:COLLECTOR_REVISION,targetEvidence,...locationEvidence()})
+    const detail=tidyDetails({...info,collectorRevision:COLLECTOR_REVISION,targetEvidence,...locationEvidence()})
+    const offer=detail.offers[0]
+    Object.assign(detail.extractionEvidence,{
+     shippingUnresolved:Number(offer?.shippingCents==null||offer.deliveryConflict===true),
+     taxUnresolved:Number(offer?.taxCents==null||offer.deliveryConflict===true),
+     deliveryUnverified:Number(!detail.countryVerified)
+    })
+    return detail
    }
   }
   // Uma oferta legível tem prioridade sobre convite opcional para login.
@@ -611,6 +646,7 @@ function renderDashboard(rows){
  if(html.includes('/*PROVIDERS*/')){const source=fs.readFileSync(path.join(__dirname,'providers.js'),'utf8');html=html.replace('/*PROVIDERS*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
  if(html.includes('/*CIRCUIT*/')){const source=fs.readFileSync(path.join(__dirname,'circuit.js'),'utf8');html=html.replace('/*CIRCUIT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
  if(html.includes('/*CHECKOUT*/'))html=html.replace('/*CHECKOUT*/',()=>fs.readFileSync(path.join(__dirname,'checkout-ui.js'),'utf8'))
+ if(html.includes('/*QUOTE_REVIEW*/'))html=html.replace('/*QUOTE_REVIEW*/',()=>fs.readFileSync(path.join(__dirname,'quote-review.js'),'utf8'))
  if(html.includes('/*KIT*/')){const source=fs.readFileSync(path.join(__dirname,'kit.js'),'utf8');html=html.replace('/*KIT*/',()=>source.replace(/<\/script/gi,'<\\/script'))}
  return html
 }
@@ -758,7 +794,11 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
     state.locale.destinationVerified=state.locale.countryVerified&&state.locale.currencyObserved&&(!postalCode||value==='applied')
     // A read-only summary on resume must not erase the attempted panel steps.
     const previous=state.locale.diagnostic
-    if(previous&&diagnostic?.strategy==='visible-summary')diagnostic={...previous,verified:diagnostic.verified}
+    if(previous&&diagnostic?.strategy==='visible-summary'){
+     diagnostic={...previous,verified:diagnostic.verified,
+      ...(diagnostic.savedPanelVerified?{savedPanelVerified:true}:{}),
+      ...(diagnostic.lateSummaryVerified?{lateSummaryVerified:true}:{})}
+    }
     localeResult(value,manualAction,diagnostic)
    }
    const onMarket=value=>{
@@ -849,7 +889,14 @@ function createCrawler({file=path.join(__dirname,'progress.json'),render=true,re
         }
         if(previous?.offers)detail.offers=[...previous.offers.map(o=>previous.collectorRevision===COLLECTOR_REVISION?o:{...o,priceEvidence:'display',packPriceCents:null,unitPriceCents:null}).filter(o=>!detail.offers.some(n=>n.variantKey===o.variantKey&&n.country===o.country&&n.targetEvidence?.signature===o.targetEvidence?.signature)),...detail.offers].slice(-20)
         db.details[t.id]=detail
-        entry.finish('saved',{offers:freshOffers.filter(o=>o.priceCents!=null).length,packOffers:freshOffers.filter(o=>o.packPriceCents!=null).length})
+        // Only count evidence observed during this read, never merged cache entries.
+        const verified=freshOffers.filter(o=>o.countryVerified&&!o.deliveryConflict)
+        entry.finish('saved',{offers:freshOffers.filter(o=>o.priceCents!=null).length,
+         packOffers:freshOffers.filter(o=>o.packPriceCents!=null).length,
+         variantOffers:freshOffers.filter(o=>o.priceEvidence==='variant').length,
+         verifiedOffers:verified.length,shippingOffers:verified.filter(o=>o.shippingCents!=null).length,
+         taxOffers:verified.filter(o=>o.taxCents!=null).length,deliveredOffers:verified.filter(o=>o.totalCents!=null).length,
+         unresolvedTargets:Number(!!t.target?.signature&&!['matched','already_selected','fixed_listing'].includes(detail.targetEvidence?.status))})
         countObservation(detail.images,freshOffers)
         for(const offer of freshOffers)remember(t.id,offer)
        }else{

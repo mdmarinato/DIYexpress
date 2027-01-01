@@ -5,7 +5,7 @@
 <title>DIYexpress · Windows</title>
 <link rel="stylesheet" href="/ui.css"><script defer src="/ui.js"></script>
 </head><body>
-<header><nav><strong>DIY<b>express</b></strong><span class="version">4.0.2 R5</span>
+<header><nav><strong>DIY<b>express</b></strong><span class="version">4.0.2 R6</span>
 <select aria-label="Language" id="lang"><option value="pt">Português</option><option value="en">English</option><option value="es">Español</option></select>
 <button class="quiet" data-do="quit" data-t="quit"></button></nav></header>
 <main>
@@ -54,5 +54,14 @@
 </div>
 <button data-do="end" class="quiet" data-t="end"></button>
 </section>
+<details id="updates">
+<summary data-t="updates"></summary>
+<div class="row">
+ <div><p data-t="updateHelp"></p>
+ <label><input type="checkbox" id="updatePref"> <span data-t="automatic"></span></label></div>
+ <button type="button" class="quiet" data-do="checkUpdates" data-t="download"></button>
+</div>
+<p id="updateStatus" role="status"></p><code id="updatePath"></code>
+</details>
 <footer><span data-t="footer"></span><span><span data-t="licenses"></span> · <a href="/node-license" target="_blank" rel="noreferrer">Node.js</a> · <a href="/qr-license" target="_blank" rel="noreferrer">qrcode-generator</a></span></footer>
 </main></body></html>

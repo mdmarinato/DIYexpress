@@ -216,3 +216,16 @@ test('postal syntax respects selected-country formats rather than any generic te
  assert.equal(normalizePostal('CA',null),null)
  assert.equal(normalizePostal('BR','12345-678'),'12345678')
 })
+
+test('visible localized fee labels accept unconditional BRL amounts and reject thresholds or estimated taxes',()=>{
+ const {parseShipping,parseTax}=require('./offer-data.cjs')
+ for(const value of ['Custo de envio: grátis','Shipping fee: FREE','Gastos de envío: gratis'])assert.equal(parseShipping(value),0)
+ for(const value of ['Total de impostos: R$ 2,10','Impostos e taxas: BRL 2,10','Impostos de importação e ICMS R$ 2,10','Taxes and duties: BRL 2.10'])assert.equal(parseTax(value),210)
+ for(const value of ['Custo de envio: grátis acima de R$ 99','Shipping fee: Free for orders over BRL 100','Gastos de envío: gratis por pedidos de BRL 50'])assert.equal(parseShipping(value),null)
+ for(const value of ['Total de impostos estimados: R$ 2,10','Impostos e taxas incluídos','Total de impostos R$ 2,10 + R$ 3,00','Impostos de importação e ICMS 20%'])assert.equal(parseTax(value),null)
+})
+
+test('selected resistor wattage is not a lot range and pces needs one exact count',()=>{
+ for(const v of ['22K 1/4W 50pcs','10k 1 / 4 W 50 pces'])assert.equal(parseQuantity(v),50)
+ for(const v of ['22K 1/4 50pcs','22K 1/4W 25/50 pces','22K 1/4W 50 pces minimum','2 x 50 pces','10–50 pces','22K 1/4W 10 pces 50 pces'])assert.equal(parseQuantity(v),null)
+})

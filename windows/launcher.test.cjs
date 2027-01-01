@@ -262,3 +262,82 @@ test('Exit in the PC dashboard shuts the launcher down, including paired access'
  await assert.rejects(fetch(url))
  assert.deepEqual(errors,[])
 })
+
+test('portable updates require consent, both hashes, an official asset and a new revision; old data and files survive',async t=>{
+ const {createUpdates,candidate}=require('./updates.cjs')
+ const data=fs.mkdtempSync(path.join(os.tmpdir(),'diy-update-'))
+ t.after(()=>fs.rmSync(data,{recursive:true,force:true}))
+ const controller=new AbortController()
+ t.after(()=>controller.abort())
+ const content='MZ controlled fixture'
+ const asset=(name,body)=>({name,size:Buffer.byteLength(body),state:'uploaded',digest:'sha256:'+require('node:crypto').createHash('sha256').update(body).digest('hex'),browser_download_url:'https://github.com/mdmarinato/DIYexpress/releases/download/v4.0.2/'+name})
+ const exe=asset('DIYexpress-4.0.2-R7-Portable-x64.exe',content)
+ const line=exe.digest.slice(7)+'  '+exe.name+'\r\n'
+ const sum=asset('Portable-R7-SHA256.txt',line)
+ const release={draft:false,prerelease:false,tag_name:'v4.0.2',assets:[exe,sum]}
+ let requests=0,mode='bad'
+ const request=async(url,opts)=>{
+  requests++
+  assert.equal(opts.redirect,'manual')
+  if(url.startsWith('https://api.github.com/'))return new Response(JSON.stringify(release))
+  if(url===sum.browser_download_url)return new Response(line)
+  assert.equal(url,exe.browser_download_url)
+  if(mode==='origin')return new Response(null,{status:302,headers:{location:'https://example.invalid/test.exe'}})
+  return new Response(mode==='bad'?content.toUpperCase():content)
+ }
+ const updates=createUpdates(data,controller.signal,request)
+ assert.equal(requests,0)
+ for(const r of [{draft:true},{prerelease:true},{assets:[exe,exe,sum]},{assets:[{...exe,browser_download_url:'https://example.invalid/a'},sum]}])assert.throws(()=>candidate({...release,...r}))
+ assert.equal(candidate({...release,assets:[{...exe,name:exe.name.replace('R7','R5')}]}),null)
+ fs.writeFileSync(path.join(data,'original'),'unchanged')
+ for(mode of ['bad','origin']){
+  await updates.check()
+  assert.equal(updates.status().state,'failed')
+  assert.ok(!fs.existsSync(path.join(data,'Updates',exe.name)))
+ }
+ mode='ok'
+ updates.configure(true)
+ const wait=async x=>{for(let n=0;n<30&&x.status().state==='checking';n++)await new Promise(r=>setTimeout(r,10))}
+ await wait(updates)
+ assert.equal(updates.status().state,'ready')
+ const file=updates.status().ready
+ assert.equal(fs.readFileSync(file,'utf8'),content)
+ const second=createUpdates(data,controller.signal,request)
+ await wait(second)
+ assert.equal(second.status().ready,file)
+ second.configure(false)
+ fs.writeFileSync(file,'existing download')
+ await second.check()
+ assert.equal(second.status().state,'failed')
+ assert.equal(fs.readFileSync(file,'utf8'),'existing download')
+ assert.equal(fs.readFileSync(path.join(data,'original'),'utf8'),'unchanged')
+ assert.equal(createUpdates(data,controller.signal,request).status().automatic,false)
+})
+
+test('one dropped panel poll hides the QR and recovers without reopening a session or repeating any action',{skip:!process.env.CHROME_PATH},async t=>{
+ const data=fs.mkdtempSync(path.join(os.tmpdir(),'DIYexpress-reconnect-'))
+ const app=controller({data,localTest:true,tools:{browser:process.env.CHROME_PATH,label:'Chromium'}})
+ const panel=createPanel(app),browser=await chromium.launch({executablePath:process.env.CHROME_PATH})
+ t.after(async()=>{panel.close();await browser.close();fs.rmSync(data,{recursive:true,force:true,maxRetries:3})})
+ const page=await browser.newPage({locale:'pt-BR'})
+ let fail=false,actions=[]
+ await page.route('**/control',r=>{
+  actions.push(r.request().postDataJSON().action)
+  if(fail){fail=false;return r.abort()}
+  return r.continue()
+ })
+ await page.goto(await panel.listen())
+ await page.waitForFunction(()=>!!state&&!waiting)
+ await page.evaluate(()=>{
+  document.querySelector('#secret').hidden=false
+  document.querySelector('#code').textContent='private'
+ })
+ fail=true
+ await page.evaluate(()=>run('status'))
+ assert.ok(await page.isHidden('#secret'))
+ assert.ok(await page.isVisible('#setup'))
+ await page.evaluate(()=>run('status'))
+ assert.equal(await page.isVisible('#feedback'),false)
+ assert.equal(await page.textContent('#code'),'')
+ assert.ok(actions.every(x=>x==='status'))
+})

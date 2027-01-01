@@ -51,3 +51,8 @@ footer{padding:18px 0;font-size:13px}footer a{color:inherit}
  .hero{padding:32px 0}.phone{padding:18px}
  button,.btn{text-align:center}.hero button{width:100%}#qr{margin:auto}
 }
+#updates .row{padding:8px 0}
+#updates label{display:block;margin-top:12px}
+#updatePref{width:1rem;height:1rem;accent-color:var(--accent)}
+#updateStatus:empty,#updatePath:empty{display:none}
+#updatePath{user-select:all}
