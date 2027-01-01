@@ -79,3 +79,23 @@ test('Brazilian shipping and import charges use explicit review amounts only',{s
  assert.deepEqual(await read('<aside class="summary"><div>Custo de envio: BRL 3,49</div><div>Taxas de importação: R$ 2,10</div></aside>'),{...empty,shipping:349,tax:210})
  assert.deepEqual(await read('<aside class="summary"><div>Custo de envio: grátis acima de R$ 99</div><div>Taxas de importação: incluídas</div></aside>'),empty)
 })
+
+test('split Brazilian import duty and ICMS are counted once and must agree with any tax aggregate',{skip:!chrome},async t=>{
+ const read=await fixture(t)
+ const rows='<div><span>Imposto de importação (II)</span><b>R$ 2,01</b></div><div>ICMS (17%): R$ 3,50</div>'
+ const summary=body=>read('<aside class="order-summary"><p>Subtotal R$ 20,00</p><div>Frete grátis</div>'+body+'<p>Total do pedido R$ 25,51</p></aside>')
+ const complete={subtotal:2000,shipping:0,tax:551,discount:null,total:2551}
+ assert.deepEqual(await summary(rows),complete)
+ assert.deepEqual(await summary('<div><span>Impostos</span>'+rows+'</div>'),complete)
+ assert.deepEqual(await summary('<p>Total de impostos: R$ 5,51</p>'+rows),complete)
+ assert.deepEqual(await summary('<dl><dt>II</dt><dd>BRL 0,00</dd><dt>ICMS</dt><dd>BRL 5,51</dd></dl>'),complete)
+ for(const fragment of [
+  '<div>ICMS R$ 5,51</div>',
+  '<div>Imposto de importação (II) R$ 5,51</div>',
+  '<p>Impostos R$ 5,51</p><div>ICMS R$ 3,50</div>',
+  '<p>Impostos R$ 4,23</p>'+rows,
+  rows+'<p>ICMS R$ 2,00</p>',
+  '<div>Imposto de importação R$ 5,51</div><div>ICMS incluído</div>',
+  '<div>Imposto de importação R$ 5,51</div><div><div>ICMS R$ 0,00</div><small>com cupom</small></div>'
+ ])assert.deepEqual(await summary(fragment),{...complete,tax:null},fragment)
+})

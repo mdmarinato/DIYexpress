@@ -51,10 +51,66 @@ async function advanceReview(page,check,location){
   stop('navigate')
  }finally{await button.dispose().catch(()=>{})}
 }
+// Supplement the user's review with contradictions visible in order rows.
+// Names, account data, links and cart contents stay in the browser. Sites
+// without structured rows still require explicit manual verification.
+async function conflictingLines(page,items){
+ return page.evaluate(plan=>{
+  const selector='[data-role="checkout-item"],[data-role="order-item"],[data-testid="checkout-item"],[data-testid="order-item"],.order-item,[class*="order-item--container"],[class*="order-product--container"]'
+  const visible=node=>!node.closest('[hidden],[aria-hidden="true"],[inert],dialog,del,s,strike,[role="dialog"],[class*="recommend" i],[class*="payment" i],[class*="address" i]')&&
+   node.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===true&&node.getClientRects().length>0
+  const found=[...document.querySelectorAll(selector)].filter(visible)
+  if(found.length>240)return true
+  const rows=found.filter(row=>!found.some(other=>other!==row&&other.contains(row)))
+  if(rows.length>120)return true
+  const clean=value=>value.normalize('NFC').trim().replace(/\s+/g,' ')
+  const expected=plan.map(({id,variant,packs})=>({id,variant:clean(variant),packs}))
+  const observed=[]
+  for(const row of rows){
+   const fields=selector=>[...row.querySelectorAll(selector)].filter(visible)
+   const ids=new Set()
+   const id=row.getAttribute('data-product-id')
+   if(/^\d{7,20}$/.test(id))ids.add(id)
+   for(const a of fields('a[href*="/item/"]')){
+    const url=new URL(a.href,document.baseURI)
+    const product=/^\/item\/(\d{7,20})\.html$/.exec(url.pathname)
+    if(product&&url.protocol==='https:'&&!url.port&&!url.username&&!url.password&&/(^|\.)aliexpress\.com$/.test(url.hostname))ids.add(product[1])
+   }
+   if(ids.size>1)return true
+   if(ids.size===0)continue
+   const [product]=ids
+   const variants=fields('[data-role="variant"],[data-testid="variant"],[data-role="sku-label"]').map(e=>clean(e.innerText)).filter(Boolean)
+   const counts=fields('[data-role="quantity"],[data-testid="quantity"],input[name="quantity"]')
+    .map(e=>String(e.value??e.innerText).trim())
+    .map(s=>Number(/^(?:(?:quantidade|cantidad|qty|quantity)\s*:?\s*|[x×]\s*)?(\d{1,4})$/i.exec(s)?.[1]))
+   if(counts.some(n=>!n||n!==counts[0])||variants.some(v=>v!==variants[0]))return true
+   const variant=variants[0]
+   if(!expected.some(x=>x.id===product&&(!variant||x.variant===variant)))return true
+   observed.push({id:product,variant,packs:counts[0]})
+  }
+  // An unsupported layout still calls for manual confirmation. Once any
+  // product is identified, a partial list cannot verify the full subtotal.
+  if(!observed.length)return false
+  if(observed.length!==rows.length)return true
+  const sum=lines=>lines.reduce((n,row)=>n+row.packs,0)
+  const contradicts=(want,actual)=>!actual.length||actual.length>sum(want)||
+   (actual.every(row=>row.packs)&&sum(actual)!==sum(want))
+  for(const id of new Set(expected.map(x=>x.id))){
+   const want=expected.filter(x=>x.id===id),actual=observed.filter(x=>x.id===id)
+   if(contradicts(want,actual))return true
+   for(const variant of new Set(want.map(x=>x.variant))){
+    const exact=want.filter(x=>x.variant===variant),shown=actual.filter(x=>x.variant===variant)
+    if(actual.every(x=>x.variant)&&contradicts(exact,shown))return true
+    if(shown.reduce((n,x)=>n+(x.packs??1),0)>sum(exact))return true
+   }
+  }
+  return false
+ },items)
+}
 function plan(items){
  if(!Array.isArray(items)||!items.length||items.length>120)stop('plan')
  return items.map(({id,variant,packs,price})=>{
-  if(typeof id!=='string'||!/^\d{7,20}$/.test(id)||typeof variant!=='string'||!variant.trim()||variant.length>120||
+  if(typeof id!=='string'||!/^\d{7,20}$/.test(id)||typeof variant!=='string'||!variant.trim()||variant.length>120||/[\p{Cc}\p{Cf}]/u.test(variant)||
      !Number.isInteger(packs)||packs<1||packs>1000||!amount(price)||price===0)stop('plan')
   if(price>Math.floor(MAX_CENTS/packs))stop('plan')
   return {id,variant,packs,price}
@@ -84,7 +140,8 @@ function createCheckout({launch=openManaged,delayMs}={}){
   if(data.action==='close'){await close();return {state:'closed'}}
   if(busy)return {state:'busy'}
   busy=true
-  const result=(state,current=null)=>({state,current,attempts:[...attempts.values()]})
+  let dispatched=false
+  const result=(state,current=null)=>({state,current,attempts:[...attempts.values()],...(dispatched?{dispatched:true}:{})})
   try{
    if(data.action==='open'){
     if(session)stop('already')
@@ -109,11 +166,14 @@ function createCheckout({launch=openManaged,delayMs}={}){
      await visit('https://pt.aliexpress.com/item/'+item.id+'.html')
      return result('select')
     }
-    const key=JSON.stringify([item.id,item.variant])
+    const key=JSON.stringify([item.id,item.variant.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ')])
     if(data.confirmed!==true||sent.has(key))stop('manual')
     // A click may reach the store even if Playwright later times out.
-    sent.add(key)
-    await verifiedAdd(page,item,check)
+    await verifiedAdd(page,item,check,()=>{
+     if(aborted||!session||sent.has(key))stop('manual')
+     dispatched=true
+     sent.add(key)
+    })
     return result('sent')
    }
    if(data.confirmed!==true)stop('confirm')
@@ -130,6 +190,7 @@ function createCheckout({launch=openManaged,delayMs}={}){
    const verify=async()=>{
     const u=await check()
     if(!reviewPath.test(u.pathname)||u.href!==location.href)stop('navigate')
+    if(await conflictingLines(page,items))stop('basket')
    }
    const read=async()=>{
     await verify()
