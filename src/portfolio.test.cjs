@@ -113,3 +113,140 @@ test('all twelve presets in both assemblies use whole packs after inventory, wit
   assert.equal(quoteEquipment({need,stock,lots,budgetCents:0}).totalCents,null)
  }
 })
+
+const current={country:'BR',deliveryEvidence:{country:'BR',since:date}}
+const charged=(id,variant,price,seller,shippingCents,taxCents,other={})=>row(id,variant,price,{country:'BR',countryVerified:true,seller,shippingCents,taxCents,...other})
+test('R6 compares baskets with current itemized charges, preserving seller count without assuming shared postage',()=>{
+ const rows=[
+  charged(1,'10K',100,'Shop A',800,50),
+  charged(2,'10K',200,'Shop B',0,50),
+  charged(3,'10K',250,'Shop C',0,20),
+  charged(4,'100nF',150,'Shop B',25,5),
+  charged(5,'100nF',1,'Shop D',null,null)
+ ]
+ const q=quoteEquipment({...current,need:{R10:1,C100:1},rows})
+ assert.equal(q.totalCents,430)
+ assert.equal(q.portfolio.sellerCount,1)
+ assert.equal(q.deliveryPending,true)
+ assert.equal(q.verifiedDeliveredTotalCents,null)
+ assert.equal(q.lines[1].diagnostics.impostosPendentes,1)
+ assert.equal(q.lines[1].diagnostics.fretePendente,1)
+ const alt=q.portfolio.alternative
+ assert.equal(alt.costCents,450)
+ assert.equal(alt.merchandiseCents,400)
+ assert.equal(alt.sellerCount,2)
+ assert.equal(alt.delivery.shippingCents,25)
+ assert.equal(alt.delivery.taxCents,25)
+ assert.equal(alt.estimatedDifferenceCents,20)
+ const pinned=quoteEquipment({...current,need:{R10:1,C100:1},rows,preferredOffers:Object.fromEntries(alt.items.map(x=>[x.code,x]))})
+ assert.equal(pinned.totalCents,450)
+ assert.equal(pinned.portfolio.alternative.estimatedDifferenceCents,-20)
+ const capped=quoteEquipment({...current,need:{R10:1,C100:1},rows,budgetCents:400})
+ assert.equal(capped.pricedTypes,2)
+ assert.equal(capped.delivery.shippingCents,null)
+ assert.equal(capped.portfolio.alternative.estimatedDifferenceCents,null)
+})
+
+test('R6 never advertises a saving for incomplete, contradictory or unitemized fees',()=>{
+ const a=charged(1,'10K',300,'Shop A',0,10)
+ for(const other of [
+  {taxCents:null},{shippingCents:null},{countryVerified:false},{date:'2025-12-01T00:00:00Z'},
+  {deliveryConflict:true},{totalCents:900},{totalCents:5}
+ ]){
+  const b=charged(2,'10K',100,'Shop B',0,10,other)
+  const q=quoteEquipment({...current,need:{R10:1},rows:[a,b]})
+  assert.equal(q.portfolio.alternative.estimatedDifferenceCents,null)
+  if(other.deliveryConflict||other.totalCents===5)assert.equal(q.lines[0].diagnostics.entregaDivergente,1)
+ }
+ const foreign=charged(3,'10K',10,'Shop C',10,5,{country:'ES'})
+ assert.equal(quoteEquipment({...current,need:{R10:1},rows:[a,foreign]}).lines[0].diagnostics.destinoDivergente,1)
+})
+
+test('R6 selected board size and independent pack count require a proven selection and compatible dimensions',()=>{
+ const board=variant=>({...charged(1,variant,200,'Shop A',50,10),title:'Placa perfurada universal PCB ilhas isoladas 2.54mm',name:'Universal PCB isolated pads 2.54mm'})
+ const q=quoteEquipment({...current,need:{PCB:1},rows:[board('7x9cm /')]})
+ assert.equal(q.totalCents,260)
+ assert.equal(q.packReviewTypes,0)
+ for(const label of ['5x7cm /','7x9cm / 8x12cm /','7x9cm / large /']){
+  assert.equal(quoteEquipment({...current,need:{PCB:1},rows:[board(label)]}).totalCents,null)
+ }
+})
+
+test('R6 exact resistor values with decimal letter notation must still match the requested part and the pack',()=>{
+ const q=quoteEquipment({...current,need:{EXT_R_47EP2:1},rows:[charged(1,'4K7',100,'Shop A',0,10),charged(2,'47K',90,'Shop B',0,0)]})
+ assert.equal(q.totalCents,110)
+ assert.equal(q.lines[0].choice.variant,'4K7 1pcs')
+ for(const o of [{quantityConflict:true},{quantity:15},{variant:'10/100K 1pcs'}]){
+  const variant=o.variant?'100K':'10K'
+  const code=o.variant?'R100':'R10'
+  assert.equal(quoteEquipment({...current,need:{[code]:1},rows:[charged(1,variant,100,'Shop A',0,10,o)]}).totalCents,null)
+ }
+})
+
+test('R6 another SKU in the same listing cannot lend shipping, tax or discounts to the chosen SKU',()=>{
+ const offer=charged(1,'10K',100,'Shop A',0,0)
+ delete offer.offers[0].shippingCents
+ delete offer.offers[0].taxCents
+ const row={...offer,shippingCents:90,taxCents:20,shippingDiscountCents:5,shippingDiscountApplied:true}
+ const q=quoteEquipment({...current,need:{R10:1},rows:[row]})
+ assert.equal(q.totalCents,100)
+ assert.equal(q.delivery.shippingCents,null)
+ assert.equal(q.delivery.taxCents,null)
+})
+
+test('R6 an explicit delivered total remains comparable against itemized estimates',()=>{
+ const known=charged(1,'10K',100,'Shop A',null,null,{totalCents:105})
+ const estimated=charged(2,'10K',300,'Shop B',10,10)
+ const q=quoteEquipment({...current,need:{R10:1},rows:[known,estimated]})
+ assert.equal(q.totalCents,105)
+ assert.equal(q.verifiedDeliveredTotalCents,105)
+ assert.equal(q.portfolio.alternative.estimatedDifferenceCents,null)
+})
+
+test('R6 generated alternatives reconcile every fee and cap against an exhaustive two-part basket',()=>{
+ const fc=require('fast-check')
+ const fee=fc.option(fc.integer({min:0,max:150}),{nil:null,freq:6})
+ const pack=fc.record({price:fc.integer({min:1,max:800}),shipping:fee,tax:fee})
+ fc.assert(fc.property(fc.array(pack,{minLength:4,maxLength:4}),fc.integer({min:0,max:2200}),(data,cap)=>{
+  const rows=data.map(({price,shipping,tax},i)=>charged(i,i<2?'10K':'100nF',price,'Shop '+(i%2),shipping,tax))
+  const q=quoteEquipment({...current,need:{R10:1,C100:1},rows,budgetCents:cap})
+  const possible=[]
+  for(const left of [0,1])for(const right of [2,3]){
+   const pair=[data[left],data[right]]
+   const cost=Number(pair.reduce((n,x)=>n+BigInt(x.price)+BigInt(x.shipping??0)+BigInt(x.tax??0),0n))
+   const coverage=pair.filter(x=>x.shipping!=null&&x.tax!=null).length
+   const sum=k=>pair.every(x=>x[k]!=null)?pair[0][k]+pair[1][k]:null
+   if(cost<=cap)possible.push({ids:[rows[left].id,rows[right].id],cost,coverage,shipping:sum('shipping'),tax:sum('tax')})
+  }
+  const isChoice=(b,items)=>items.every((x,i)=>x?.id===b.ids[i])
+  const chosen=possible.find(b=>isChoice(b,q.lines.map(l=>l.choice)))
+  assert.equal(!!chosen,possible.length>0)
+  assert.equal(q.verifiedDeliveredTotalCents,null)
+  const alt=q.portfolio.alternative
+  assert.equal(!!alt,possible.length>1)
+  if(!chosen)return
+  assert.equal(chosen.coverage,Math.max(...possible.map(b=>b.coverage)))
+  assert.equal(chosen.cost,q.totalCents)
+  assert.equal(chosen.shipping,q.delivery.shippingCents)
+  assert.equal(chosen.tax,q.delivery.taxCents)
+  if(!alt)return
+  const other=possible.find(b=>isChoice(b,alt.items))
+  assert(other&&other!==chosen)
+  assert.equal(other.cost,alt.costCents)
+  assert.equal(other.shipping,alt.delivery.shippingCents)
+  assert.equal(other.tax,alt.delivery.taxCents)
+  const rest=possible.filter(b=>b!==chosen)
+  assert.equal(other.coverage,Math.max(...rest.map(b=>b.coverage)))
+  if(other.coverage===2)assert.equal(other.cost,Math.min(...rest.filter(b=>b.coverage===2).map(b=>b.cost)))
+  assert.equal(alt.estimatedDifferenceCents,other.coverage===2&&chosen.coverage===2?other.cost-chosen.cost:null)
+ }),{seed:20270101,numRuns:500})
+})
+
+test('R6 default simulation cannot silently discard extra charges in a higher visible total',()=>{
+ const {simulateOrder}=require('./kit')
+ const rows=[charged(1,'10K',100,'Shop A',50,10,{totalCents:200})]
+ const q=quoteEquipment({...current,need:{R10:1},rows})
+ assert.equal(q.totalCents,200)
+ assert.equal(simulateOrder(q),null)
+ assert.equal(simulateOrder(q,{shipping:70,tax:30}),200)
+})

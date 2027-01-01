@@ -147,3 +147,46 @@ test('real DOM: form-associated SKU and transient selection remain unresolved',{
  assert.equal(result.status,'unresolved')
  assert.equal(await page.evaluate(()=>window.clicks),1)
 })
+
+test('R6 resistor notation and ambiguous alternatives stay consistent from discovery to SKU matching',()=>{
+ const r=parseTarget('4.7 kΩ axial resistor')
+ assert.equal(matchesTarget(r,'4K7 10pcs'),true)
+ assert.equal(matchesTarget(r,'47K 10pcs'),false)
+ assert.equal(matchesTarget(r,'4K7 or 47K'),false)
+ assert.equal(matchesTarget(r,'4K7-47K'),false)
+ assert.equal(matchesTarget(parseTarget('100k resistor'),'10/100K'),false)
+ assert.equal(matchesTarget(parseTarget('100nF capacitor'),'10/100nF'),false)
+ assert.equal(matchesTarget(parseTarget('1M resistor'),'1mΩ'),false)
+ assert.equal(matchesTarget(parseTarget('1M resistor'),'1MΩ'),true)
+ assert.equal(matchesTarget(parseTarget('1.5 ohm resistor'),'1R5'),true)
+})
+
+test('R6 controlled SKU selector requires a unique requested electrical rating and a separate pack axis',{skip:!process.env.CHROME_PATH},async t=>{
+ const browser=await require('playwright-core').chromium.launch({executablePath:process.env.CHROME_PATH})
+ t.after(()=>browser.close())
+ const page=await browser.newPage(),{chooseSku}=require('./sku-target.cjs')
+ await page.route('**/*',route=>route.abort())
+ const select=async(term,groups)=>{
+  await page.setContent(groups.map(labels=>'<div data-role="sku-group">'+labels.map((label,i)=>'<button type="button" data-role="sku-option" aria-selected="'+(i===0)+'">'+label+'</button>').join('')+'</div>').join('')+'<button id="order">Buy now</button>')
+  await page.evaluate(()=>{
+   window.clicked=[]
+   for(const b of document.querySelectorAll('button'))b.onclick=()=>{
+    window.clicked.push(b.innerText)
+    for(const child of b.parentElement.children)child.setAttribute('aria-selected',String(child===b))
+   }
+  })
+  return chooseSku(page,parseTarget(term),async()=>{},{title:term})
+ }
+ const resistor='10k ohm film resistor axial 0.25W',capacitor='47nF nonpolar film capacitor 50V'
+ const groups=[['100K','10K'],['0.5W','1/4W'],['50pcs','10pcs']]
+ const r=await select(resistor,groups)
+ assert.equal(r.status,'matched')
+ assert.equal(r.selectedVariant,'10K / 1/4W / 10pcs')
+ assert.deepEqual(await page.evaluate(()=>window.clicked),['10K','1/4W','10pcs'])
+ const c=await select(capacitor,[['16V','50V'],['47nF 10pcs','100nF 10pcs']])
+ assert.equal(c.selectedVariant,'50V / 47nF 10pcs')
+ for(const ratings of [['1W','0.5W'],['250mW','0.25W'],['0.25W','blue'],['10K 0.25W','100K 0.5W']]){
+  assert.equal((await select(resistor,[groups[0],ratings,groups[2]])).status,'multi_axis')
+  assert.deepEqual(await page.evaluate(()=>window.clicked),[])
+ }
+})

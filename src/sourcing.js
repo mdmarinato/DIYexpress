@@ -17,7 +17,7 @@
   }
   // AliSearcher's original min-per-title lot parser, expanded to Portuguese and
   // all displayed alternatives. A title remains a lead; this does not verify quantity.
-  const regLotByDesc=/\b(?:(\d+)\s*[-–/]\s*)?(\d+)\s*(?:pcs?\b|pieces?\b|unidades?\b|peças?\b|pçs?\b|unit(?:s)?\b)/gi
+  const regLotByDesc=/\b(?:(\d+)\s*[-–/]\s*)?(\d+)\s*(?:pcs?\b|pces?\b|pieces?\b|piezas?\b|unidades?\b|peças?\b|pçs?\b|unit(?:s)?\b)/gi
   function packHint(text){
     const counts=[]
     for(const m of String(text).matchAll(regLotByDesc)){
@@ -101,18 +101,28 @@
       variant:latest.variant??null,variantKey:latest.variantKey??null,quantity:latest.quantity??null,firstCents:first[metric],lastCents:last[metric],
       minCents:Math.min(...values),maxCents:Math.max(...values),deltaCents:delta,changePercent:first[metric]>0?100*delta/first[metric]:null,firstDate:first.date,lastDate:last.date}
   }
+  // Use the same units for discovery, exact SKU selection and the BOM.
+  // RKM labels such as 4K7 and 1R5 mark the decimal point. Preserve case
+  // here, since the SI prefixes for mega and milli are not interchangeable.
+  function nominalValues(kind,value){
+    let text=String(value||'').replace(/[μµ]/g,'u').replace(/(\d\s*v)(?=\d)/gi,'$1 ')
+    if(kind==='R')text=text.replace(/(?<![\d.,A-Za-z])(\d{1,6})([rRkKM])(\d{1,5})(?=(?:ohms?|Ω)?(?![A-Za-z0-9]))/gi,'$1.$3$2')
+    const ambiguous=/\b\d+(?:[.,]\d+)?\s*(?:[/~–—-]|or|ou|a|to)\s*\d+(?:[.,]\d+)?\s*(?:[rkm]|meg|[km]?ohms?|Ω|[pnum]f|[num]h)(?![A-Za-z0-9])/i.test(text)
+    const re=kind==='R'?/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*(meg(?:ohms?|Ω)?|[kKmM](?:ohms?|Ω)?|ohms?|Ω|[rR])(?![A-Za-z0-9])/gi:kind==='C'?/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*([pnuµm]?f)(?![A-Za-z0-9])/gi:/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*([num]?h)(?![A-Za-z0-9])/gi
+    const values=[...text.matchAll(re)].map(x=>{
+      const unit=x[2],first=unit[0],mult=kind==='R'?(/^meg/i.test(unit)||first==='M'?1e6:/^k/i.test(unit)?1e3:first==='m'?1e-3:1):({p:1e-12,n:1e-9,u:1e-6,m:1e-3})[first.toLowerCase()]??1
+      return Number(x[1].replace(',','.'))*mult
+    })
+    return {values,ambiguous}
+  }
   function nominalMatch(code,value){
     const canonical={R10:'EXT_R_10EP3',R100:'EXT_R_100EP3',C10:'EXT_C_10EN9',C100:'EXT_C_100EN9',C1:'EXT_C_1EN6',E10:'EXT_C_10EN6'}
     const m=/^EXT_([RCL])_(\d+)E([PN])(\d+)$/.exec(canonical[code]||code)
     if(!m)return null
-    const target=Number(m[2])*10**(Number(m[4])*(m[3]==='N'?-1:1)),text=String(value||'').replace(/[μµ]/g,'u').replace(/(\d\s*v)(?=\d)/gi,'$1 ')
-    const re=m[1]==='R'?/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*(meg(?:ohms?|Ω)?|[kKmM](?:ohms?|Ω)?|ohms?|Ω|[rR])(?![A-Za-z0-9])/gi:m[1]==='C'?/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*([pnuµm]?f)(?![A-Za-z0-9])/gi:/(?<![\d.,A-Za-z])\b(\d+(?:[.,]\d+)?)\s*([num]?h)(?![A-Za-z0-9])/gi
-    const values=[...text.matchAll(re)].map(x=>{
-      const unit=x[2],first=unit[0],mult=m[1]==='R'?(/^meg/i.test(unit)||first==='M'?1e6:/^k/i.test(unit)?1e3:first==='m'?1e-3:1):({p:1e-12,n:1e-9,u:1e-6,m:1e-3})[first.toLowerCase()]??1
-      return Number(x[1].replace(',','.'))*mult
-    })
+    const target=Number(m[2])*10**(Number(m[4])*(m[3]==='N'?-1:1))
+    const {values,ambiguous}=nominalValues(m[1],value)
     const equal=x=>Math.abs(x-target)<=Math.max(Math.abs(target)*1e-10,1e-20)
-    return {matched:values.some(equal),conflict:values.some(x=>!equal(x)),values,target}
+    return {matched:values.some(equal),conflict:ambiguous||values.some(x=>!equal(x)),values,target}
   }
   const pcbAccessory=/\b(?:suportes?|holders?|spacers?|espacadores?|standoffs?|parafusos?|optical|optica|plataforma|isolamento de vibracao)\b/
   const pcbContradiction=/\b(?:stripboard|veroboard|copper clad|blank copper|smd only|placa cobreada|tiras de cobre|solderless|breadboard|sem solda)\b/
@@ -161,7 +171,7 @@
   }
   function packOnly(value){
     const text=clean(value).trim()
-    return /^(?:pack of |pacote de |lote de )?\d{1,5}\s*(?:pcs?|pieces?|pecas?|unidades?|units?)$/.test(text)
+    return /^(?:pack of |pacote de |lote de )?\d{1,5}\s*(?:pcs?|pces?|pieces?|pecas?|piezas?|unidades?|units?)$/.test(text)
   }
   function qualifiedPackOnly(code,value){
     const axes=String(value||'').split(/\s*\/\s*/).filter(Boolean)
@@ -171,7 +181,15 @@
   function selectedMinimum(code,value,title){
     if(!listingFamily(code,title))return false
     const text=clean(value)
-    if(code==='PCB'){const d=dimensions(value);return d.length===1&&d[0][0]>=70&&d[0][1]>=90&&/^\d+(?:[.,]\d+)?\s*(?:mm|cm)?\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:mm|cm)$/.test(text)}
+    if(code==='PCB'){
+      // The marketplace may expose two axes (size and units per pack).
+      // Accept only one dimension and at most one independent piece count.
+      const axes=text.split(/\s*\/\s*/)
+      const sizes=axes.filter(x=>!packOnly(x))
+      if(axes.length>2||sizes.length!==1||!/^\d+(?:[.,]\d+)?\s*(?:mm|cm)?\s*[x×]\s*\d+(?:[.,]\d+)?\s*(?:mm|cm)$/.test(sizes[0]))return false
+      const d=dimensions(sizes[0])
+      return d.length===1&&d[0][0]>=70&&d[0][1]>=90
+    }
     if(code==='WIRE'){
       const lengths=[...text.matchAll(/\b(\d+(?:[.,]\d+)?)\s*(cm|meters?|metres?|metros?|m)\b/g)].map(m=>Number(m[1].replace(',','.'))/(m[2]==='cm'?100:1))
       const gauges=[...text.matchAll(/\b(\d+)\s*awg\b/g)].map(x=>Number(x[1]))
@@ -300,5 +318,5 @@
       .sort((a,b)=>b.sourcing.score-a.sourcing.score||(a.sourcing.unitUsefulCents??Infinity)-(b.sourcing.unitUsefulCents??Infinity)||a.index-b.index)
       .map(x=>({...x.row,sourcing:x.sourcing}))
   }
-  return Object.freeze({recognise,rankOffers,normalizePartNumber,packHint,priceTrend,qualityEvidence,compatibility,nominalMatch,linearPot,unsuitableMaterial,listingFamily,exactPart,packOnly,qualifiedPackOnly,packAxis,selectedMinimum,dimensions})
+  return Object.freeze({recognise,rankOffers,normalizePartNumber,packHint,priceTrend,qualityEvidence,compatibility,nominalMatch,nominalValues,linearPot,unsuitableMaterial,listingFamily,exactPart,packOnly,qualifiedPackOnly,packAxis,selectedMinimum,dimensions})
 })
