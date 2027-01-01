@@ -49,7 +49,7 @@ async function readVisiblePriceCrop(page,{ocr=require('./visual-evidence.cjs'),g
   const count=await all.count();if(count>20)return {state:'ambiguous'}
   boxes=[]
   for(let i=0;i<count;i++){
-   const candidate=await all.nth(i).elementHandle({timeout:400})
+   const candidate=await all.nth(i).elementHandle({timeout:1500})
    if(await candidate.isVisible()&&await candidate.evaluate(isolatedPrice)){
     const bounds=await candidate.boundingBox()
     if(bounds&&bounds.width>0&&bounds.height>0&&bounds.width<=700&&bounds.height<=220)boxes.push({candidate,bounds})
@@ -63,7 +63,9 @@ async function readVisiblePriceCrop(page,{ocr=require('./visual-evidence.cjs'),g
  try{
   const {candidate}=boxes[0]
   if(!await candidate.evaluate(isolatedPrice))return {state:'not_found'}
-  bytes=await candidate.screenshot({type:'png',timeout:1500,scale:'css'})
+  // Playwright waits for fonts and a stable layout inside this timeout.
+  // Allow a slow renderer to settle without retrying or widening the crop.
+  bytes=await candidate.screenshot({type:'png',timeout:5000,scale:'css'})
   if(bytes.length>500*1024||!await candidate.evaluate(isolatedPrice))return {state:'failed'}
  }catch{return {state:'failed'}}
  await guard()
