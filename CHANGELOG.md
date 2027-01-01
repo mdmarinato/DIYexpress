@@ -2,6 +2,8 @@
 
 ## 4.0.2
 
+- Windows R6 verifies saved postal choices after manual challenges, keeps shipping and taxes tied to the selected variant and quote, and checks visible basket lines and split Brazilian taxes. Adds per-part review, estimate history, connection recovery and optional verified portable downloads.
+
 - Bind coupon controls, check fresh affirmative notices and stop comparisons when the order changes.
 - Keep visible delivery charges separate from product prices. Preserve selected pack evidence, SKU dimensions, country, postal, currency and seller-total checks.
 - Stop on refused network tunnels without automatic retries. Preserve progress and leave unsupported amounts pending.

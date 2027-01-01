@@ -1,6 +1,17 @@
 'use strict'
 const $=id=>document.getElementById(id)
 const text={
+ updates:['Portable updates','Atualizações do portátil','Actualizaciones del portátil'],
+ updateHelp:['Download a newer portable from the official GitHub release and verify its SHA-256. Your current copy and saved data stay in place.',
+  'Baixe o portátil mais recente do GitHub oficial e verifique o SHA-256. A versão atual e os dados salvos são mantidos.',
+  'Descarga el portátil más reciente de GitHub y verifica su SHA-256. La copia actual y los datos guardados se conservan.'],
+ automatic:['Check and download automatically on launch','Verificar e baixar automaticamente ao abrir','Buscar y descargar automáticamente al abrir'],
+ download:['Check and download','Verificar e baixar','Buscar y descargar'],
+ checking:['Checking GitHub…','Consultando o GitHub…','Consultando GitHub…'],
+ current:['Already up to date.','Você já tem a versão mais recente.','Ya tienes la versión más reciente.'],
+ ready:['Download verified. Quit, then open this file.','Download verificado. Clique em Sair e abra este arquivo.','Descarga verificada. Pulsa Salir y abre este archivo.'],
+ failed:['Download or verification failed. This version is unchanged.','Falha no download ou na verificação. A versão atual foi mantida.','Error de descarga o verificación. La versión actual se conserva.'],
+ reconnecting:['Reconnecting to the local panel…','Reconectando ao painel local…','Reconectando al panel local…'],
  title:['Quote your parts','Cote suas peças','Cotiza tus piezas'],
  sub:['Choose a circuit and destination on this PC. You decide when to search AliExpress. No purchases.','Escolha o circuito e o destino no PC. A busca no AliExpress só começa quando você pedir. Sem compras.','Elige el circuito y el destino en el PC. Tú decides cuándo buscar en AliExpress. Sin compras.'],
  phones:['Use your phone','Usar pelo celular','Usar el móvil'],
@@ -54,7 +65,7 @@ const text={
 }
 const locales=['en','pt','es']
 let lang=Math.max(0,locales.indexOf(navigator.language.split('-')[0]))
-let state,waiting=false,hideTimer,quitting=false,ended=false
+let missed=0,state,waiting=false,hideTimer,quitting=false,ended=false
 const t=k=>(text[k]||text.unavailable)[lang]
 function note(k,authorization){
  $('feedback').hidden=!k;$('feedback').textContent=k?t(k):''
@@ -80,6 +91,11 @@ function hide(){
 function render(){
  const s=state
  if(!s)return
+ const u=s.updates||{}
+ $('updatePref').checked=!!u.automatic
+ $('updateStatus').textContent=u.state&&u.state!=='idle'?t(u.state):''
+ $('updatePath').textContent=u.ready||''
+ if(u.ready||u.state==='failed')$('updates').open=true
  const live=!!s.mode
  $('system').textContent='Windows x64   ·   Node.js 22   ·   '+(s.browser||'—')
  $('setup').hidden=live
@@ -150,24 +166,36 @@ async function run(action,phones=false){
     $('qr').scrollIntoView({block:'nearest'})
    }
   }
-  if(action!=='status'||result.lastError)note(result.lastError)
+  if(action!=='status'||result.lastError||missed)note(result.lastError)
+  missed=0
   if(action==='offers')$('results').scrollIntoView({block:'nearest'})
  }catch(e){
   if(ended||quitting&&action!=='quit')return
-  if(action==='status'&&e instanceof TypeError)return finish('offline')
+  // Losing a single status response must not discard the PC session.
+  // Retry status only. Never replay a command or reveal the QR on recovery.
+  if(action==='status'&&e instanceof TypeError){
+   hide()
+   if(++missed>=4)return finish('offline')
+   note('reconnecting')
+   return
+  }
   if(action==='status')hide()
   note(e.message,e.authorization)
  }finally{
   if(action==='quit')quitting=false
   if(!quitting&&!ended){
    waiting=false
-   document.querySelectorAll('button,input').forEach(e=>e.disabled=false)
+   document.querySelectorAll('button,input').forEach(e=>e.disabled=missed>0&&e.dataset.do!=='quit')
   }
  }
 }
+$('updatePref').onchange=()=>run($('updatePref').checked?'enableUpdates':'disableUpdates')
 $('lang').onchange=()=>{lang=locales.indexOf($('lang').value);translate()}
 document.querySelectorAll('[data-do]').forEach(button=>button.onclick=()=>run(button.dataset.do,button.hasAttribute('data-phones')))
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('secret'))hide()})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&$('secret'))hide()
+ else if(!document.hidden&&state)run('status')
+})
 translate()
-const poll=setInterval(()=>{if(!document.hidden&&state)run('status')},4500)
+const poll=setInterval(()=>{if(!document.hidden&&(state||missed))run('status')},4500)
 run('status')

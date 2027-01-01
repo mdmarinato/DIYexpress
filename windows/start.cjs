@@ -48,8 +48,9 @@ function publicCheck(signal){
 function controller({tools=network.tools(),data,net=network,readOffers=publicCheck,localTest=false}={}){
  let active=null,busy=false,report=null,stopped=false,lastError=''
  const lifetime=new AbortController()
+ const updates=require('./updates.cjs').createUpdates(localTest?undefined:data,lifetime.signal)
  if(tools.browser)process.env.CHROME_PATH=tools.browser
- const state=()=>({browser:tools.label,installed:!!tools.tailscale,busy,report,lastError,closed:stopped,
+ const state=()=>({updates:updates.status(),browser:tools.label,installed:!!tools.tailscale,busy,report,lastError,closed:stopped,
   mode:active?.mode||'',desktop:active?.host?.desktopUrl,origin:active?.route?active.gateway.origin:null})
  function disconnect(item){
   if(!item)return
@@ -108,6 +109,8 @@ function controller({tools=network.tools(),data,net=network,readOffers=publicChe
   try{
    lastError=''
    if(name==='trial'||name==='quote')await start(name,phones)
+   else if(name==='checkUpdates')void updates.check()
+   else if(name==='enableUpdates'||name==='disableUpdates')updates.configure(name==='enableUpdates')
    else if(name==='connect')await connect(active,await net.inspect(tools.tailscale))
    else if(name==='disconnect')disconnect(active)
    else if(name==='end')stop()
